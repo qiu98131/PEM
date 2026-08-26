@@ -13,18 +13,20 @@ def get_users(
     size: int = Query(20, ge=1, le=200, description="每页条数"),
     organize_id: Optional[int] = Query(None, description="所属组织/部门ID"),
     position_id: Optional[int] = Query(None, description="所属岗位ID"),
-    role_code: Optional[str] = Query(None, description="所属角色代码"),
-    keyword: Optional[str] = Query(None, description="搜索工号/姓名/手机/钉钉ID"),
+    role_id: Optional[int] = Query(None, description="所属角色ID"),
+    role_code: Optional[str] = Query(None, description="所属角色代码或名称"),
+    keyword: Optional[str] = Query(None, description="搜索工号/姓名/手机/钉钉ID/角色"),
     is_active: Optional[bool] = Query(None, description="是否启用"),
     db: Session = Depends(get_db)
 ):
-    """多维分页查询员工列表（支持组织树联动过滤）"""
+    """多维分页查询员工列表（支持组织树与角色联动过滤）"""
     return organize_service.get_users_page(
         db=db,
         page=page,
         size=size,
         organize_id=organize_id,
         position_id=position_id,
+        role_id=role_id,
         role_code=role_code,
         keyword=keyword,
         is_active=is_active

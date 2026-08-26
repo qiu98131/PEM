@@ -11,7 +11,9 @@ from app.api.v1 import (
     pressure_test,
     dingtalk,
     organizes,
-    users
+    users,
+    permissions,
+    data_center
 )
 
 # 创建数据库表结构
@@ -37,6 +39,8 @@ app.add_middleware(
 app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(organizes.router, prefix=settings.API_V1_STR)
 app.include_router(users.router, prefix=settings.API_V1_STR)
+app.include_router(permissions.router, prefix=settings.API_V1_STR)
+app.include_router(data_center.router, prefix=settings.API_V1_STR)
 app.include_router(materials.router, prefix=settings.API_V1_STR)
 app.include_router(boms.router, prefix=settings.API_V1_STR)
 app.include_router(projects.router, prefix=settings.API_V1_STR)

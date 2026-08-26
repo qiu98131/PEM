@@ -196,9 +196,15 @@ class OrganizeService:
     # ================= 角色管理 =================
     @staticmethod
     def get_roles(db: Session) -> List[Dict[str, Any]]:
-        """获取角色列表"""
+        """获取角色列表（仅统计在职有效成员数）"""
         roles = db.query(Role).filter(Role.is_deleted == False).order_by(Role.sort_order.asc(), Role.id.asc()).all()
-        user_counts = db.query(UserRole.role_id, func.count(UserRole.user_id)).group_by(UserRole.role_id).all()
+        user_counts = db.query(
+            UserRole.role_id, func.count(UserRole.user_id)
+        ).join(
+            User, UserRole.user_id == User.id
+        ).filter(
+            User.is_deleted == False
+        ).group_by(UserRole.role_id).all()
         count_map = {item[0]: item[1] for item in user_counts if item[0] is not None}
 
         result = []
@@ -207,6 +213,8 @@ class OrganizeService:
                 "id": r.id,
                 "name": r.name,
                 "code": r.code,
+                "category": r.category or "全局角色",
+                "data_scope": r.data_scope or "ALL",
                 "description": r.description,
                 "sort_order": r.sort_order,
                 "status": r.status,
@@ -263,11 +271,12 @@ class OrganizeService:
         size: int = 20,
         organize_id: Optional[int] = None,
         position_id: Optional[int] = None,
+        role_id: Optional[int] = None,
         role_code: Optional[str] = None,
         keyword: Optional[str] = None,
         is_active: Optional[bool] = None
     ) -> Dict[str, Any]:
-        """分页多维查询用户列表"""
+        """分页多维查询用户列表（支持多角色多维度联查）"""
         query = db.query(User).filter(User.is_deleted == False)
 
         if organize_id:
@@ -280,19 +289,50 @@ class OrganizeService:
         if position_id:
             query = query.filter(User.position_id == position_id)
 
+        if role_id:
+            user_ids_with_role = db.query(UserRole.user_id).filter(
+                UserRole.role_id == role_id
+            ).scalar_subquery()
+            query = query.filter(User.id.in_(user_ids_with_role))
+
         if role_code:
-            query = query.filter(User.role == role_code)
+            # 支持通过角色编码 (如 ADMIN, SuperADMIN)、角色名称 (如 超级管理员, 研发工程师) 或 User.role 进行匹配
+            user_ids_with_role = db.query(UserRole.user_id).join(
+                Role, UserRole.role_id == Role.id
+            ).filter(
+                (Role.code == role_code) | 
+                (Role.name == role_code) | 
+                (Role.code.ilike(f"%{role_code}%")) | 
+                (Role.name.ilike(f"%{role_code}%")),
+                Role.is_deleted == False
+            ).scalar_subquery()
+
+            query = query.filter(
+                (User.id.in_(user_ids_with_role)) |
+                (User.role == role_code) |
+                (User.role.ilike(f"%{role_code}%"))
+            )
 
         if is_active is not None:
             query = query.filter(User.is_active == is_active)
 
         if keyword:
             kw = f"%{keyword.strip()}%"
+            # 同时也支持搜索匹配角色名称
+            user_ids_matching_role = db.query(UserRole.user_id).join(
+                Role, UserRole.role_id == Role.id
+            ).filter(
+                (Role.name.ilike(kw)) | (Role.code.ilike(kw)),
+                Role.is_deleted == False
+            ).scalar_subquery()
+
             query = query.filter(
                 (User.name.ilike(kw)) |
                 (User.username.ilike(kw)) |
                 (User.mobile.ilike(kw)) |
-                (User.dingtalk_userid.ilike(kw))
+                (User.dingtalk_userid.ilike(kw)) |
+                (User.role.ilike(kw)) |
+                (User.id.in_(user_ids_matching_role))
             )
 
         total = query.count()
@@ -303,7 +343,9 @@ class OrganizeService:
             role_names = [ur.role.name for ur in u.user_roles if ur.role and not ur.role.is_deleted]
             role_ids = [ur.role_id for ur in u.user_roles if ur.role and not ur.role.is_deleted]
             if not role_names and u.role:
-                role_names = [u.role]
+                # 尝试从系统角色表中查出对应的角色中文名
+                r_obj = db.query(Role).filter(Role.code == u.role, Role.is_deleted == False).first()
+                role_names = [r_obj.name if r_obj else u.role]
             
             items.append({
                 "id": u.id,
@@ -352,10 +394,13 @@ class OrganizeService:
         db.add(user)
         db.flush()
 
-        # 分配角色
+        # 分配角色并同步 user.role 字段
         if data.role_ids:
             for rid in data.role_ids:
                 db.add(UserRole(user_id=user.id, role_id=rid))
+            first_role = db.query(Role).filter(Role.id == data.role_ids[0]).first()
+            if first_role:
+                user.role = first_role.code
 
         db.commit()
         db.refresh(user)
@@ -380,6 +425,10 @@ class OrganizeService:
             db.query(UserRole).filter(UserRole.user_id == user_id).delete()
             for rid in data.role_ids:
                 db.add(UserRole(user_id=user.id, role_id=rid))
+            if data.role_ids:
+                first_role = db.query(Role).filter(Role.id == data.role_ids[0]).first()
+                if first_role:
+                    user.role = first_role.code
 
         db.commit()
         db.refresh(user)

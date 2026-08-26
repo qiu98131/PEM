@@ -15,6 +15,8 @@ const routes = [
     children: [
       { path: '', name: 'Dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '制造运营看板' } },
       { path: 'organize', name: 'Organize', component: () => import('@/views/base/OrganizeView.vue'), meta: { title: '组织与用户管理' } },
+      { path: 'role-permission', name: 'RolePermission', component: () => import('@/views/base/RolePermissionView.vue'), meta: { title: '角色与权限管理' } },
+      { path: 'datacenter', name: 'DataCenter', component: () => import('@/views/datacenter/DataCenterView.vue'), meta: { title: '数据中心' } },
       { path: 'materials', name: 'Materials', component: () => import('@/views/MaterialListView.vue'), meta: { title: 'PLM 主物料字典' } },
       { path: 'bom-designer', name: 'BOMDesigner', component: () => import('@/views/BOMDesignerView.vue'), meta: { title: '多级 BOM 设计器' } },
       { path: 'boms', redirect: '/bom-designer' },

@@ -35,6 +35,14 @@
                 <el-icon><OfficeBuilding /></el-icon>
                 <span>组织与用户管理</span>
               </el-menu-item>
+              <el-menu-item index="/role-permission">
+                <el-icon><Lock /></el-icon>
+                <span>角色与权限管理</span>
+              </el-menu-item>
+              <el-menu-item index="/datacenter">
+                <el-icon><Coin /></el-icon>
+                <span>数据中心 (PostgreSQL)</span>
+              </el-menu-item>
               <el-menu-item index="/settings">
                 <el-icon><Setting /></el-icon>
                 <span>平台与钉钉设置</span>
@@ -145,6 +153,9 @@
                   <el-dropdown-item divided command="organize">
                     <el-icon><OfficeBuilding /></el-icon>组织与用户管理
                   </el-dropdown-item>
+                  <el-dropdown-item command="role-permission">
+                    <el-icon><Lock /></el-icon>角色与权限管理
+                  </el-dropdown-item>
                   <el-dropdown-item command="settings">
                     <el-icon><Setting /></el-icon>系统设置
                   </el-dropdown-item>
@@ -215,6 +226,8 @@ const currentRouteTitle = computed(() => {
   const titles: Record<string, string> = {
     '/': '工作台与生产看板',
     '/organize': '组织与用户管理',
+    '/role-permission': '角色与权限管理',
+    '/datacenter': '数据中心 (PostgreSQL)',
     '/materials': '主物料与图号字典',
     '/bom-designer': '多级 BOM 树设计器',
     '/work-orders': '生产工单管理',
@@ -253,6 +266,8 @@ const closeTag = (tag: { title: string; path: string }) => {
 const handleUserCommand = (command: string) => {
   if (command === 'organize') {
     router.push('/organize')
+  } else if (command === 'role-permission') {
+    router.push('/role-permission')
   } else if (command === 'settings') {
     router.push('/settings')
   } else if (command === 'logout') {

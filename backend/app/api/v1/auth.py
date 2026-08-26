@@ -1,11 +1,14 @@
-﻿from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import create_access_token
 from app.models.user import User
 from app.schemas.user import Token, UserOut, UserCreate
 from app.schemas.dingtalk import DingTalkAuthRequest
+from app.schemas.permission import UserPermissionsResponse
 from app.services.dingtalk_service import dingtalk_service
+from app.services.permission_service import permission_service
+from app.services.organize_service import organize_service
 
 router = APIRouter(prefix="/auth", tags=["认证与免登"])
 
@@ -35,7 +38,9 @@ async def dingtalk_login(req: DingTalkAuthRequest, db: Session = Depends(get_db)
         db.commit()
         db.refresh(user)
     else:
-        # 同步最新头像与昵称
+        # 恢复与同步最新头像与昵称
+        user.is_deleted = False
+        user.is_active = True
         if dd_user.get("avatar"):
             user.avatar = dd_user.get("avatar")
         if dd_user.get("name"):
@@ -43,9 +48,21 @@ async def dingtalk_login(req: DingTalkAuthRequest, db: Session = Depends(get_db)
         db.commit()
 
     token = create_access_token(subject=user.id)
-    return Token(access_token=token, user=UserOut.model_validate(user))
+    # 获取包含完整部门、角色名称的用户信息
+    res = organize_service.get_users_page(db=db, page=1, size=1, keyword=user.username)
+    user_out = res["items"][0] if res["items"] else UserOut.model_validate(user)
+    return Token(access_token=token, user=user_out)
+
+@router.get("/user-permissions/{user_id}", response_model=UserPermissionsResponse)
+def get_current_user_permissions(user_id: int, db: Session = Depends(get_db)):
+    """获取指定用户的全套角色代码、操作权限点集合与菜单树"""
+    try:
+        return permission_service.get_user_permissions(db, user_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/mock-users", response_model=list[UserOut])
 def get_mock_users(db: Session = Depends(get_db)):
     """获取系统可选的模拟测试用户列表"""
-    return db.query(User).all()
+    res = organize_service.get_users_page(db=db, page=1, size=50)
+    return res["items"]

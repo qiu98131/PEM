@@ -75,6 +75,8 @@ class PositionOut(PositionBase):
 class RoleBase(BaseModel):
     name: str
     code: str
+    category: Optional[str] = "全局角色"
+    data_scope: Optional[str] = "ALL"
     description: Optional[str] = None
     sort_order: Optional[int] = 0
     status: Optional[int] = 1
@@ -85,6 +87,8 @@ class RoleCreate(RoleBase):
 class RoleUpdate(BaseModel):
     name: Optional[str] = None
     code: Optional[str] = None
+    category: Optional[str] = None
+    data_scope: Optional[str] = None
     description: Optional[str] = None
     sort_order: Optional[int] = None
     status: Optional[int] = None

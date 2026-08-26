@@ -52,6 +52,8 @@ class Role(BaseModel):
 
     name = Column(String(100), nullable=False, comment="角色名称")
     code = Column(String(50), unique=True, index=True, nullable=False, comment="角色编码")
+    category = Column(String(50), default="全局角色", comment="角色分类: 全局角色, 业务角色, 工位角色")
+    data_scope = Column(String(30), default="ALL", comment="数据权限范围: ALL(全部), DEPT_AND_CHILD(本部门及子部门), DEPT(本部门), SELF(仅本人), CUSTOM(自定义部门)")
     description = Column(String(255), nullable=True, comment="角色描述")
     sort_order = Column(Integer, default=0, comment="排序号")
     status = Column(Integer, default=1, comment="状态: 1启用 0禁用")
@@ -59,6 +61,10 @@ class Role(BaseModel):
 
     # 用户关联
     user_roles = relationship("UserRole", back_populates="role", cascade="all, delete-orphan")
+    # 权限关联
+    role_permissions = relationship("RolePermission", back_populates="role", cascade="all, delete-orphan")
+    # 自定义数据权限部门关联
+    role_depts = relationship("RoleDept", back_populates="role", cascade="all, delete-orphan")
 
 
 class UserRole(BaseModel):

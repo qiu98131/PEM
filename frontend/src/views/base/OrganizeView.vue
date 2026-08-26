@@ -137,7 +137,7 @@
               <div class="filter-row">
                 <el-input
                   v-model="userQuery.keyword"
-                  placeholder="搜索工号 / 姓名 / 手机 / 钉钉ID"
+                  placeholder="搜索工号 / 姓名 / 手机 / 角色 / 钉钉ID"
                   prefix-icon="Search"
                   clearable
                   style="width: 260px;"
@@ -149,6 +149,7 @@
                   v-model="userQuery.position_id"
                   placeholder="所属岗位"
                   clearable
+                  filterable
                   style="width: 160px;"
                   @change="fetchUsers"
                 >
@@ -161,17 +162,18 @@
                 </el-select>
 
                 <el-select
-                  v-model="userQuery.role_code"
+                  v-model="userQuery.role_id"
                   placeholder="系统角色"
                   clearable
-                  style="width: 150px;"
+                  filterable
+                  style="width: 160px;"
                   @change="fetchUsers"
                 >
                   <el-option
                     v-for="r in rolesList"
-                    :key="r.code"
+                    :key="r.id"
                     :label="r.name"
-                    :value="r.code"
+                    :value="r.id"
                   />
                 </el-select>
 
@@ -716,7 +718,7 @@
       :title="isEditRole ? '编辑角色' : '新增角色'"
       width="480px"
     >
-      <el-form :model="roleForm" label-width="100px">
+      <el-form :model="roleForm" label-width="100px" ref="roleFormRef">
         <el-form-item label="角色名称" required>
           <el-input v-model="roleForm.name" placeholder="如 车间操作工" />
         </el-form-item>
@@ -725,6 +727,9 @@
         </el-form-item>
         <el-form-item label="权限描述">
           <el-input v-model="roleForm.description" type="textarea" :rows="3" placeholder="描述该角色所具备的菜单与业务权限" />
+        </el-form-item>
+        <el-form-item label="排序号">
+          <el-input-number v-model="roleForm.sort_order" :min="0" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -766,6 +771,7 @@ const userQuery = reactive({
   keyword: '',
   organize_id: null as number | null,
   position_id: null as number | null,
+  role_id: null as number | null,
   role_code: '',
   is_active: null as boolean | null
 })
@@ -838,11 +844,11 @@ const posForm = reactive({
 const roleDialogVisible = ref(false)
 const isEditRole = ref(false)
 const savingRole = ref(false)
+const roleFormRef = ref()
 const roleForm = reactive({
   id: 0,
   name: '',
   code: '',
-  description: ''
 })
 
 // ==================== 数据获取逻辑 ====================
@@ -891,6 +897,7 @@ const fetchUsers = async () => {
     }
     if (userQuery.organize_id) params.organize_id = userQuery.organize_id
     if (userQuery.position_id) params.position_id = userQuery.position_id
+    if (userQuery.role_id) params.role_id = userQuery.role_id
     if (userQuery.role_code) params.role_code = userQuery.role_code
     if (userQuery.keyword) params.keyword = userQuery.keyword.trim()
     if (userQuery.is_active !== null) params.is_active = userQuery.is_active
@@ -934,6 +941,7 @@ const clearOrgFilter = () => {
 const resetUserQuery = () => {
   userQuery.keyword = ''
   userQuery.position_id = null
+  userQuery.role_id = null
   userQuery.role_code = ''
   userQuery.is_active = null
   userQuery.page = 1
@@ -968,7 +976,11 @@ const triggerDingTalkSync = async (forceMock: boolean = false) => {
 }
 
 // ==================== 用户 CRUD ====================
-const handleCreateUser = () => {
+const handleCreateUser = async () => {
+  if (rolesList.value.length === 0) await fetchRoles()
+  if (positionsList.value.length === 0) await fetchPositions()
+  if (orgTreeData.value.length === 0) await fetchOrgTree()
+
   isEditUser.value = false
   userForm.id = 0
   userForm.username = ''
@@ -986,20 +998,32 @@ const handleCreateUser = () => {
   userDrawerVisible.value = true
 }
 
-const handleEditUser = (row: any) => {
+const handleEditUser = async (row: any) => {
+  if (rolesList.value.length === 0) await fetchRoles()
+  if (positionsList.value.length === 0) await fetchPositions()
+  if (orgTreeData.value.length === 0) await fetchOrgTree()
+
   isEditUser.value = true
   userForm.id = row.id
-  userForm.username = row.username
-  userForm.name = row.name
-  userForm.organize_id = row.organize_id
-  userForm.position_id = row.position_id
-  userForm.role_ids = row.role_ids || []
+  userForm.username = row.username || ''
+  userForm.name = row.name || ''
+  userForm.organize_id = row.organize_id || null
+  userForm.position_id = row.position_id || null
+
+  // 智能回填角色 ID
+  let roleIds = row.role_ids ? [...row.role_ids] : []
+  if (roleIds.length === 0 && row.role) {
+    const matched = rolesList.value.find(r => r.code === row.role || r.name === row.role)
+    if (matched) roleIds.push(matched.id)
+  }
+  userForm.role_ids = roleIds
+
   userForm.mobile = row.mobile || ''
   userForm.email = row.email || ''
   userForm.gender = row.gender || 1
   userForm.dingtalk_userid = row.dingtalk_userid || ''
   userForm.password = ''
-  userForm.is_active = row.is_active
+  userForm.is_active = row.is_active !== undefined ? row.is_active : true
   userForm.notes = row.notes || ''
   userDrawerVisible.value = true
 }

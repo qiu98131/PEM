@@ -388,6 +388,22 @@ class DingTalkService:
 
             db.commit()
 
+            # 加载系统角色与岗位映射
+            role_map = {r.code: r for r in db.query(Role).filter(Role.is_deleted == False).all()}
+            default_role = role_map.get("OPERATOR") or (list(role_map.values())[0] if role_map else None)
+
+            def determine_role(dept_n: str, u_name: str, u_title: Optional[str]):
+                txt = f"{dept_n} {u_name} {u_title or ''}".lower()
+                if any(k in txt for k in ["admin", "管理员", "总经办", "总经理", "总工程师", "信息", "it"]):
+                    return role_map.get("ADMIN") or role_map.get("SuperADMIN") or default_role
+                if any(k in txt for k in ["质检", "质量", "品保", "检验", "检测", "qc", "品控", "特检"]):
+                    return role_map.get("QC") or default_role
+                if any(k in txt for k in ["技术", "研发", "工程", "工艺", "设计", "结构", "电气", "plc", "机械"]) or "工" in u_name:
+                    return role_map.get("ENGINEER") or default_role
+                if any(k in txt for k in ["计划", "pmc", "采购", "销售", "商务", "营销", "供应链", "调度", "仓库", "库房"]):
+                    return role_map.get("SALES") or default_role
+                return default_role
+
             # 3. 拉取所有在职员工（支持 v2 批量与 listid+get 双重自适应策略）
             synced_userids: Set[str] = set()
             all_dept_ids_to_fetch = list(dd_id_to_org.keys())
@@ -441,6 +457,8 @@ class DingTalkService:
                     title = u.get("title")
                     unionid = u.get("unionid")
 
+                    matched_role = determine_role(local_org.name, name, title)
+
                     # 全局匹配用户（支持复活已软删除员工，避免 PostgreSQL 唯一约束冲突）
                     exist_user = db.query(User).filter(User.dingtalk_userid == userid).first()
                     if not exist_user and unionid:
@@ -466,6 +484,12 @@ class DingTalkService:
                             exist_user.email = email
                         exist_user.organize_id = local_org.id
                         exist_user.department = local_org.name
+                        
+                        # 若尚未关联角色，自动关联
+                        if not exist_user.user_roles and matched_role:
+                            db.add(UserRole(user_id=exist_user.id, role_id=matched_role.id))
+                            exist_user.role = matched_role.code
+
                         if was_deleted:
                             user_added += 1
                             details.append(f"[同步恢复] 钉钉员工档案: {name} (工号: {exist_user.username}, UserID: {userid})")
@@ -490,13 +514,17 @@ class DingTalkService:
                             email=email,
                             organize_id=local_org.id,
                             department=local_org.name,
-                            role="ENGINEER" if "工" in name or (title and "工" in title) else "OPERATOR",
+                            role=matched_role.code if matched_role else "OPERATOR",
                             notes=f"钉钉通讯录同步导入 (职务: {title or '员工'})",
                             is_active=True,
                             is_deleted=False
                         )
                         db.add(new_u)
                         db.flush()
+
+                        if matched_role:
+                            db.add(UserRole(user_id=new_u.id, role_id=matched_role.id))
+
                         user_added += 1
                         details.append(f"[新增] 钉钉员工档案: {name} (工号: {uname}, UserID: {userid})")
 

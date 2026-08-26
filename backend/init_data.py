@@ -132,18 +132,23 @@ def init_seed_data():
         db.add_all(positions)
         db.commit()
 
-    # 3. 初始化角色体系
-    if db.query(Role).count() == 0:
-        print("开始初始化系统角色体系...")
         roles = [
-            Role(code="ADMIN", name="超级管理员", description="具备系统管理、全局配置、组织架构与权限管控全部权限", sort_order=1),
-            Role(code="ENGINEER", name="研发工程师", description="具备PLM物料图纸创建、多级BOM设计及工程变更权限", sort_order=2),
-            Role(code="OPERATOR", name="车间操作工", description="具备MES工位扫码报工、图纸查看与设备打压测试执行权限", sort_order=3),
-            Role(code="QC", name="质量检验员", description="具备打压曲线合格判定、质量报检与校验证书出具权限", sort_order=4),
-            Role(code="SALES", name="计划与销售", description="具备ERP项目订单管理、物料需求核算与交付追踪权限", sort_order=5),
+            Role(code="ADMIN", name="超级管理员", category="全局角色", data_scope="ALL", description="具备系统管理、全局配置、组织架构与权限管控全部权限", sort_order=1),
+            Role(code="ENGINEER", name="研发工程师", category="业务角色", data_scope="ALL", description="具备PLM物料图纸创建、多级BOM设计及工程变更权限", sort_order=2),
+            Role(code="OPERATOR", name="车间操作工", category="工位角色", data_scope="SELF", description="具备MES工位扫码报工、图纸查看与设备打压测试执行权限", sort_order=3),
+            Role(code="QC", name="质量检验员", category="业务角色", data_scope="DEPT_AND_CHILD", description="具备打压曲线合格判定、质量报检与校验证书出具权限", sort_order=4),
+            Role(code="SALES", name="计划与销售", category="业务角色", data_scope="ALL", description="具备ERP项目订单管理、物料需求核算与交付追踪权限", sort_order=5),
         ]
         db.add_all(roles)
         db.commit()
+
+    # 3.5 初始化权限资源树与角色授权
+    from app.services.permission_service import permission_service
+    permission_service.init_system_permissions(db)
+
+    # 3.6 初始化数据中心基准数据类型、控件映射、基准字段、默认主数据源与数据集
+    from app.services.data_center_service import data_center_service
+    data_center_service.init_data_center_defaults(db)
 
     # 4. 初始化/关联员工
     rd_dept = db.query(Organize).filter(Organize.code == "DEPT_RD").first()

@@ -6,6 +6,8 @@ export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: JSON.parse(localStorage.getItem('user') || 'null'),
     token: localStorage.getItem('token') || '',
+    permissions: JSON.parse(localStorage.getItem('permissions') || '[]'),
+    menus: JSON.parse(localStorage.getItem('menus') || '[]'),
     isDingTalk: false,
     mockUsers: [],
     authLoading: false,
@@ -34,8 +36,10 @@ export const useAuthStore = defineStore('auth', {
         return
       }
 
-      // 3. 普通浏览器模式：如果本地已有合法登录信息，保留
-      if (this.token && this.user) return
+      // 3. 普通浏览器模式：如果本地已有合法登录信息，尝试刷新权限
+      if (this.token && this.user) {
+        this.fetchUserPermissions(this.user.id)
+      }
     },
 
     async loginWithDingTalk() {
@@ -90,18 +94,40 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    async fetchUserPermissions(userId) {
+      if (!userId) return
+      try {
+        const res = await api.get(`/auth/user-permissions/${userId}`)
+        if (res) {
+          this.permissions = res.permissions || []
+          this.menus = res.menus || []
+          localStorage.setItem('permissions', JSON.stringify(this.permissions))
+          localStorage.setItem('menus', JSON.stringify(this.menus))
+        }
+      } catch (e) {
+        console.warn('获取用户权限集合异常:', e)
+      }
+    },
+
     setAuth(user, token) {
       this.user = user
       this.token = token
       localStorage.setItem('user', JSON.stringify(user))
       localStorage.setItem('token', token)
+      if (user && user.id) {
+        this.fetchUserPermissions(user.id)
+      }
     },
 
     logout() {
       this.user = null
       this.token = ''
+      this.permissions = []
+      this.menus = []
       localStorage.removeItem('user')
       localStorage.removeItem('token')
+      localStorage.removeItem('permissions')
+      localStorage.removeItem('menus')
     }
   }
 })
