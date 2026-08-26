@@ -1,0 +1,469 @@
+<template>
+  <div class="jnpf-layout">
+    <el-container class="layout-container">
+      <!-- 1. 左侧经典工业导航侧边栏 -->
+      <el-aside :width="isCollapse ? '64px' : '230px'" class="layout-aside">
+        <div class="brand-logo" :class="{ 'collapsed': isCollapse }">
+          <div class="logo-icon">
+            <el-icon><Operation /></el-icon>
+          </div>
+          <span v-show="!isCollapse" class="logo-text">制造管理系统</span>
+        </div>
+
+        <el-scrollbar class="menu-scrollbar">
+          <el-menu
+            :default-active="activeMenu"
+            :collapse="isCollapse"
+            :collapse-transition="false"
+            router
+            class="jnpf-menu"
+            background-color="#001529"
+            text-color="#c0c4cc"
+            active-text-color="#409eff"
+          >
+            <el-menu-item index="/">
+              <el-icon><DataBoard /></el-icon>
+              <template #title>生产控制工作台</template>
+            </el-menu-item>
+
+            <el-sub-menu index="plm">
+              <template #title>
+                <el-icon><Box /></el-icon>
+                <span>PLM 研发工程</span>
+              </template>
+              <el-menu-item index="/materials">
+                <el-icon><Document /></el-icon>
+                <span>主物料与图号字典</span>
+              </el-menu-item>
+              <el-menu-item index="/bom-designer">
+                <el-icon><Share /></el-icon>
+                <span>多级 BOM 树设计器</span>
+              </el-menu-item>
+            </el-sub-menu>
+
+            <el-sub-menu index="erp">
+              <template #title>
+                <el-icon><Tickets /></el-icon>
+                <span>ERP 计划与工单</span>
+              </template>
+              <el-menu-item index="/work-orders">
+                <el-icon><List /></el-icon>
+                <span>生产工单管理</span>
+              </el-menu-item>
+            </el-sub-menu>
+
+            <el-sub-menu index="mes">
+              <template #title>
+                <el-icon><TrendCharts /></el-icon>
+                <span>MES 车间与质检</span>
+              </template>
+              <el-menu-item index="/mobile-report">
+                <el-icon><Cellphone /></el-icon>
+                <span>工位移动扫码报工</span>
+              </el-menu-item>
+              <el-menu-item index="/pressure-test">
+                <el-icon><Compass /></el-icon>
+                <span>PLC 打压曲线与测试</span>
+              </el-menu-item>
+            </el-sub-menu>
+
+            <el-menu-item index="/settings">
+              <el-icon><Setting /></el-icon>
+              <template #title>基础平台与钉钉设置</template>
+            </el-menu-item>
+          </el-menu>
+        </el-scrollbar>
+
+        <div class="aside-footer" @click="toggleCollapse">
+          <el-icon><component :is="isCollapse ? 'Expand' : 'Fold'" /></el-icon>
+          <span v-show="!isCollapse" class="collapse-text">收起侧边栏</span>
+        </div>
+      </el-aside>
+
+      <!-- 2. 右侧主体容器 -->
+      <el-container class="main-container">
+        <!-- 顶栏 Header -->
+        <el-header height="52px" class="layout-header">
+          <div class="header-left">
+            <el-button link class="collapse-btn" @click="toggleCollapse">
+              <el-icon :size="18"><component :is="isCollapse ? 'Expand' : 'Fold'" /></el-icon>
+            </el-button>
+            <el-breadcrumb separator="/" class="header-breadcrumb">
+              <el-breadcrumb-item :to="{ path: '/' }">平台底座</el-breadcrumb-item>
+              <el-breadcrumb-item>{{ currentRouteTitle }}</el-breadcrumb-item>
+            </el-breadcrumb>
+          </div>
+
+          <div class="header-right">
+            <!-- 钉钉状态徽章 -->
+            <el-tag
+              :type="authStore.isDingTalk ? 'success' : 'info'"
+              effect="light"
+              class="dingtalk-badge"
+              round
+            >
+              <span class="status-dot" :class="{ 'online': authStore.isDingTalk }"></span>
+              {{ authStore.isDingTalk ? '钉钉免登在线' : '外部浏览器访问' }}
+            </el-tag>
+
+            <!-- 数据库标识 -->
+            <el-tag type="warning" effect="plain" class="db-badge" round>
+              🐘 PostgreSQL 16
+            </el-tag>
+
+            <!-- 用户信息下拉菜单 -->
+            <el-dropdown trigger="click" @command="handleUserCommand">
+              <div class="user-profile">
+                <el-avatar :size="30" :src="authStore.user?.avatar">
+                  {{ authStore.user?.name ? authStore.user.name.charAt(0) : 'U' }}
+                </el-avatar>
+                <div class="user-meta">
+                  <span class="user-name">{{ authStore.user?.name || '工程师' }}</span>
+                  <span class="user-dept">{{ authStore.user?.department || '制造协同部' }}</span>
+                </div>
+                <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
+              </div>
+
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item disabled>
+                    <el-icon><User /></el-icon>工号: {{ authStore.user?.username || 'E001' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item disabled>
+                    <el-icon><OfficeBuilding /></el-icon>角色: {{ authStore.user?.role || 'ENGINEER' }}
+                  </el-dropdown-item>
+                  <el-dropdown-item divided command="settings">
+                    <el-icon><Setting /></el-icon>系统设置
+                  </el-dropdown-item>
+                  <el-dropdown-item command="logout" style="color: #f56c6c;">
+                    <el-icon><SwitchButton /></el-icon>退出登录
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </el-header>
+
+        <!-- 3. JNPF 多标签导航栏 (TabsView) -->
+        <div class="tags-view-container">
+          <el-scrollbar class="tags-scrollbar">
+            <div class="tags-wrapper">
+              <el-tag
+                v-for="tag in visitedViews"
+                :key="tag.path"
+                :closable="visitedViews.length > 1"
+                :effect="tag.path === route.path ? 'dark' : 'plain'"
+                :type="tag.path === route.path ? 'primary' : 'info'"
+                class="tag-item"
+                @click="router.push(tag.path)"
+                @close.stop="closeTag(tag)"
+              >
+                {{ tag.title }}
+              </el-tag>
+            </div>
+          </el-scrollbar>
+        </div>
+
+        <!-- 4. 主内容视口 Main Content -->
+        <el-main class="layout-main">
+          <router-view v-slot="{ Component }">
+            <transition name="fade-transform" mode="out-in">
+              <component :is="Component" />
+            </transition>
+          </router-view>
+        </el-main>
+      </el-container>
+    </el-container>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { ElMessage, ElMessageBox } from 'element-plus'
+
+const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
+
+const isCollapse = ref(false)
+const visitedViews = ref<{ title: string; path: string }[]>([
+  { title: '工作台', path: '/' }
+])
+
+const toggleCollapse = () => {
+  isCollapse.value = !isCollapse.value
+}
+
+const activeMenu = computed(() => route.path)
+
+const currentRouteTitle = computed(() => {
+  const titles: Record<string, string> = {
+    '/': '工作台与生产看板',
+    '/materials': '主物料与图号字典',
+    '/bom-designer': '多级 BOM 树设计器',
+    '/work-orders': '生产工单管理',
+    '/mobile-report': '移动扫码报工',
+    '/pressure-test': 'PLC 打压曲线与测试',
+    '/settings': '基础平台与钉钉设置'
+  }
+  return titles[route.path] || '业务页面'
+})
+
+// 监听路由变化，动态加入 Tabs
+watch(
+  () => route.path,
+  () => {
+    const title = currentRouteTitle.value
+    if (!visitedViews.value.some(v => v.path === route.path)) {
+      visitedViews.value.push({ title, path: route.path })
+    }
+  },
+  { immediate: true }
+)
+
+const closeTag = (tag: { title: string; path: string }) => {
+  const idx = visitedViews.value.findIndex(v => v.path === tag.path)
+  if (idx !== -1) {
+    visitedViews.value.splice(idx, 1)
+    if (route.path === tag.path) {
+      const nextTag = visitedViews.value[idx] || visitedViews.value[idx - 1]
+      if (nextTag) {
+        router.push(nextTag.path)
+      }
+    }
+  }
+}
+
+const handleUserCommand = (command: string) => {
+  if (command === 'settings') {
+    router.push('/settings')
+  } else if (command === 'logout') {
+    ElMessageBox.confirm('确定要退出当前账号并返回登录页吗？', '安全提示', {
+      confirmButtonText: '确定退出',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }).then(() => {
+      authStore.logout()
+      ElMessage.success('已安全退出登录')
+      router.push('/login')
+    })
+  }
+}
+</script>
+
+<style scoped>
+.jnpf-layout {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: #f0f2f5;
+}
+
+.layout-container {
+  width: 100%;
+  height: 100%;
+}
+
+.layout-aside {
+  background-color: #001529;
+  display: flex;
+  flex-direction: column;
+  transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 2px 0 8px rgba(0, 21, 41, 0.35);
+  z-index: 10;
+  overflow: hidden;
+}
+
+.brand-logo {
+  height: 52px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: #002140;
+  color: #fff;
+  gap: 12px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  background: #409eff;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.logo-text {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.menu-scrollbar {
+  flex: 1;
+}
+
+.jnpf-menu {
+  border-right: none;
+}
+
+.jnpf-menu :deep(.el-menu-item.is-active) {
+  background-color: #1890ff !important;
+  color: #fff !important;
+}
+
+.aside-footer {
+  height: 40px;
+  background: #002140;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c8c8c;
+  cursor: pointer;
+  gap: 8px;
+  font-size: 13px;
+  transition: color 0.2s;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.aside-footer:hover {
+  color: #409eff;
+}
+
+.main-container {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100vh;
+}
+
+.layout-header {
+  background: #fff;
+  border-bottom: 1px solid #e8e8e8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.collapse-btn {
+  color: #595959;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8c8c8c;
+  margin-right: 5px;
+}
+
+.status-dot.online {
+  background: #67c23a;
+  box-shadow: 0 0 6px #67c23a;
+}
+
+.user-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.2s;
+}
+
+.user-profile:hover {
+  background: #f5f7fa;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.user-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.user-dept {
+  font-size: 11px;
+  color: #909399;
+}
+
+.dropdown-icon {
+  font-size: 12px;
+  color: #909399;
+}
+
+.tags-view-container {
+  height: 36px;
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+
+.tags-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+
+.tag-item {
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  height: 26px;
+  line-height: 24px;
+}
+
+.layout-main {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+  background: #f0f2f5;
+}
+
+.fade-transform-enter-active,
+.fade-transform-leave-active {
+  transition: all 0.2s ease;
+}
+
+.fade-transform-enter-from {
+  opacity: 0;
+  transform: translateX(-10px);
+}
+
+.fade-transform-leave-to {
+  opacity: 0;
+  transform: translateX(10px);
+}
+</style>
