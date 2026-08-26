@@ -1,8 +1,18 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base
-from app.api.v1 import auth, materials, boms, projects, work_orders, pressure_test, dingtalk
+from app.api.v1 import (
+    auth,
+    materials,
+    boms,
+    projects,
+    work_orders,
+    pressure_test,
+    dingtalk,
+    organizes,
+    users
+)
 
 # 创建数据库表结构
 Base.metadata.create_all(bind=engine)
@@ -25,6 +35,8 @@ app.add_middleware(
 
 # 注册 API 路由
 app.include_router(auth.router, prefix=settings.API_V1_STR)
+app.include_router(organizes.router, prefix=settings.API_V1_STR)
+app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(materials.router, prefix=settings.API_V1_STR)
 app.include_router(boms.router, prefix=settings.API_V1_STR)
 app.include_router(projects.router, prefix=settings.API_V1_STR)

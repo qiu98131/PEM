@@ -1,10 +1,13 @@
 import os
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends, Query, Body
+from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.core.database import get_db
 from app.schemas.dingtalk import DingTalkConfigUpdateRequest, DingTalkNoticeRequest
+from app.schemas.organize import DingTalkSyncResult
 from app.services.dingtalk_service import dingtalk_service
 
-router = APIRouter(prefix="/dingtalk", tags=["钉钉配置与协同"])
+router = APIRouter(prefix="/dingtalk", tags=["钉钉配置与通讯录协同"])
 
 ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), ".env")
 
@@ -71,6 +74,14 @@ async def get_dingtalk_status():
         "corp_id": settings.DINGTALK_CORP_ID if settings.DINGTALK_CORP_ID != "ding_corp_id_placeholder" else ""
     }
 
+@router.post("/test-token")
+async def test_dingtalk_token():
+    """测试获取 AccessToken 连通性"""
+    try:
+        return await dingtalk_service.test_connection()
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
 @router.post("/config")
 async def save_dingtalk_config(req: DingTalkConfigUpdateRequest):
     """保存钉钉应用配置、持久化到 .env 并立即验证连通性"""
@@ -107,6 +118,25 @@ async def save_dingtalk_config(req: DingTalkConfigUpdateRequest):
             "message": f"配置已保存，但测试获取 AccessToken 失败: {str(e)}"
         }
 
+# ================= 通讯录同步与统计 =================
+@router.post("/sync-contacts", response_model=DingTalkSyncResult)
+async def sync_dingtalk_contacts(
+    force_mock: bool = Body(False, embed=True),
+    db: Session = Depends(get_db)
+):
+    """从钉钉全量/增量同步企业部门与员工通讯录"""
+    try:
+        res = await dingtalk_service.sync_contacts(db=db, force_mock=force_mock)
+        return res
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"通讯录同步失败: {str(e)}")
+
+@router.get("/sync-stats")
+def get_dingtalk_sync_stats(db: Session = Depends(get_db)):
+    """获取钉钉组织与人员同步看板统计"""
+    return dingtalk_service.get_sync_stats(db)
+
+# ================= 工作通知 =================
 @router.post("/send-notice")
 async def send_dingtalk_notice(req: DingTalkNoticeRequest):
     """向钉钉员工发送工单/预警工作通知"""

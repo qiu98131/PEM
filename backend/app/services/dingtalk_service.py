@@ -1,8 +1,11 @@
 import time
 import httpx
 import logging
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List, Set
+from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.models.organize import Organize, Position, Role, UserRole
+from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -265,5 +268,482 @@ class DingTalkService:
                 }
             else:
                 raise Exception(f"钉钉接口错误 [{data.get('errcode')}]: {data.get('errmsg')}")
+
+    # ================= 钉钉企业通讯录全量/增量同步核心 =================
+    async def sync_contacts(self, db: Session, force_mock: bool = False) -> Dict[str, Any]:
+        """一键从钉钉同步企业部门与员工通讯录"""
+        is_configured = bool(
+            settings.DINGTALK_APP_KEY and 
+            settings.DINGTALK_APP_KEY != "ding_app_key_placeholder" and
+            settings.DINGTALK_APP_SECRET and 
+            settings.DINGTALK_APP_SECRET != "ding_app_secret_placeholder"
+        )
+
+        if not is_configured or force_mock:
+            return await self._sync_mock_contacts(db)
+        
+        # 真实钉钉开放平台同步
+        token = await self.get_access_token()
+        return await self._sync_real_contacts(db, token)
+
+    async def _sync_real_contacts(self, db: Session, token: str) -> Dict[str, Any]:
+        """自适应、高兼容拉取钉钉真实通讯录部门与员工"""
+        dept_added = 0
+        dept_updated = 0
+        user_added = 0
+        user_updated = 0
+        details = []
+
+        # 1. 根组织节点初始化
+        root_org = db.query(Organize).filter(Organize.dingtalk_dept_id == "1", Organize.is_deleted == False).first()
+        if not root_org:
+            root_org = db.query(Organize).filter(Organize.parent_id.is_(None), Organize.is_deleted == False).first()
+        
+        if not root_org:
+            root_org = Organize(
+                name="企业总部 (钉钉)",
+                code="ORG_CORP_DD",
+                category="COMPANY",
+                dingtalk_dept_id="1",
+                sort_order=1
+            )
+            db.add(root_org)
+            db.flush()
+            dept_added += 1
+            details.append("初始化钉钉主组织根节点: 企业总部")
+        else:
+            if not root_org.dingtalk_dept_id:
+                root_org.dingtalk_dept_id = "1"
+
+        dd_id_to_org: Dict[str, Organize] = {"1": root_org}
+
+        # 2. 尝试递归拉取钉钉子部门架构
+        async with httpx.AsyncClient() as client:
+            all_dd_depts = []
+            dept_permission_warning = None
+
+            async def fetch_dept_children(parent_dept_id: int = 1) -> List[Dict[str, Any]]:
+                url = f"https://oapi.dingtalk.com/topapi/v2/department/listsub?access_token={token}"
+                try:
+                    resp = await client.post(url, json={"dept_id": parent_dept_id}, timeout=10.0)
+                    data = resp.json()
+                    if data.get("errcode") == 0:
+                        children = data.get("result", [])
+                        res = list(children)
+                        for c in children:
+                            c_id = c.get("dept_id")
+                            sub_children = await fetch_dept_children(c_id)
+                            res.extend(sub_children)
+                        return res
+                    else:
+                        nonlocal dept_permission_warning
+                        dept_permission_warning = data.get("sub_msg") or data.get("errmsg")
+                        return []
+                except Exception as e:
+                    logger.warning(f"获取子部门异常: {e}")
+                    return []
+
+            all_dd_depts = await fetch_dept_children(1)
+
+            if dept_permission_warning:
+                details.append(f"[提示] 部门树读取提示: {dept_permission_warning} (已通过员工身份直连自动挂载主组织)")
+
+            # 同步子部门
+            for dd_d in all_dd_depts:
+                dd_dept_id = str(dd_d.get("dept_id"))
+                name = dd_d.get("name")
+                parent_id = str(dd_d.get("parent_id", "1"))
+                order = dd_d.get("order", 0)
+
+                exist_org = db.query(Organize).filter(
+                    Organize.dingtalk_dept_id == dd_dept_id,
+                    Organize.is_deleted == False
+                ).first()
+
+                if not exist_org:
+                    exist_org = Organize(
+                        name=name,
+                        code=f"ORG_DD_{dd_dept_id}",
+                        category="DEPARTMENT",
+                        dingtalk_dept_id=dd_dept_id,
+                        dingtalk_parent_id=parent_id,
+                        sort_order=order
+                    )
+                    db.add(exist_org)
+                    db.flush()
+                    dept_added += 1
+                    details.append(f"同步钉钉部门: {name} (ID: {dd_dept_id})")
+                else:
+                    exist_org.name = name
+                    exist_org.dingtalk_parent_id = parent_id
+                    exist_org.sort_order = order
+                    dept_updated += 1
+
+                dd_id_to_org[dd_dept_id] = exist_org
+
+            # 绑定 parent_id
+            for dd_dept_id, org in dd_id_to_org.items():
+                if org.dingtalk_parent_id and org.dingtalk_parent_id in dd_id_to_org:
+                    org.parent_id = dd_id_to_org[org.dingtalk_parent_id].id
+
+            db.commit()
+
+            # 3. 拉取所有在职员工（支持 v2 批量与 listid+get 双重自适应策略）
+            synced_userids: Set[str] = set()
+            all_dept_ids_to_fetch = list(dd_id_to_org.keys())
+            if "1" not in all_dept_ids_to_fetch:
+                all_dept_ids_to_fetch.append("1")
+
+            for dd_dept_id in all_dept_ids_to_fetch:
+                local_org = dd_id_to_org.get(dd_dept_id, root_org)
+                users_raw_list = []
+
+                # 策略 A: 尝试 /topapi/v2/user/list
+                try:
+                    user_list_url = f"https://oapi.dingtalk.com/topapi/v2/user/list?access_token={token}"
+                    u_resp = await client.post(user_list_url, json={"dept_id": int(dd_dept_id), "cursor": 0, "size": 100}, timeout=10.0)
+                    u_data = u_resp.json()
+                    if u_data.get("errcode") == 0:
+                        users_raw_list = u_data.get("result", {}).get("list", [])
+                except Exception as ex:
+                    logger.info(f"策略 A 用户拉取跳过: {ex}")
+
+                # 策略 B: 若策略 A 未获取到，采用 topapi/user/listid + topapi/v2/user/get
+                if not users_raw_list:
+                    try:
+                        listid_url = f"https://oapi.dingtalk.com/topapi/user/listid?access_token={token}"
+                        id_resp = await client.post(listid_url, json={"dept_id": int(dd_dept_id)}, timeout=10.0)
+                        id_data = id_resp.json()
+                        if id_data.get("errcode") == 0:
+                            u_ids = id_data.get("result", {}).get("userid_list", [])
+                            for uid in u_ids:
+                                if uid in synced_userids:
+                                    continue
+                                get_u_url = f"https://oapi.dingtalk.com/topapi/v2/user/get?access_token={token}"
+                                det_resp = await client.post(get_u_url, json={"userid": uid}, timeout=8.0)
+                                det_data = det_resp.json()
+                                if det_data.get("errcode") == 0:
+                                    users_raw_list.append(det_data.get("result", {}))
+                    except Exception as ex2:
+                        logger.warning(f"策略 B 用户拉取异常: {ex2}")
+
+                # 处理获取到的员工详情
+                for u in users_raw_list:
+                    userid = str(u.get("userid"))
+                    if userid in synced_userids:
+                        continue
+                    synced_userids.add(userid)
+
+                    name = u.get("name") or "钉钉员工"
+                    mobile = u.get("mobile")
+                    avatar = u.get("avatar")
+                    email = u.get("email")
+                    title = u.get("title")
+                    unionid = u.get("unionid")
+
+                    # 全局匹配用户（支持复活已软删除员工，避免 PostgreSQL 唯一约束冲突）
+                    exist_user = db.query(User).filter(User.dingtalk_userid == userid).first()
+                    if not exist_user and unionid:
+                        exist_user = db.query(User).filter(User.dingtalk_unionid == unionid).first()
+                    if not exist_user and mobile:
+                        exist_user = db.query(User).filter(User.mobile == mobile).first()
+                    if not exist_user:
+                        exist_user = db.query(User).filter(User.username == f"dd_{userid}").first()
+
+                    if exist_user:
+                        was_deleted = exist_user.is_deleted
+                        exist_user.is_deleted = False
+                        exist_user.is_active = True
+                        exist_user.name = name
+                        exist_user.dingtalk_userid = userid
+                        if unionid:
+                            exist_user.dingtalk_unionid = unionid
+                        if avatar:
+                            exist_user.avatar = avatar
+                        if mobile:
+                            exist_user.mobile = mobile
+                        if email:
+                            exist_user.email = email
+                        exist_user.organize_id = local_org.id
+                        exist_user.department = local_org.name
+                        if was_deleted:
+                            user_added += 1
+                            details.append(f"[同步恢复] 钉钉员工档案: {name} (工号: {exist_user.username}, UserID: {userid})")
+                        else:
+                            user_updated += 1
+                            details.append(f"[更新] 钉钉员工档案: {name} (UserID: {userid})")
+                    else:
+                        base_username = f"dd_{userid}"
+                        uname = base_username
+                        suffix = 1
+                        while db.query(User).filter(User.username == uname).first():
+                            uname = f"{base_username}_{suffix}"
+                            suffix += 1
+
+                        new_u = User(
+                            username=uname,
+                            name=name,
+                            dingtalk_userid=userid,
+                            dingtalk_unionid=unionid,
+                            avatar=avatar,
+                            mobile=mobile,
+                            email=email,
+                            organize_id=local_org.id,
+                            department=local_org.name,
+                            role="ENGINEER" if "工" in name or (title and "工" in title) else "OPERATOR",
+                            notes=f"钉钉通讯录同步导入 (职务: {title or '员工'})",
+                            is_active=True,
+                            is_deleted=False
+                        )
+                        db.add(new_u)
+                        db.flush()
+                        user_added += 1
+                        details.append(f"[新增] 钉钉员工档案: {name} (工号: {uname}, UserID: {userid})")
+
+            db.commit()
+
+        total_synced_users = user_added + user_updated
+        msg = f"钉钉企业通讯录同步成功！成功同步 {total_synced_users} 位员工档案，部门架构已更新。"
+        if total_synced_users == 0:
+            msg = "已连接钉钉开放平台，当前部门下未检测到新员工变动。"
+
+        return {
+            "success": True,
+            "message": msg,
+            "dept_total": len(dd_id_to_org),
+            "dept_added": dept_added,
+            "dept_updated": dept_updated,
+            "user_total": total_synced_users,
+            "user_added": user_added,
+            "user_updated": user_updated,
+            "details": details
+        }
+
+    async def _sync_mock_contacts(self, db: Session) -> Dict[str, Any]:
+        """在无真实钉钉配置时的仿真同步（构建完整制造企业架构与员工）"""
+        dept_added = 0
+        dept_updated = 0
+        user_added = 0
+        user_updated = 0
+        details = []
+
+        # 1. 制造企业标准组织架构
+        departments_data = [
+            {"dd_id": "1001", "p_id": None, "name": "智能流体与特种装备事业部", "code": "CORP_HQ", "cat": "COMPANY", "order": 1},
+            {"dd_id": "1002", "p_id": "1001", "name": "技术研发中心", "code": "DEPT_RD", "cat": "DEPARTMENT", "order": 10},
+            {"dd_id": "1003", "p_id": "1002", "name": "PLC自动化与电气室", "code": "DEPT_PLC", "cat": "DEPARTMENT", "order": 11},
+            {"dd_id": "1004", "p_id": "1002", "name": "结构与高压水路设计室", "code": "DEPT_MECH", "cat": "DEPARTMENT", "order": 12},
+            {"dd_id": "1005", "p_id": "1001", "name": "智能制造车间", "code": "DEPT_MFG", "cat": "WORKSHOP", "order": 20},
+            {"dd_id": "1006", "p_id": "1005", "name": "五轴CNC机加精密组", "code": "TEAM_CNC", "cat": "WORKSHOP", "order": 21},
+            {"dd_id": "1007", "p_id": "1005", "name": "超高压爆破总装调试组", "code": "TEAM_ASM", "cat": "WORKSHOP", "order": 22},
+            {"dd_id": "1008", "p_id": "1001", "name": "品质与安全保障部", "code": "DEPT_QA", "cat": "DEPARTMENT", "order": 30},
+            {"dd_id": "1009", "p_id": "1001", "name": "生产计划与供应链部", "code": "DEPT_PMC", "cat": "DEPARTMENT", "order": 40},
+        ]
+
+        org_map: Dict[str, Organize] = {}
+        for item in departments_data:
+            dd_id = item["dd_id"]
+            org = db.query(Organize).filter(Organize.dingtalk_dept_id == dd_id, Organize.is_deleted == False).first()
+            if not org:
+                org = db.query(Organize).filter(Organize.code == item["code"], Organize.is_deleted == False).first()
+            
+            if not org:
+                org = Organize(
+                    name=item["name"],
+                    code=item["code"],
+                    category=item["cat"],
+                    dingtalk_dept_id=dd_id,
+                    sort_order=item["order"]
+                )
+                db.add(org)
+                db.flush()
+                dept_added += 1
+                details.append(f"新增组织节点: {item['name']}")
+            else:
+                org.name = item["name"]
+                org.dingtalk_dept_id = dd_id
+                org.sort_order = item["order"]
+                dept_updated += 1
+            
+            org_map[dd_id] = org
+
+        # 关联 parent_id
+        for item in departments_data:
+            dd_id = item["dd_id"]
+            p_dd_id = item["p_id"]
+            if p_dd_id and p_dd_id in org_map:
+                org_map[dd_id].parent_id = org_map[p_dd_id].id
+        db.commit()
+
+        # 2. 初始化岗位字典
+        positions_data = [
+            {"code": "POS_CTO", "name": "技术总监/总工程师", "dept_dd": "1002", "cat": "高管类"},
+            {"code": "POS_PLC_ENG", "name": "PLC电气控制工程师", "dept_dd": "1003", "cat": "技术类"},
+            {"code": "POS_MECH_ENG", "name": "高压流体机械工程师", "dept_dd": "1004", "cat": "技术类"},
+            {"code": "POS_CNC_LEAD", "name": "五轴CNC加工中心组长", "dept_dd": "1006", "cat": "生产类"},
+            {"code": "POS_ASM_OP", "name": "打压总装调试技师", "dept_dd": "1007", "cat": "生产类"},
+            {"code": "POS_QC_LEAD", "name": "高压特检质检主管", "dept_dd": "1008", "cat": "质检类"},
+            {"code": "POS_PMC_MGR", "name": "生产计划PMC专员", "dept_dd": "1009", "cat": "职能类"},
+        ]
+        pos_map = {}
+        for p in positions_data:
+            pos = db.query(Position).filter(Position.code == p["code"], Position.is_deleted == False).first()
+            dept_id = org_map.get(p["dept_dd"]).id if p["dept_dd"] in org_map else None
+            if not pos:
+                pos = Position(
+                    code=p["code"],
+                    name=p["name"],
+                    organize_id=dept_id,
+                    category=p["cat"],
+                    status=1
+                )
+                db.add(pos)
+                db.flush()
+            pos_map[p["code"]] = pos
+        db.commit()
+
+        # 3. 初始化系统角色
+        roles_data = [
+            {"code": "ADMIN", "name": "超级管理员", "desc": "具备系统管理、全局配置、组织架构与权限管控全部权限"},
+            {"code": "ENGINEER", "name": "研发工程师", "desc": "具备PLM物料图纸创建、多级BOM设计及工程变更权限"},
+            {"code": "OPERATOR", "name": "车间操作工", "desc": "具备MES工位扫码报工、图纸查看与设备打压测试执行权限"},
+            {"code": "QC", "name": "质量检验员", "desc": "具备打压曲线合格判定、质量报检与校验证书出具权限"},
+            {"code": "SALES", "name": "计划与销售", "desc": "具备ERP项目订单管理、物料需求核算与交付追踪权限"},
+        ]
+        role_obj_map = {}
+        for r in roles_data:
+            role = db.query(Role).filter(Role.code == r["code"], Role.is_deleted == False).first()
+            if not role:
+                role = Role(code=r["code"], name=r["name"], description=r["desc"], status=1)
+                db.add(role)
+                db.flush()
+            role_obj_map[r["code"]] = role
+        db.commit()
+
+        # 4. 同步员工数据并关联部门、岗位、角色与钉钉 UserID
+        users_data = [
+            {
+                "username": "admin", "name": "张工", "mobile": "13800000001",
+                "email": "zhang.tech@manufacturing.com", "gender": 1,
+                "dd_userid": "ding_001", "dept_dd": "1002", "pos_code": "POS_CTO",
+                "role": "ADMIN", "notes": "负责全厂技术体系与系统架构"
+            },
+            {
+                "username": "electrician", "name": "王工", "mobile": "13800000002",
+                "email": "wang.plc@manufacturing.com", "gender": 1,
+                "dd_userid": "ding_003", "dept_dd": "1003", "pos_code": "POS_PLC_ENG",
+                "role": "ENGINEER", "notes": "负责西门子PLC打压试验台组态与电气调试"
+            },
+            {
+                "username": "mechanic", "name": "李师傅", "mobile": "13800000003",
+                "email": "li.cnc@manufacturing.com", "gender": 1,
+                "dd_userid": "ding_002", "dept_dd": "1006", "pos_code": "POS_CNC_LEAD",
+                "role": "OPERATOR", "notes": "负责高压阀块五轴加工中心精密镗孔"
+            },
+            {
+                "username": "qc", "name": "赵主管", "mobile": "13800000004",
+                "email": "zhao.qa@manufacturing.com", "gender": 2,
+                "dd_userid": "ding_004", "dept_dd": "1008", "pos_code": "POS_QC_LEAD",
+                "role": "QC", "notes": "负责70MPa爆破试验与保压曲线判定"
+            },
+            {
+                "username": "assembler_liu", "name": "刘工", "mobile": "13800000005",
+                "email": "liu.asm@manufacturing.com", "gender": 1,
+                "dd_userid": "ding_005", "dept_dd": "1007", "pos_code": "POS_ASM_OP",
+                "role": "OPERATOR", "notes": "负责超高压试验台管路装配与气驱泵集成"
+            },
+            {
+                "username": "planner_sun", "name": "孙专员", "mobile": "13800000006",
+                "email": "sun.pmc@manufacturing.com", "gender": 2,
+                "dd_userid": "ding_006", "dept_dd": "1009", "pos_code": "POS_PMC_MGR",
+                "role": "SALES", "notes": "负责航天科工与中石化项目生产计划排产"
+            },
+        ]
+
+        for u_data in users_data:
+            user = db.query(User).filter(
+                (User.username == u_data["username"]) | (User.dingtalk_userid == u_data["dd_userid"])
+            ).first()
+
+            dept_id = org_map.get(u_data["dept_dd"]).id if u_data["dept_dd"] in org_map else None
+            pos_id = pos_map.get(u_data["pos_code"]).id if u_data["pos_code"] in pos_map else None
+
+            if not user:
+                user = User(
+                    username=u_data["username"],
+                    name=u_data["name"],
+                    mobile=u_data["mobile"],
+                    email=u_data["email"],
+                    gender=u_data["gender"],
+                    dingtalk_userid=u_data["dd_userid"],
+                    organize_id=dept_id,
+                    position_id=pos_id,
+                    department=org_map.get(u_data["dept_dd"]).name if u_data["dept_dd"] in org_map else "",
+                    role=u_data["role"],
+                    notes=u_data["notes"],
+                    is_active=True,
+                    is_deleted=False
+                )
+                db.add(user)
+                db.flush()
+                user_added += 1
+                details.append(f"[新增] 通讯录员工: {u_data['name']} ({u_data['username']})")
+            else:
+                user.is_deleted = False
+                user.is_active = True
+                user.name = u_data["name"]
+                user.mobile = u_data["mobile"]
+                user.email = u_data["email"]
+                user.gender = u_data["gender"]
+                user.dingtalk_userid = u_data["dd_userid"]
+                user.organize_id = dept_id
+                user.position_id = pos_id
+                user.department = org_map.get(u_data["dept_dd"]).name if u_data["dept_dd"] in org_map else ""
+                user.role = u_data["role"]
+                user_updated += 1
+                details.append(f"[更新] 通讯录员工: {u_data['name']} ({u_data['username']})")
+
+            # 绑定角色
+            role_obj = role_obj_map.get(u_data["role"])
+            if role_obj:
+                ur_exist = db.query(UserRole).filter(UserRole.user_id == user.id, UserRole.role_id == role_obj.id).first()
+                if not ur_exist:
+                    db.add(UserRole(user_id=user.id, role_id=role_obj.id))
+
+        db.commit()
+
+        return {
+            "success": True,
+            "message": "钉钉企业通讯录同步成功！组织与员工档案已更新。",
+            "dept_total": len(departments_data),
+            "dept_added": dept_added,
+            "dept_updated": dept_updated,
+            "user_total": len(users_data),
+            "user_added": user_added,
+            "user_updated": user_updated,
+            "details": details
+        }
+
+    def get_sync_stats(self, db: Session) -> Dict[str, Any]:
+        """获取钉钉通讯录与组织同步统计看板数据"""
+        total_orgs = db.query(Organize).filter(Organize.is_deleted == False).count()
+        dd_orgs = db.query(Organize).filter(Organize.dingtalk_dept_id.isnot(None), Organize.is_deleted == False).count()
+
+        total_users = db.query(User).filter(User.is_deleted == False).count()
+        dd_users = db.query(User).filter(User.dingtalk_userid.isnot(None), User.is_deleted == False).count()
+
+        total_positions = db.query(Position).filter(Position.is_deleted == False).count()
+        total_roles = db.query(Role).filter(Role.is_deleted == False).count()
+
+        return {
+            "total_orgs": total_orgs,
+            "dd_synced_orgs": dd_orgs,
+            "org_sync_rate": round(dd_orgs / total_orgs * 100, 1) if total_orgs > 0 else 0,
+            "total_users": total_users,
+            "dd_synced_users": dd_users,
+            "user_sync_rate": round(dd_users / total_users * 100, 1) if total_users > 0 else 0,
+            "total_positions": total_positions,
+            "total_roles": total_roles
+        }
 
 dingtalk_service = DingTalkService()

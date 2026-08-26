@@ -14,6 +14,7 @@ const routes = [
     component: MainLayout,
     children: [
       { path: '', name: 'Dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '制造运营看板' } },
+      { path: 'organize', name: 'Organize', component: () => import('@/views/base/OrganizeView.vue'), meta: { title: '组织与用户管理' } },
       { path: 'materials', name: 'Materials', component: () => import('@/views/MaterialListView.vue'), meta: { title: 'PLM 主物料字典' } },
       { path: 'bom-designer', name: 'BOMDesigner', component: () => import('@/views/BOMDesignerView.vue'), meta: { title: '多级 BOM 设计器' } },
       { path: 'boms', redirect: '/bom-designer' },
