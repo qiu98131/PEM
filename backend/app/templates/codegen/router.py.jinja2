@@ -1,0 +1,118 @@
+"""
+{{ table_comment or business_name }} FastAPI 路由控制器
+由代码生成器自动生成，请严格遵守保护标记规范
+"""
+# GEN-BEGIN {{ subsystem }}/{{ table_name }}
+from typing import List, Optional
+from fastapi import APIRouter, Depends, Query, Body
+from sqlalchemy.orm import Session
+from app.core.database import get_db
+from app.core.deps import require_permission
+from app.core.exceptions import BasePlatformException
+from app.core.response import success_response
+from app.models.user import User
+from app.schemas.{{ subsystem }} import {{ class_name }}Create, {{ class_name }}Update, {{ class_name }}PageResult
+from app.services.{{ subsystem }} import {{ module_name }}_service
+
+router = APIRouter(prefix="{{ route_path }}", tags=["{{ subsystem.upper() }}-{{ business_name }}"])
+
+
+@router.get("", response_model={{ class_name }}PageResult, summary="分页查询{{ business_name }}列表")
+def get_page(
+    page: int = Query(1, ge=1, description="页码"),
+    size: int = Query(20, ge=1, le=200, description="每页条数"),
+    keyword: Optional[str] = Query(None, description="模糊搜索关键字"),
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+    {{ col.column_name }}: Optional[{{ col.py_type }}] = Query(None, description="{{ col.comment }}"),
+{% endif %}
+{% endfor %}
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("{{ permission_prefix }}:view"))
+):
+    """分页查询{{ business_name }}列表"""
+    return {{ module_name }}_service.get_page(
+        db=db,
+        page=page,
+        size=size,
+        keyword=keyword,
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+        {{ col.column_name }}={{ col.column_name }},
+{% endif %}
+{% endfor %}
+    )
+
+
+@router.get("/{item_id}", summary="获取{{ business_name }}详情")
+def get_by_id(
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("{{ permission_prefix }}:view"))
+):
+    """根据 ID 查询详情"""
+    try:
+        data = {{ module_name }}_service.get_by_id(db, item_id)
+        return success_response(data=data)
+    except ValueError as e:
+        raise BasePlatformException(30001, str(e))
+
+
+@router.post("", summary="新建{{ business_name }}")
+def create(
+    data: {{ class_name }}Create,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("{{ permission_prefix }}:create"))
+):
+    """新建{{ business_name }}"""
+    try:
+        item = {{ module_name }}_service.create(db, data, current_user_name=current_user.name)
+        return success_response(data=item, msg="{{ business_name }}创建成功")
+    except ValueError as e:
+        raise BasePlatformException(30002, str(e))
+
+
+@router.put("/{item_id}", summary="修改{{ business_name }}")
+def update(
+    item_id: int,
+    data: {{ class_name }}Update,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("{{ permission_prefix }}:edit"))
+):
+    """修改{{ business_name }}"""
+    try:
+        item = {{ module_name }}_service.update(db, item_id, data, current_user_name=current_user.name)
+        return success_response(data=item, msg="{{ business_name }}修改成功")
+    except ValueError as e:
+        raise BasePlatformException(30003, str(e))
+
+
+@router.delete("/{item_id}", summary="删除{{ business_name }}")
+def delete(
+    item_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("{{ permission_prefix }}:delete"))
+):
+    """软删除{{ business_name }}"""
+    try:
+        {{ module_name }}_service.delete(db, item_id, current_user_name=current_user.name)
+        return success_response(msg="{{ business_name }}已删除")
+    except ValueError as e:
+        raise BasePlatformException(30004, str(e))
+
+
+@router.post("/batch-delete", summary="批量删除{{ business_name }}")
+def batch_delete(
+    ids: List[int] = Body(..., embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("{{ permission_prefix }}:delete"))
+):
+    """批量软删除{{ business_name }}"""
+    count = {{ module_name }}_service.batch_delete(db, ids, current_user_name=current_user.name)
+    return success_response(data={"deleted_count": count}, msg=f"成功批量删除 {count} 条记录")
+
+# GEN-END
+
+# CUSTOM-BEGIN
+# 在此处扩展人工自定义 API 控制器端点 (如一键导出、复合业务动作、状态流转触发等)
+# CUSTOM-END

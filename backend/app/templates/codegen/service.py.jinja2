@@ -1,0 +1,120 @@
+"""
+{{ table_comment or business_name }} 业务逻辑服务层 (控制事务边界与软删除)
+由代码生成器自动生成，请严格遵守保护标记规范
+"""
+# GEN-BEGIN {{ subsystem }}/{{ table_name }}
+from typing import Any, Dict, List, Optional
+from sqlalchemy.orm import Session
+from app.models.{{ subsystem }} import {{ class_name }}
+from app.schemas.{{ subsystem }} import {{ class_name }}Create, {{ class_name }}Update
+
+
+class {{ class_name }}Service:
+    @staticmethod
+    def get_page(
+        db: Session,
+        page: int = 1,
+        size: int = 20,
+        keyword: Optional[str] = None,
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+        {{ col.column_name }}: Optional[{{ col.py_type }}] = None,
+{% endif %}
+{% endfor %}
+    ) -> Dict[str, Any]:
+        """多维分页查询列表"""
+        query = db.query({{ class_name }}).filter({{ class_name }}.is_deleted == False)
+
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+        if {{ col.column_name }} is not None:
+{% if col.query_mode == 'like' %}
+            query = query.filter({{ class_name }}.{{ col.column_name }}.ilike(f"%{ {{ col.column_name }} }%" ))
+{% else %}
+            query = query.filter({{ class_name }}.{{ col.column_name }} == {{ col.column_name }})
+{% endif %}
+{% endif %}
+{% endfor %}
+
+        if keyword:
+            kw = f"%{keyword.strip()}%"
+{% if search_text_columns %}
+            query = query.filter(
+                {% for sc in search_text_columns %}
+                ({{ class_name }}.{{ sc }}.ilike(kw)){% if not loop.last %} | {% endif %}
+                {% endfor %}
+            )
+{% endif %}
+
+        total = query.count()
+        items = query.order_by({{ class_name }}.id.desc()).offset((page - 1) * size).limit(size).all()
+        return {
+            "items": items,
+            "total": total,
+            "page": page,
+            "size": size
+        }
+
+    @staticmethod
+    def get_by_id(db: Session, item_id: int) -> {{ class_name }}:
+        """根据 ID 查询详情"""
+        item = db.query({{ class_name }}).filter({{ class_name }}.id == item_id, {{ class_name }}.is_deleted == False).first()
+        if not item:
+            raise ValueError("{{ business_name }}记录不存在或已被删除")
+        return item
+
+    @staticmethod
+    def create(db: Session, data: {{ class_name }}Create, current_user_name: Optional[str] = None) -> {{ class_name }}:
+        """新建记录"""
+        item_data = data.model_dump()
+        item = {{ class_name }}(
+            **item_data,
+            created_by=current_user_name,
+            updated_by=current_user_name
+        )
+        db.add(item)
+        db.commit()
+        db.refresh(item)
+        return item
+
+    @staticmethod
+    def update(db: Session, item_id: int, data: {{ class_name }}Update, current_user_name: Optional[str] = None) -> {{ class_name }}:
+        """更新记录"""
+        item = {{ class_name }}Service.get_by_id(db, item_id)
+        update_dict = data.model_dump(exclude_unset=True)
+        for k, v in update_dict.items():
+            setattr(item, k, v)
+        item.updated_by = current_user_name
+        db.commit()
+        db.refresh(item)
+        return item
+
+    @staticmethod
+    def delete(db: Session, item_id: int, current_user_name: Optional[str] = None) -> bool:
+        """软删除记录"""
+        item = {{ class_name }}Service.get_by_id(db, item_id)
+        item.is_deleted = True
+        item.updated_by = current_user_name
+        db.commit()
+        return True
+
+    @staticmethod
+    def batch_delete(db: Session, item_ids: List[int], current_user_name: Optional[str] = None) -> int:
+        """批量软删除"""
+        rows = db.query({{ class_name }}).filter(
+            {{ class_name }}.id.in_(item_ids),
+            {{ class_name }}.is_deleted == False
+        ).update(
+            { {{ class_name }}.is_deleted: True, {{ class_name }}.updated_by: current_user_name },
+            synchronize_session=False
+        )
+        db.commit()
+        return rows
+
+
+{{ module_name }}_service = {{ class_name }}Service()
+# GEN-END
+
+# CUSTOM-BEGIN
+# 在此处扩展人工自定义业务方法 (如特定业务流转、审批、计算、与外部硬件/PLC数据交互等)
+# CUSTOM-END

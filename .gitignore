@@ -37,7 +37,7 @@ tools/*.exe
 tools/*.zip
 *.dump
 
-# IDE & OS
+# IDE & OS & Temporary
 .idea/
 .vscode/
 *.swp
@@ -45,3 +45,6 @@ tools/*.zip
 .DS_Store
 Thumbs.db
 Desktop.ini
+~$*.doc*
+~$*.xls*
+~$*.ppt*

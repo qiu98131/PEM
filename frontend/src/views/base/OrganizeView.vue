@@ -1033,18 +1033,35 @@ const submitUserForm = async () => {
     if (!valid) return
     savingUser.value = true
     try {
+      const payload: any = {
+        name: userForm.name ? userForm.name.trim() : '',
+        organize_id: userForm.organize_id || null,
+        position_id: userForm.position_id || null,
+        role_ids: userForm.role_ids || [],
+        mobile: userForm.mobile ? userForm.mobile.trim() : null,
+        email: userForm.email ? userForm.email.trim() : null,
+        gender: userForm.gender,
+        dingtalk_userid: userForm.dingtalk_userid ? userForm.dingtalk_userid.trim() : null,
+        is_active: userForm.is_active,
+        notes: userForm.notes ? userForm.notes.trim() : null
+      }
+      if (userForm.password && userForm.password.trim()) {
+        payload.password = userForm.password.trim()
+      }
+
       if (isEditUser.value) {
-        await api.put(`/users/${userForm.id}`, userForm)
+        await api.put(`/users/${userForm.id}`, payload)
         ElMessage.success('员工档案修改成功！')
       } else {
-        await api.post('/users', userForm)
+        payload.username = userForm.username.trim()
+        await api.post('/users', payload)
         ElMessage.success('员工档案创建成功！')
       }
       userDrawerVisible.value = false
-      fetchUsers()
-      fetchStats()
+      await Promise.all([fetchUsers(), fetchStats()])
     } catch (e: any) {
-      ElMessage.error(e.response?.data?.detail || '操作失败')
+      console.error('保存员工异常:', e)
+      ElMessage.error(e.response?.data?.detail || e.message || '员工档案保存失败')
     } finally {
       savingUser.value = false
     }

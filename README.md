@@ -1,193 +1,200 @@
-# 制造管理系统（PLM+ERP+MES）
+# 制造管理系统（PLM + ERP + MES）
 
-面向压力检测设备制造企业定制开发的一体化协同管理平台，按"平台底座 + 业务模块"理念建设（参照 JNPF 风格）。技术栈为 **Python FastAPI + Vue 3 + Element Plus + 钉钉开放平台**，内网部署。
+> **一期基础平台底座交付版本** ｜ 架构理念："平台底座 + 业务模块"（厚平台、薄业务，JNPF 风格）
 
-当前进度：一期基础平台主体功能已完成（认证与钉钉免登、组织/岗位/角色/权限、用户管理、数据中心、钉钉通讯录同步与消息推送），PLM / ERP / MES 核心业务模块基础功能已搭建，数据库正处于 SQLite → PostgreSQL 16 迁移阶段。
-
----
-
-## 技术栈
-
-| 端 | 技术 |
-| --- | --- |
-| 后端 | Python 3.11+（当前环境 3.14）、FastAPI、SQLAlchemy 2.x、Pydantic v2、Uvicorn |
-| 认证 | JWT（python-jose，HS256）+ bcrypt 密码哈希 + 钉钉免登 |
-| 前端 | Vue 3、Vite 5、Element Plus、Pinia、Vue Router、Axios、ECharts、dingtalk-jsapi |
-| 数据库 | SQLite（开发）→ PostgreSQL 16（目标，迁移中） |
-| 集成 | 钉钉开放平台（免登、通讯录同步、工作通知） |
+面向压力检测设备制造企业定制开发的一体化协同管理平台。基于 **Python 3.11+ FastAPI + Vue 3 (TypeScript) + Element Plus + PostgreSQL 16 + 钉钉开放平台** 架构，支持企业内网高可用部署与跨平台容器化迁移。
 
 ---
 
-## 功能模块
+## 🌟 一期基础平台底座核心能力图谱
 
-### 1. 基础平台（系统管理）
-
-- 账号登录与钉钉免登（JWT 令牌，自动获取员工姓名、部门、工号）
-- 多级组织架构、岗位、角色管理（组织带钉钉部门 ID 映射）
-- 菜单 + 按钮级权限树、角色授权、按部门的数据权限范围
-- 用户管理（分页查询、启停用、重置密码）
-- 钉钉通讯录同步（异步任务）、工作通知消息推送
-
-### 2. 数据中心（JNPF 风格）
-
-- 基础数据类型、组件映射、标准字段管理
-- 数据源管理与连接测试、数据表元数据维护（建表/改表/查数）
-- 数据集定义与执行、数据服务 API 发布与在线调用
-
-### 3. PLM 研发工程
-
-- 物料主数据字典（自制件/外购件/外协件/整机、压力等级、规格参数、图纸关联）
-- 多级 BOM 树形设计器（层级展开、位号管理、单台用量计算与装配说明）
-
-### 4. ERP 计划与供应链
-
-- 非标项目制订单管理（项目进度追踪、交付日期倒计时、合同金额）
-
-### 5. MES 车间执行
-
-- 生产工单派工与流转（下料 → CNC 机加 → 焊接 → 总装 → PLC 电气 → 联调 → 打压）
-- 移动端扫码报工（适配手机与车间 PDA，工人一键扫码提交工时与报废数）
-
-### 6. 打压检测中心
-
-- 采集打压时间-压力曲线（升压、保压、泄压）
-- 自动判定合格/不合格，一键生成《出厂压力标定合格证书》
-
----
-
-## 目录结构
+一期基础平台底座已完整交付 **6 大核心基础设施模块**，为后续二期 PLM 研发、三期 ERP 计划、四期 MES 车间执行提供了坚固、规范、高效的生产力支撑体系：
 
 ```
-PLM/
-├── AGENTS.md                  # AI 协作规则（全员与各成员 AI 必读）
-├── README.md
-├── 制造管理系统（PLM+ERP+MES）总体架构与建设方案V1.0.docx
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                           制造管理系统（PLM+ERP+MES）平台底座                      │
+├─────────────────┬─────────────────┬──────────────────┬──────────────────────────┤
+│ 1. 组织与权限   │ 2. 系统数据字典 │ 3. 代码生成器    │ 4. 操作与登录审计        │
+│ • 26个部门架构  │ • JNPF双栏布局  │ • 物理表反向工程 │ • 全局无侵入异步拦截     │
+│ • 203位企业员工 │ • 7大预置字典   │ • 6大前后端模板  │ • 密码/私钥智能脱敏      │
+│ • 树形RBAC授权  │ • 通用Hook组件  │ • GEN/CUSTOM保护 │ • 耗时统计与异常监控     │
+├─────────────────┴─────────────────┼──────────────────┴──────────────────────────┤
+│ 5. 消息通知中心                   │ 6. 数据中心与钉钉集成                    │
+│ • 站内信 + 钉钉 action_card 双通道│ • PostgreSQL 物理建模与 DDL 调试         │
+│ • 顶部 NavBar 实时未读红点角标    │ • 钉钉通讯录全量同步与 JSAPI/扫码免登    │
+└───────────────────────────────────┴─────────────────────────────────────────────┘
+```
+
+### 1. 组织架构与企业级权限体系（RBAC + 钉钉协同）
+- **企业通讯录真实同步**：完整集成 26 个部门架构与 203 位真实在册员工档案（工号、姓名、手机、钉钉 `unionid`/`userid` 映射）；
+- **细粒度 RBAC 权限树**：支持目录（DIR）、菜单（MENU）、按钮（BUTTON）三级权限树授权；
+- **多端免登与安全认证**：支持钉钉客户端内 JSAPI 静默免登、外部浏览器钉钉扫码登录（OAuth 2.0）与账号密码登录（BCrypt 哈希校验）。
+
+### 2. 系统数据字典管理（JNPF 经典模式）
+- **JNPF 经典双栏布局**：左侧字典分类管理与编码配置，右侧字典项明细（名称、编码、排序、Tag 样式、启停用）；
+- **制造行业标准预置字典**：预置性别、组织类别、岗位类别、物料属性、计量单位、工单优先级、PLC打压质检判定等 7 套生产制造高频字典；
+- **前端通用 Composables Hook**：提供 `useDictionary` 组合式 API，一键实现字典下拉绑定与表格 Tag 自动渲染。
+
+### 3. 代码生成器（JNPF 核心生产力工具）
+- **PostgreSQL 物理元数据智能反向工程**：自动读取物理表结构、字段注释、主键与软删除，智能推断表单控件（`input`, `select`, `switch`, `date_picker`, `number`, `textarea`）及字典绑定；
+- **全套 6 大前后端标准代码模板**：
+  - `model.py`：SQLAlchemy 2.x 模型（软删除、审计字段继承）；
+  - `schemas.py`：Pydantic v2 请求/响应模型；
+  - `service.py`：标准业务逻辑层（多维查询、事务边界与软删除）；
+  - `router.py`：FastAPI 路由控制器（挂载 RBAC 权限点与统一 `{code, msg, data}` 响应）；
+  - `index.vue`：Vue 3 TS + Element Plus 组合式 API 页面；
+  - `api.ts`：强类型 Axios 客户端；
+- **严格的代码双向保护标记**：
+  - 后端：`# GEN-BEGIN` / `# GEN-END` 与 `# CUSTOM-BEGIN` / `# CUSTOM-END`；
+  - 前端：`<!-- GEN-BEGIN -->` / `<!-- GEN-END -->` 与 `<!-- CUSTOM-BEGIN -->` / `<!-- CUSTOM-END -->`；
+  - **增量安全合并**：二次重新生成代码时，自动提取并保留人工扩展代码，杜绝业务覆盖；
+- **多渠道交付**：支持在线代码高亮预览与复制、源码 ZIP 压缩包一键下载、直接安全写入本地工程。
+
+### 4. 系统操作日志与安全登录审计
+- **全局无侵入异步审计拦截器**：FastAPI 全局中间件自动捕获所有写操作（`POST`/`PUT`/`DELETE`）及关键接口，异步独立入库，**零阻塞主业务性能**；
+- **敏感数据递归脱敏**：自动将 `password`, `token`, `app_secret` 等核心隐私字段掩码为 `***`；
+- **JNPF 经典双 Tab 审计视图**：
+  - 业务操作日志：模块/类型/状态过滤、耗时高亮警报、JSON 请求/响应参数详情抽屉、批量软删除与一键清空；
+  - 用户登录日志：登录人、账号、登录方式（钉钉免登/扫码/密码）、IP、客户端、状态。
+
+### 5. 消息通知中心（站内信 + 钉钉卡片双推）
+- **多端协同触达**：支持全员广播、按部门分发、指定员工多选分发，并可选同步推送钉钉 `action_card` 工作通知（携带深层业务链接）；
+- **NavBar 顶部通知铃铛**：右上角实时呈现未读消息数量红点角标，路由切换即时刷新；
+- **全功能消息中心视图**：
+  - 个人收件箱：未读标红、紧急高亮、消息分类 Tag、Markdown 详情查看、深层一键跳转业务页面、全部标为已读；
+  - 消息发布管理（管理员可见）：发布历史、已读率进度条实时统计（如 `180/203 已读`）、撤回与删除；
+- **通用业务触发封装**：`message_service.send_notification(...)` 供工单派发、打压异常告警无缝调用。
+
+### 6. 数据中心与钉钉深度集成
+- **PostgreSQL 数据建模**：支持在线查看物理表结构、字段明细、索引与 DDL 脚本；
+- **SQL 调试与数据服务 API**：支持安全查询调试与通用数据接口发布；
+- **钉钉通讯录与配置中心**：支持可视化配置钉钉 `AppKey`/`AppSecret`/`AgentId` 并进行网络连通性一键探测。
+
+---
+
+## 🛠️ 技术栈全景
+
+| 层次 | 选型 | 版本/规范 | 说明 |
+| :--- | :--- | :--- | :--- |
+| **后端语言** | Python | 3.11+ (支持 3.14) | 高性能类型注解 |
+| **Web 框架** | FastAPI | 最新稳定版 | 高并发异步 ASGI 框架 |
+| **ORM** | SQLAlchemy | 2.0.x | 强类型查询、事务控制与连接池 |
+| **数据校验** | Pydantic | v2 | 严格的请求/响应 Schema 校验 |
+| **数据库迁移** | Alembic | 最新稳定版 | 规范化版本受控迁移 |
+| **身份认证** | JWT + BCrypt + DingTalk OAuth | HS256 | 统一 RBAC 权限与钉钉免登 |
+| **前端框架** | Vue 3 + TypeScript | 3.x (SFC Script Setup) | 现代化组合式 API |
+| **构建工具** | Vite | 5.x | 极速热更新与模块打包 |
+| **UI 组件库** | Element Plus | 最新稳定版 | 企业级桌面端组件库 |
+| **状态管理** | Pinia | 最新稳定版 | 响应式状态管理 |
+| **图表展示** | ECharts | 5.x | 打压测试曲线与运营看板 |
+| **数据库** | PostgreSQL | 16+ (UTF-8) | 企业级关系型与 JSONB 存储 |
+
+---
+
+## 📂 仓库目录结构
+
+```
+manufacturing-platform/
+├── AGENTS.md                  # AI 协作与工程规范（全员必读）
+├── README.md                  # 项目全景与一期底座说明文档
+├── docs/                      # 架构设计与 Word 签审文档
+│   ├── 00-总体/               # 总体架构方案 V1.0
+│   ├── 01-基础平台/           # 一期基础平台设计说明书
+│   └── questions.md           # 架构决策与确认记录
 ├── backend/
-│   ├── main.py                # FastAPI 应用入口（注册全部 /api/v1 路由）
-│   ├── requirements.txt
-│   ├── .env.example           # 环境变量模板（复制为 .env 后填写）
-│   ├── init_data.py           # 种子数据初始化（JNPF 风格组织树等）
-│   ├── migrate_to_pg.py       # SQLite → PostgreSQL 迁移脚本
+│   ├── main.py                # FastAPI 入口（注册中间件与 API 路由）
+│   ├── requirements.txt       # Python 依赖清单
+│   ├── alembic.ini            # Alembic 迁移配置
+│   ├── alembic/versions/      # 受控迁移版本脚本
 │   ├── app/
-│   │   ├── core/              # 配置、数据库会话、JWT 与密码安全
-│   │   ├── api/v1/            # 路由层（11 个模块，见下表）
-│   │   ├── models/            # SQLAlchemy 模型
-│   │   ├── schemas/           # Pydantic 请求/响应模型
-│   │   └── services/          # 业务逻辑（钉钉、组织、权限、数据中心）
-│   └── venv/                  # Python 虚拟环境（不入库）
-├── frontend/
-│   └── src/
-│       ├── views/             # 页面：登录/工作台/物料/BOM/项目/工单/打压/移动报工/设置
-│       │   ├── base/          # 组织管理、角色权限
-│       │   └── datacenter/    # 数据中心
-│       ├── components/        # 主布局、用户选择弹窗
-│       ├── directives/        # v-permission 按钮权限指令
-│       ├── router/ stores/ api/
-├── start_all.bat              # 一键启动前后端
-├── start_backend.bat / start_frontend.bat
-├── start_cpolar.bat           # 钉钉本地调试用内网穿透
-└── tools/                     # cpolar 等本地工具（按 .gitignore 规则不入库）
+│   │   ├── core/              # 配置、安全、异常拦截、统一响应、审计中间件
+│   │   ├── models/            # SQLAlchemy 2.x 物理模型
+│   │   ├── schemas/           # Pydantic v2 请求/响应模型
+│   │   ├── services/          # 业务逻辑服务层 (控制事务与软删除)
+│   │   ├── api/v1/            # FastAPI 路由控制器 (挂载 RBAC 权限点)
+│   │   └── templates/codegen/ # 代码生成器 6 大前后端 Jinja2 模板
+│   └── tests/                 # pytest 自动化测试套件 (16+ 测试用例)
+└── frontend/
+    ├── package.json
+    ├── vite.config.js
+    └── src/
+        ├── views/base/        # 一期基础平台视图 (组织/权限/字典/生成器/日志/消息)
+        ├── components/        # MainLayout.vue 顶层布局 (含顶部未读通知铃铛)
+        ├── composables/       # 通用 Hook (如 useDictionary.ts)
+        ├── router/            # 路由管理
+        └── stores/            # Pinia 状态 (authStore 等)
 ```
 
 ---
 
-## 快速启动
+## 🚀 快速启动与部署
 
-### 环境要求
+### 1. 环境准备
+- **Python**: 3.11 及以上
+- **Node.js**: 20 LTS
+- **PostgreSQL**: 16 及以上（创建数据库 `plm_system`，字符编码 `UTF8`）
 
-- Python 3.11 及以上（仓库内虚拟环境为 3.14）
-- Node 20 LTS
-- PostgreSQL 16（可选，完成迁移后使用）
+### 2. 后端启动
 
-### 后端
-
-```bat
+```bash
 cd backend
-python -m venv venv
-.\venv\Scripts\activate
-pip install -r requirements.txt
-copy .env.example .env
-rem 编辑 .env：填写钉钉凭证与数据库连接串
 
-python init_data.py
-rem 启动开发服务（热重载）
-.\venv\Scripts\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+# 创建并激活虚拟环境
+python -m venv venv
+.\venv\Scripts\activate  # Windows
+
+# 安装依赖
+pip install -r requirements.txt
+
+# 配置环境变量 (复制模板并填写数据库连接串与钉钉密钥)
+copy .env.example .env
+
+# 执行 Alembic 数据库迁移
+alembic upgrade head
+
+# 启动开发服务器 (默认端口 8000)
+python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-- 后端服务：`http://localhost:8000`
-- Swagger 接口文档：`http://localhost:8000/docs`（Redoc：`/redoc`）
+- **后端地址**：`http://localhost:8000`
+- **Swagger 接口文档**：`http://localhost:8000/docs`（Redoc：`http://localhost:8000/redoc`）
 
-### 前端
+### 3. 前端启动
 
-```bat
+```bash
 cd frontend
+
+# 安装依赖
 npm install
+
+# 启动前端开发服务 (默认端口 3000)
 npm run dev
 ```
 
-- 页面地址：`http://localhost:3000`（`/api` 已代理至后端 8000 端口）
+- **前端页面地址**：`http://localhost:3000`
 
-### 一键启动
+---
 
-双击根目录 **`start_all.bat`**，同时拉起前后端服务。
+## 🧪 自动化测试与工程自检
 
-### 迁移到 PostgreSQL（可选）
+在提交代码或交付阶段前，执行以下三项前置检查，确保全绿通过：
 
-```bat
-pip install psycopg2-binary
-python migrate_to_pg.py
-rem 脚本自动创建 plm_system 库、建表并将 SQLite 数据迁移过去
-rem 完成后将 .env 中 DATABASE_URL 改为 postgresql://user:pass@host:5432/plm_system
+```bash
+# 1. 后端单元测试 (在 backend/ 目录)
+pytest
+
+# 2. 后端静态代码规范检查与自动修复 (在 backend/ 目录)
+ruff check . --fix
+
+# 3. 前端生产打包与类型编译检查 (在 frontend/ 目录)
+npm run build
 ```
 
 ---
 
-## API 模块一览
+## 🗺️ 后续建设路线
 
-全部挂载于 `/api/v1` 前缀，接口明细见 Swagger 文档：
-
-| 前缀 | 模块 | 说明 |
-| --- | --- | --- |
-| `/auth` | 认证与免登 | 账号登录、钉钉免登、用户权限查询 |
-| `/organizes` | 组织与岗位 | 组织树、组织/岗位/角色增删改查 |
-| `/users` | 用户与员工 | 分页查询、增删改、启停用、重置密码 |
-| `/permissions` | 角色与权限 | 权限树、角色授权、数据范围、成员管理 |
-| `/data-center` | 数据中心 | 数据类型/组件映射/标准字段/数据源/数据集/数据服务 |
-| `/materials` | 物料主数据（PLM） | 物料字典增删改查 |
-| `/boms` | 多级 BOM（PLM） | BOM 头管理与树形结构 |
-| `/projects` | 项目与生产订单（ERP） | 项目订单管理 |
-| `/work-orders` | 生产工单与报工（MES） | 工单、派工、报工 |
-| `/pressure-tests` | 打压测试 | 试验记录与合格证书 |
-| `/dingtalk` | 钉钉集成 | 配置、连通测试、通讯录同步、工作通知 |
-
-## 数据表概览
-
-- 系统管理：`users`、`mm_base_organize`、`mm_base_position`、`mm_base_role`、`mm_base_user_role`、`mm_base_permission`、`mm_base_role_permission`、`mm_base_role_dept`
-- 数据中心：`mm_base_data_type`、`mm_base_widget_mapping`、`mm_base_standard_field`、`mm_base_data_source`、`mm_base_dataset`、`mm_base_data_service`
-- 业务数据：`materials`、`bom_headers`、`bom_items`、`projects`、`work_orders`、`work_reports`、`pressure_test_records`
-
-表结构当前由 `Base.metadata.create_all` 自动创建（后续将切换为 Alembic 迁移管理，见"待办事项"）。
-
----
-
-## 钉钉内部应用配置
-
-1. 打开 [钉钉开发者后台 (open-dev.dingtalk.com)](https://open-dev.dingtalk.com/)，创建企业内部应用。
-2. 将获取的 `AppKey`、`AppSecret`、`AgentId`、`CorpId` 填入 `backend/.env` 或前端【钉钉集成设置】页面。
-3. 在钉钉开发者后台配置微应用首页地址：
-   - 本地调试：运行 `start_cpolar.bat` 用内网穿透映射本地 `http://localhost:3000`；
-   - 生产环境：填写内网服务器域名 / IP 地址。
-
----
-
-## 开发约定与待办事项
-
-团队协作与 AI 辅助开发规则统一见 **`AGENTS.md`**（分支与提交规范、表命名、软删除、交付自检等），建设路线与总体设计见总体方案文档。
-
-对照 AGENTS.md 的工程化待办：
-
-1. 引入 **Alembic** 管理表结构变更，替代 `create_all` 自动建表；
-2. 业务接口挂载 **RBAC 权限点依赖项**，统一响应体 `{code, msg, data}` 与 `page/size` 分页；
-3. 表名统一为 `mm_{子系统}_{业务}` 规范；物理删除改为软删除（`is_deleted`）；
-4. 补充 `tests/` 与 `ruff` 配置、前端 `lint` 脚本；`psycopg2`（或 asyncpg）补入 `requirements.txt`；
-5. 前端逐步迁移 TypeScript，UI 组件库统一收敛到 Element Plus。
+- **一期：基础平台底座（已完整交付）**：组织/用户/角色/权限、数据字典、代码生成器、操作审计日志、消息通知中心、数据中心、钉钉通讯录免登集成；
+- **二期：PLM 研发工程（进行中）**：基于代码生成器极速产出主物料主数据字典、多级 BOM 设计器、图纸版本受控；
+- **三期：ERP 计划与供应链**：非标项目制订单管理、主生产计划（MPS）、物料需求计划（MRP）、采购入库与安全库存；
+- **四期：MES 车间执行与质量**：生产工单派发、工序流转、移动扫码报工、PLC 压力曲线高频采样点 JSONB 结构化归档与出厂证书自动生成。

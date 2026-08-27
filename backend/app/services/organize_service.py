@@ -283,10 +283,22 @@ class OrganizeService:
         query = db.query(User).filter(User.is_deleted == False)
 
         if organize_id:
-            # 递归查找该组织及其所有子组织的 ID
+            # 完整递归查找该组织及其所有各级子孙组织的 ID
+            all_orgs = db.query(Organize.id, Organize.parent_id).filter(Organize.is_deleted == False).all()
+            parent_child_map: Dict[int, List[int]] = {}
+            for oid, pid in all_orgs:
+                if pid is not None:
+                    parent_child_map.setdefault(pid, []).append(oid)
+
             all_org_ids = [organize_id]
-            child_ids = [o.id for o in db.query(Organize).filter(Organize.parent_id == organize_id, Organize.is_deleted == False).all()]
-            all_org_ids.extend(child_ids)
+            queue = [organize_id]
+            while queue:
+                curr = queue.pop(0)
+                children = parent_child_map.get(curr, [])
+                for cid in children:
+                    if cid not in all_org_ids:
+                        all_org_ids.append(cid)
+                        queue.append(cid)
             query = query.filter(User.organize_id.in_(all_org_ids))
 
         if position_id:
@@ -343,8 +355,8 @@ class OrganizeService:
 
         items = []
         for u in users:
-            role_names = [ur.role.name for ur in u.user_roles if ur.role and not ur.role.is_deleted]
-            role_ids = [ur.role_id for ur in u.user_roles if ur.role and not ur.role.is_deleted]
+            role_names = list(dict.fromkeys([ur.role.name for ur in u.user_roles if ur.role and not ur.role.is_deleted]))
+            role_ids = list(dict.fromkeys([ur.role_id for ur in u.user_roles if ur.role and not ur.role.is_deleted]))
             if not role_names and u.role:
                 # 尝试从系统角色表中查出对应的角色中文名
                 r_obj = db.query(Role).filter(Role.code == u.role, Role.is_deleted == False).first()
@@ -420,8 +432,8 @@ class OrganizeService:
         for k, v in update_data.items():
             setattr(user, k, v)
 
-        if data.password:
-            user.hashed_password = get_password_hash(data.password)
+        if data.password and data.password.strip():
+            user.hashed_password = get_password_hash(data.password.strip())
 
         if data.role_ids is not None:
             # 重新关联角色
