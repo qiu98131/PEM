@@ -39,6 +39,22 @@
                 <el-icon><Lock /></el-icon>
                 <span>角色与权限管理</span>
               </el-menu-item>
+              <el-menu-item index="/dictionaries">
+                <el-icon><Notebook /></el-icon>
+                <span>数据字典管理</span>
+              </el-menu-item>
+              <el-menu-item index="/codegen">
+                <el-icon><Cpu /></el-icon>
+                <span>代码生成器</span>
+              </el-menu-item>
+              <el-menu-item index="/logs">
+                <el-icon><DocumentCopy /></el-icon>
+                <span>系统操作日志</span>
+              </el-menu-item>
+              <el-menu-item index="/messages">
+                <el-icon><Bell /></el-icon>
+                <span>消息通知中心</span>
+              </el-menu-item>
               <el-menu-item index="/datacenter">
                 <el-icon><Coin /></el-icon>
                 <span>数据中心 (PostgreSQL)</span>
@@ -124,6 +140,13 @@
               {{ authStore.isDingTalk ? '钉钉免登在线' : '外部浏览器访问' }}
             </el-tag>
 
+            <!-- 消息通知中心快捷入口与未读红点 -->
+            <el-badge :value="unreadMsgCount" :max="99" :hidden="unreadMsgCount === 0" class="msg-bell-badge">
+              <el-button circle class="msg-bell-btn" title="消息通知中心" @click="router.push('/messages')">
+                <el-icon :size="16"><Bell /></el-icon>
+              </el-button>
+            </el-badge>
+
             <!-- 数据库标识 -->
             <el-tag type="warning" effect="plain" class="db-badge" round>
               🐘 PostgreSQL 16
@@ -204,6 +227,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
@@ -212,9 +236,19 @@ const route = useRoute()
 const authStore = useAuthStore()
 
 const isCollapse = ref(false)
+const unreadMsgCount = ref(0)
 const visitedViews = ref<{ title: string; path: string }[]>([
   { title: '工作台', path: '/' }
 ])
+
+const fetchUnreadCount = async () => {
+  try {
+    const res = await api.get('/messages/my/unread-count')
+    if (res && res.unread_count !== undefined) {
+      unreadMsgCount.value = res.unread_count
+    }
+  } catch (e) {}
+}
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
@@ -227,6 +261,10 @@ const currentRouteTitle = computed(() => {
     '/': '工作台与生产看板',
     '/organize': '组织与用户管理',
     '/role-permission': '角色与权限管理',
+    '/dictionaries': '数据字典管理',
+    '/codegen': '代码生成器',
+    '/logs': '系统操作日志',
+    '/messages': '消息通知中心',
     '/datacenter': '数据中心 (PostgreSQL)',
     '/materials': '主物料与图号字典',
     '/bom-designer': '多级 BOM 树设计器',
@@ -238,7 +276,7 @@ const currentRouteTitle = computed(() => {
   return titles[route.path] || '业务页面'
 })
 
-// 监听路由变化，动态加入 Tabs
+// 监听路由变化，动态加入 Tabs 与刷新未读消息数
 watch(
   () => route.path,
   () => {
@@ -246,6 +284,7 @@ watch(
     if (!visitedViews.value.some(v => v.path === route.path)) {
       visitedViews.value.push({ title, path: route.path })
     }
+    fetchUnreadCount()
   },
   { immediate: true }
 )

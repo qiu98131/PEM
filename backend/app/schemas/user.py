@@ -41,6 +41,8 @@ class UserUpdate(BaseModel):
     role_ids: Optional[List[int]] = None
     notes: Optional[str] = None
 
+    model_config = ConfigDict(extra="ignore")
+
 class UserOut(UserBase):
     id: int
     created_at: datetime

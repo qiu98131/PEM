@@ -90,6 +90,7 @@ def test_dingtalk_status_desensitization(client):
     assert res.status_code == 200
     data = res.json()
     assert "status" in data
-    # 绝不能返回真实明文 app_secret
+    # 绝不能返回真实明文 app_secret 私钥
     if data["configured"]:
-        assert data["app_secret"] == "******"
+        assert data["app_secret"] == ""
+        assert data["app_key"] != ""

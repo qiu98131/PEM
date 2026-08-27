@@ -4,9 +4,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1 import (
     auth,
     boms,
+    codegen,
     data_center,
+    dictionaries,
     dingtalk,
+    logs,
     materials,
+    messages,
     organizes,
     permissions,
     pressure_test,
@@ -14,6 +18,7 @@ from app.api.v1 import (
     users,
     work_orders,
 )
+from app.core.audit_middleware import AuditLogMiddleware
 from app.core.config import settings
 from app.core.exceptions import setup_exception_handlers
 
@@ -26,6 +31,9 @@ app = FastAPI(
 
 # 注册全局异常拦截处理器 (统一响应体包装与分段错误码输出)
 setup_exception_handlers(app)
+
+# 注册全局业务操作审计中间件
+app.add_middleware(AuditLogMiddleware)
 
 # 允许跨域（方便前端独立开发调试）
 app.add_middleware(
@@ -41,6 +49,10 @@ app.include_router(auth.router, prefix=settings.API_V1_STR)
 app.include_router(organizes.router, prefix=settings.API_V1_STR)
 app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(permissions.router, prefix=settings.API_V1_STR)
+app.include_router(dictionaries.router, prefix=settings.API_V1_STR)
+app.include_router(codegen.router, prefix=settings.API_V1_STR)
+app.include_router(logs.router, prefix=settings.API_V1_STR)
+app.include_router(messages.router, prefix=settings.API_V1_STR)
 app.include_router(data_center.router, prefix=settings.API_V1_STR)
 app.include_router(materials.router, prefix=settings.API_V1_STR)
 app.include_router(boms.router, prefix=settings.API_V1_STR)

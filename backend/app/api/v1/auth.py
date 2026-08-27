@@ -9,6 +9,7 @@ from app.schemas.dingtalk import DingTalkAuthRequest
 from app.schemas.permission import UserPermissionsResponse
 from app.schemas.user import LoginRequest, Token, UserOut
 from app.services.dingtalk_service import dingtalk_service
+from app.services.log_service import log_service
 from app.services.organize_service import organize_service
 from app.services.permission_service import permission_service
 
@@ -30,9 +31,11 @@ def login_with_password(req: LoginRequest, db: Session = Depends(get_db)):
     ).first()
 
     if not user:
+        log_service.record_login_log_sync(username=username, status=0, msg="用户不存在，账号核对失败")
         raise HTTPException(status_code=400, detail="用户不存在，请核对工号或手机号")
 
     if not user.is_active:
+        log_service.record_login_log_sync(username=user.username, user_name=user.name, status=0, msg="员工账号已被停用")
         raise HTTPException(status_code=400, detail="该员工账号已被停用，请联系系统管理员")
 
     # 密码校验
@@ -47,7 +50,11 @@ def login_with_password(req: LoginRequest, db: Session = Depends(get_db)):
             db.commit()
 
     if not pwd_valid:
+        log_service.record_login_log_sync(username=user.username, user_name=user.name, status=0, msg="登录密码校验错误")
         raise HTTPException(status_code=400, detail="密码错误，请重新输入（初始默认密码: 123456）")
+
+    # 登录成功记录
+    log_service.record_login_log_sync(username=user.username, user_name=user.name, login_type="PASSWORD", status=1, msg="账号密码登录成功")
 
     token = create_access_token(subject=user.id)
     res = organize_service.get_users_page(db=db, page=1, size=1, keyword=user.username)

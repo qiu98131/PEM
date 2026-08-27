@@ -30,6 +30,15 @@ api.interceptors.response.use(
   },
   (err) => {
     console.error('API Request Error:', err.response?.data || err.message)
+    if (err.response && (err.response.status === 401 || err.response.data?.code === 401)) {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      localStorage.removeItem('permissions')
+      localStorage.removeItem('menus')
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login?expired=1'
+      }
+    }
     return Promise.reject(err)
   }
 )
