@@ -1,11 +1,14 @@
-from typing import Optional, List, Dict, Any
-from sqlalchemy.orm import Session
+from typing import Any, Dict, List, Optional
+
 from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.security import get_password_hash
 from app.models.organize import Organize, Position, Role, UserRole
 from app.models.user import User
 from app.schemas.organize import OrganizeCreate, OrganizeUpdate, PositionCreate, PositionUpdate, RoleCreate, RoleUpdate
-from app.schemas.user import UserCreate, UserUpdate, UserOut
-from app.core.security import get_password_hash
+from app.schemas.user import UserCreate, UserUpdate
+
 
 class OrganizeService:
     # ================= 组织管理 =================
@@ -67,7 +70,7 @@ class OrganizeService:
         exist = db.query(Organize).filter(Organize.code == data.code, Organize.is_deleted == False).first()
         if exist:
             raise ValueError(f"组织编码 [{data.code}] 已存在")
-        
+
         org = Organize(**data.model_dump())
         db.add(org)
         db.commit()
@@ -80,7 +83,7 @@ class OrganizeService:
         org = db.query(Organize).filter(Organize.id == org_id, Organize.is_deleted == False).first()
         if not org:
             raise ValueError("指定的组织不存在")
-        
+
         update_data = data.model_dump(exclude_unset=True)
         if "code" in update_data and update_data["code"] != org.code:
             exist = db.query(Organize).filter(
@@ -93,7 +96,7 @@ class OrganizeService:
 
         for k, v in update_data.items():
             setattr(org, k, v)
-        
+
         db.commit()
         db.refresh(org)
         return org
@@ -104,17 +107,17 @@ class OrganizeService:
         org = db.query(Organize).filter(Organize.id == org_id, Organize.is_deleted == False).first()
         if not org:
             raise ValueError("指定的组织不存在")
-        
+
         # 检查是否有子组织
         has_children = db.query(Organize).filter(Organize.parent_id == org_id, Organize.is_deleted == False).count() > 0
         if has_children:
             raise ValueError("该组织下存在下级部门，请先迁移或删除下级部门")
-        
+
         # 检查是否有在职用户
         has_users = db.query(User).filter(User.organize_id == org_id, User.is_deleted == False).count() > 0
         if has_users:
             raise ValueError("该组织下存在归属员工，请先将员工移至其他部门后再删除")
-        
+
         org.is_deleted = True
         db.commit()
         return True
@@ -300,9 +303,9 @@ class OrganizeService:
             user_ids_with_role = db.query(UserRole.user_id).join(
                 Role, UserRole.role_id == Role.id
             ).filter(
-                (Role.code == role_code) | 
-                (Role.name == role_code) | 
-                (Role.code.ilike(f"%{role_code}%")) | 
+                (Role.code == role_code) |
+                (Role.name == role_code) |
+                (Role.code.ilike(f"%{role_code}%")) |
                 (Role.name.ilike(f"%{role_code}%")),
                 Role.is_deleted == False
             ).scalar_subquery()
@@ -346,7 +349,7 @@ class OrganizeService:
                 # 尝试从系统角色表中查出对应的角色中文名
                 r_obj = db.query(Role).filter(Role.code == u.role, Role.is_deleted == False).first()
                 role_names = [r_obj.name if r_obj else u.role]
-            
+
             items.append({
                 "id": u.id,
                 "username": u.username,
@@ -383,7 +386,7 @@ class OrganizeService:
         exist = db.query(User).filter(User.username == data.username, User.is_deleted == False).first()
         if exist:
             raise ValueError(f"工号/登录账号 [{data.username}] 已存在")
-        
+
         user_dict = data.model_dump(exclude={"password", "role_ids"})
         if data.password:
             user_dict["hashed_password"] = get_password_hash(data.password)

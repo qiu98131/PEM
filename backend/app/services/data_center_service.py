@@ -1,21 +1,28 @@
-import time
 import re
-from typing import Optional, List, Dict, Any
+import time
+from typing import Any, Dict, List, Optional
+
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
-from sqlalchemy import text, create_engine
-from app.models.data_center import (
-    BaseDataType, WidgetMapping, StandardField, DataSource, Dataset, DataServiceApi
-)
+
+from app.models.data_center import BaseDataType, DataServiceApi, Dataset, DataSource, StandardField, WidgetMapping
 from app.schemas.data_center import (
-    BaseDataTypeCreate, BaseDataTypeUpdate,
-    WidgetMappingCreate, WidgetMappingUpdate,
-    StandardFieldCreate, StandardFieldUpdate,
-    DataSourceCreate, DataSourceUpdate, DataSourceTestRequest,
-    TableColumnInfo, TableCreateRequest,
-    DatasetCreate, DatasetUpdate,
-    DataServiceApiCreate, DataServiceApiUpdate
+    BaseDataTypeCreate,
+    BaseDataTypeUpdate,
+    DataServiceApiCreate,
+    DataServiceApiUpdate,
+    DatasetCreate,
+    DatasetUpdate,
+    DataSourceCreate,
+    DataSourceTestRequest,
+    DataSourceUpdate,
+    StandardFieldCreate,
+    StandardFieldUpdate,
+    TableCreateRequest,
+    WidgetMappingCreate,
+    WidgetMappingUpdate,
 )
-from app.core.config import settings
+
 
 class DataCenterService:
     # ================= 1. 基准数据类型 =================
@@ -199,7 +206,7 @@ class DataCenterService:
             cur_user = db.execute(text("SELECT current_user;")).scalar() or "postgres"
             encoding = db.execute(text("SHOW server_encoding;")).scalar() or "UTF8"
             collate = db.execute(text("SELECT datcollate FROM pg_database WHERE datname = current_database();")).scalar() or "Chinese_China.936"
-            
+
             # 统计表总数与库大小
             table_count = db.execute(text("""
                 SELECT count(*) FROM information_schema.tables 
@@ -364,7 +371,7 @@ class DataCenterService:
             c_name = col.name.strip().lower()
             if not c_name:
                 continue
-            
+
             c_type = type_map.get(col.base_type, "VARCHAR(255)")
             if col.base_type == "varchar" and col.length:
                 c_type = f"VARCHAR({col.length})"
@@ -441,9 +448,9 @@ class DataCenterService:
                     add_col_sql += " NOT NULL"
                 if col.default_value:
                     add_col_sql += f" DEFAULT {col.default_value}"
-                
+
                 db.execute(text(add_col_sql))
-            
+
             # 4. 更新列注释说明
             if col.comment is not None:
                 db.execute(text(f'COMMENT ON COLUMN "{table_name}"."{c_name}" IS \'{col.comment.strip()}\';'))
@@ -456,7 +463,7 @@ class DataCenterService:
         """删除自定义物理表（保护系统核心表）"""
         table_name = table_name.strip().lower()
         protected_tables = [
-            "users", "materials", "bom_headers", "bom_items", "projects", 
+            "users", "materials", "bom_headers", "bom_items", "projects",
             "work_orders", "work_reports", "pressure_test_records"
         ]
         if table_name.startswith("mm_base_") or table_name in protected_tables:

@@ -1,6 +1,8 @@
-from pydantic import BaseModel, ConfigDict
-from typing import Optional, List
 from datetime import datetime
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict
+
 
 class UserBase(BaseModel):
     username: str
@@ -58,4 +60,8 @@ class UserPageResult(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
-    user: UserOut
+    user: Optional[UserOut] = None
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str

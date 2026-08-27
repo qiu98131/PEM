@@ -1,8 +1,11 @@
+from typing import List, Optional
+
 from pydantic import BaseModel
-from typing import Optional, List
+
 
 class DingTalkAuthRequest(BaseModel):
     auth_code: str
+    auth_type: Optional[str] = "jsapi"  # "jsapi" 为端内免登, "oauth" 为网页扫码
 
 class DingTalkConfigUpdateRequest(BaseModel):
     app_key: str

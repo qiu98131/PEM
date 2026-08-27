@@ -1,9 +1,21 @@
 import datetime
-from app.core.database import SessionLocal, engine, Base
+
+from app.core.database import Base, SessionLocal, engine
 from app.models import (
-    User, Organize, Position, Role, UserRole,
-    Material, BOMHeader, BOMItem, Project, WorkOrder, WorkReport, PressureTestRecord
+    BOMHeader,
+    BOMItem,
+    Material,
+    Organize,
+    Position,
+    PressureTestRecord,
+    Project,
+    Role,
+    User,
+    UserRole,
+    WorkOrder,
+    WorkReport,
 )
+
 
 def init_seed_data():
     Base.metadata.create_all(bind=engine)
