@@ -1,6 +1,10 @@
-﻿from pydantic import BaseModel
-from typing import Optional
 from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
+
+from app.core.response import PageResult
+
 
 class MaterialBase(BaseModel):
     code: str
@@ -15,6 +19,8 @@ class MaterialBase(BaseModel):
     stock_qty: Optional[float] = 0.0
     safety_stock: Optional[float] = 0.0
     cost_price: Optional[float] = 0.0
+    status: Optional[int] = 1
+    version: Optional[int] = 1
     notes: Optional[str] = None
 
 class MaterialCreate(MaterialBase):
@@ -32,11 +38,17 @@ class MaterialUpdate(BaseModel):
     stock_qty: Optional[float] = None
     safety_stock: Optional[float] = None
     cost_price: Optional[float] = None
+    status: Optional[int] = None
+    version: Optional[int] = None
     notes: Optional[str] = None
 
 class MaterialOut(MaterialBase):
     id: int
     created_at: datetime
     updated_at: datetime
-    class Config:
-        from_attributes = True
+    is_deleted: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+class MaterialPageResult(PageResult[MaterialOut]):
+    pass

@@ -1,10 +1,19 @@
 import os
-from fastapi import APIRouter, HTTPException, status
+
+from fastapi import APIRouter, Body, Depends
+from sqlalchemy.orm import Session
+
 from app.core.config import settings
+from app.core.database import get_db
+from app.core.deps import get_current_user, require_permission
+from app.core.exceptions import BasePlatformException
+from app.core.response import success_response
+from app.models.user import User
 from app.schemas.dingtalk import DingTalkConfigUpdateRequest, DingTalkNoticeRequest
+from app.schemas.organize import DingTalkSyncResult
 from app.services.dingtalk_service import dingtalk_service
 
-router = APIRouter(prefix="/dingtalk", tags=["钉钉配置与协同"])
+router = APIRouter(prefix="/dingtalk", tags=["钉钉配置与通讯录协同"])
 
 ENV_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), ".env")
 
@@ -14,14 +23,14 @@ def write_env_file(app_key: str, app_secret: str, agent_id: str, corp_id: str):
     if os.path.exists(ENV_PATH):
         with open(ENV_PATH, "r", encoding="utf-8") as f:
             lines = f.readlines()
-    
+
     config_dict = {
         "DINGTALK_APP_KEY": app_key,
         "DINGTALK_APP_SECRET": app_secret,
         "DINGTALK_AGENT_ID": agent_id or "",
         "DINGTALK_CORP_ID": corp_id or "",
     }
-    
+
     new_lines = []
     found_keys = set()
     for line in lines:
@@ -33,24 +42,24 @@ def write_env_file(app_key: str, app_secret: str, agent_id: str, corp_id: str):
                 found_keys.add(k)
                 continue
         new_lines.append(line)
-        
+
     for k, v in config_dict.items():
         if k not in found_keys:
             new_lines.append(f"{k}={v}\n")
-            
+
     with open(ENV_PATH, "w", encoding="utf-8") as f:
         f.writelines(new_lines)
 
-@router.get("/status")
+@router.get("/status", summary="检查钉钉配置状态")
 async def get_dingtalk_status():
-    """检查钉钉配置状态与连通性"""
+    """检查钉钉配置状态与连通性（供登录页与状态感知公开调用）"""
     is_configured = bool(
-        settings.DINGTALK_APP_KEY and 
+        settings.DINGTALK_APP_KEY and
         settings.DINGTALK_APP_KEY != "ding_app_key_placeholder" and
-        settings.DINGTALK_APP_SECRET and 
+        settings.DINGTALK_APP_SECRET and
         settings.DINGTALK_APP_SECRET != "ding_app_secret_placeholder"
     )
-    
+
     conn_status = "未配置"
     err_detail = None
     if is_configured:
@@ -65,17 +74,30 @@ async def get_dingtalk_status():
         "configured": is_configured,
         "status": conn_status,
         "error": err_detail,
-        "app_key": settings.DINGTALK_APP_KEY if is_configured else "",
-        "app_secret": settings.DINGTALK_APP_SECRET if is_configured else "",
+        "app_key": f"{settings.DINGTALK_APP_KEY[:4]}***" if is_configured and len(settings.DINGTALK_APP_KEY) > 4 else "",
+        "app_secret": "******" if is_configured else "",
         "agent_id": settings.DINGTALK_AGENT_ID if settings.DINGTALK_AGENT_ID != "12345678" else "",
         "corp_id": settings.DINGTALK_CORP_ID if settings.DINGTALK_CORP_ID != "ding_corp_id_placeholder" else ""
     }
 
-@router.post("/config")
-async def save_dingtalk_config(req: DingTalkConfigUpdateRequest):
+@router.post("/test-token", summary="测试钉钉连通性")
+async def test_dingtalk_token(
+    current_user: User = Depends(require_permission("system:dingtalk:manage"))
+):
+    """测试获取 AccessToken 连通性"""
+    try:
+        return await dingtalk_service.test_connection()
+    except Exception as e:
+        raise BasePlatformException(10050, str(e))
+
+@router.post("/config", summary="保存钉钉应用配置")
+async def save_dingtalk_config(
+    req: DingTalkConfigUpdateRequest,
+    current_user: User = Depends(require_permission("system:dingtalk:manage"))
+):
     """保存钉钉应用配置、持久化到 .env 并立即验证连通性"""
     if not req.app_key or not req.app_secret:
-        raise HTTPException(status_code=400, detail="AppKey 与 AppSecret 不能为空")
+        raise BasePlatformException(10051, "AppKey 与 AppSecret 不能为空")
 
     settings.DINGTALK_APP_KEY = req.app_key.strip()
     settings.DINGTALK_APP_SECRET = req.app_secret.strip()
@@ -96,19 +118,37 @@ async def save_dingtalk_config(req: DingTalkConfigUpdateRequest):
 
     try:
         test_res = await dingtalk_service.test_connection()
-        return {
-            "status": "success",
-            "message": "配置已成功保存并写入 .env 文件，钉钉接口测试连接成功！",
-            "data": test_res
-        }
+        return success_response(data=test_res, msg="配置已成功保存并写入 .env 文件，钉钉接口测试连接成功！")
     except Exception as e:
-        return {
-            "status": "warning",
-            "message": f"配置已保存，但测试获取 AccessToken 失败: {str(e)}"
-        }
+        return success_response(code=10052, msg=f"配置已保存，但测试获取 AccessToken 失败: {str(e)}")
 
-@router.post("/send-notice")
-async def send_dingtalk_notice(req: DingTalkNoticeRequest):
+# ================= 通讯录同步与统计 =================
+@router.post("/sync-contacts", response_model=DingTalkSyncResult, summary="从钉钉同步通讯录")
+async def sync_dingtalk_contacts(
+    force_mock: bool = Body(False, embed=True),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("system:dingtalk:sync"))
+):
+    """从钉钉全量/增量同步企业部门与员工通讯录"""
+    try:
+        return await dingtalk_service.sync_contacts(db=db, force_mock=force_mock)
+    except Exception as e:
+        raise BasePlatformException(10053, f"通讯录同步失败: {str(e)}")
+
+@router.get("/sync-stats", summary="获取通讯录同步统计看板")
+def get_dingtalk_sync_stats(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("system:dingtalk:sync"))
+):
+    """获取钉钉组织与人员同步看板统计"""
+    return dingtalk_service.get_sync_stats(db)
+
+# ================= 工作通知 =================
+@router.post("/send-notice", summary="发送钉钉工作通知")
+async def send_dingtalk_notice(
+    req: DingTalkNoticeRequest,
+    current_user: User = Depends(get_current_user)
+):
     """向钉钉员工发送工单/预警工作通知"""
     target_user_ids = list(req.user_ids) if req.user_ids else []
 
@@ -118,24 +158,26 @@ async def send_dingtalk_notice(req: DingTalkNoticeRequest):
             if uid and uid not in target_user_ids:
                 target_user_ids.append(uid)
         except Exception as e:
-            raise HTTPException(status_code=400, detail=f"手机号查询 UserID 失败: {str(e)}")
+            raise BasePlatformException(10054, f"手机号查询 UserID 失败: {str(e)}")
 
     try:
-        res = await dingtalk_service.send_work_notice(
+        return await dingtalk_service.send_work_notice(
             user_ids=target_user_ids,
             to_all_user=bool(req.to_all_user),
             title=req.title,
             text=req.content,
             single_url=req.single_url
         )
-        return res
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"发送通知失败: {str(e)}")
+        raise BasePlatformException(10055, f"发送通知失败: {str(e)}")
 
-@router.get("/task-result/{task_id}")
-async def query_task_result(task_id: int):
+@router.get("/task-result/{task_id}", summary="查询通知发送结果")
+async def query_task_result(
+    task_id: int,
+    current_user: User = Depends(get_current_user)
+):
     """查询指定 task_id 的实际发送明细"""
     try:
         return await dingtalk_service.get_send_result(task_id)
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        raise BasePlatformException(10056, str(e))

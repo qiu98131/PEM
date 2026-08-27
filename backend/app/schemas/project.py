@@ -1,7 +1,10 @@
-﻿from pydantic import BaseModel
+﻿from datetime import date, datetime
 from typing import Optional
-from datetime import date, datetime
+
+from pydantic import BaseModel
+
 from app.schemas.material import MaterialOut
+
 
 class ProjectBase(BaseModel):
     project_no: str

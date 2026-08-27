@@ -1,11 +1,21 @@
-﻿from fastapi import FastAPI
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import settings
-from app.core.database import engine, Base
-from app.api.v1 import auth, materials, boms, projects, work_orders, pressure_test, dingtalk
 
-# 创建数据库表结构
-Base.metadata.create_all(bind=engine)
+from app.api.v1 import (
+    auth,
+    boms,
+    data_center,
+    dingtalk,
+    materials,
+    organizes,
+    permissions,
+    pressure_test,
+    projects,
+    users,
+    work_orders,
+)
+from app.core.config import settings
+from app.core.exceptions import setup_exception_handlers
 
 app = FastAPI(
     title=settings.PROJECT_NAME,
@@ -13,6 +23,9 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+# 注册全局异常拦截处理器 (统一响应体包装与分段错误码输出)
+setup_exception_handlers(app)
 
 # 允许跨域（方便前端独立开发调试）
 app.add_middleware(
@@ -25,6 +38,10 @@ app.add_middleware(
 
 # 注册 API 路由
 app.include_router(auth.router, prefix=settings.API_V1_STR)
+app.include_router(organizes.router, prefix=settings.API_V1_STR)
+app.include_router(users.router, prefix=settings.API_V1_STR)
+app.include_router(permissions.router, prefix=settings.API_V1_STR)
+app.include_router(data_center.router, prefix=settings.API_V1_STR)
 app.include_router(materials.router, prefix=settings.API_V1_STR)
 app.include_router(boms.router, prefix=settings.API_V1_STR)
 app.include_router(projects.router, prefix=settings.API_V1_STR)
@@ -35,9 +52,13 @@ app.include_router(dingtalk.router, prefix=settings.API_V1_STR)
 @app.get("/")
 def root():
     return {
-        "message": "PLM-ERP-MES 智能制造一体化服务已启动",
-        "docs": "/docs",
-        "version": "1.0.0"
+        "code": 0,
+        "msg": "success",
+        "data": {
+            "name": settings.PROJECT_NAME,
+            "version": "1.1.0",
+            "docs": "/docs"
+        }
     }
 
 if __name__ == "__main__":

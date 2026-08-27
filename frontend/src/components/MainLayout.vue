@@ -26,6 +26,29 @@
               <template #title>生产控制工作台</template>
             </el-menu-item>
 
+            <el-sub-menu index="base">
+              <template #title>
+                <el-icon><Management /></el-icon>
+                <span>系统底座管理</span>
+              </template>
+              <el-menu-item index="/organize">
+                <el-icon><OfficeBuilding /></el-icon>
+                <span>组织与用户管理</span>
+              </el-menu-item>
+              <el-menu-item index="/role-permission">
+                <el-icon><Lock /></el-icon>
+                <span>角色与权限管理</span>
+              </el-menu-item>
+              <el-menu-item index="/datacenter">
+                <el-icon><Coin /></el-icon>
+                <span>数据中心 (PostgreSQL)</span>
+              </el-menu-item>
+              <el-menu-item index="/settings">
+                <el-icon><Setting /></el-icon>
+                <span>平台与钉钉设置</span>
+              </el-menu-item>
+            </el-sub-menu>
+
             <el-sub-menu index="plm">
               <template #title>
                 <el-icon><Box /></el-icon>
@@ -66,11 +89,6 @@
                 <span>PLC 打压曲线与测试</span>
               </el-menu-item>
             </el-sub-menu>
-
-            <el-menu-item index="/settings">
-              <el-icon><Setting /></el-icon>
-              <template #title>基础平台与钉钉设置</template>
-            </el-menu-item>
           </el-menu>
         </el-scrollbar>
 
@@ -119,7 +137,7 @@
                 </el-avatar>
                 <div class="user-meta">
                   <span class="user-name">{{ authStore.user?.name || '工程师' }}</span>
-                  <span class="user-dept">{{ authStore.user?.department || '制造协同部' }}</span>
+                  <span class="user-dept">{{ authStore.user?.department || '技术研发中心' }}</span>
                 </div>
                 <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
               </div>
@@ -127,12 +145,18 @@
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item disabled>
-                    <el-icon><User /></el-icon>工号: {{ authStore.user?.username || 'E001' }}
+                    <el-icon><User /></el-icon>工号: {{ authStore.user?.username || 'admin' }}
                   </el-dropdown-item>
                   <el-dropdown-item disabled>
-                    <el-icon><OfficeBuilding /></el-icon>角色: {{ authStore.user?.role || 'ENGINEER' }}
+                    <el-icon><OfficeBuilding /></el-icon>角色: {{ authStore.user?.role || 'ADMIN' }}
                   </el-dropdown-item>
-                  <el-dropdown-item divided command="settings">
+                  <el-dropdown-item divided command="organize">
+                    <el-icon><OfficeBuilding /></el-icon>组织与用户管理
+                  </el-dropdown-item>
+                  <el-dropdown-item command="role-permission">
+                    <el-icon><Lock /></el-icon>角色与权限管理
+                  </el-dropdown-item>
+                  <el-dropdown-item command="settings">
                     <el-icon><Setting /></el-icon>系统设置
                   </el-dropdown-item>
                   <el-dropdown-item command="logout" style="color: #f56c6c;">
@@ -201,6 +225,9 @@ const activeMenu = computed(() => route.path)
 const currentRouteTitle = computed(() => {
   const titles: Record<string, string> = {
     '/': '工作台与生产看板',
+    '/organize': '组织与用户管理',
+    '/role-permission': '角色与权限管理',
+    '/datacenter': '数据中心 (PostgreSQL)',
     '/materials': '主物料与图号字典',
     '/bom-designer': '多级 BOM 树设计器',
     '/work-orders': '生产工单管理',
@@ -237,7 +264,11 @@ const closeTag = (tag: { title: string; path: string }) => {
 }
 
 const handleUserCommand = (command: string) => {
-  if (command === 'settings') {
+  if (command === 'organize') {
+    router.push('/organize')
+  } else if (command === 'role-permission') {
+    router.push('/role-permission')
+  } else if (command === 'settings') {
     router.push('/settings')
   } else if (command === 'logout') {
     ElMessageBox.confirm('确定要退出当前账号并返回登录页吗？', '安全提示', {
