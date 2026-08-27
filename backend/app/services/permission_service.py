@@ -1,61 +1,48 @@
-from typing import Optional, List, Dict, Any, Set
+from typing import Any, Dict, List, Optional
+
 from sqlalchemy.orm import Session
-from sqlalchemy import func
-from app.models.permission import Permission, RolePermission, RoleDept
-from app.models.organize import Organize, Role, UserRole
+
+from app.models.organize import Role, UserRole
+from app.models.permission import Permission, RoleDept, RolePermission
 from app.models.user import User
-from app.schemas.permission import PermissionCreate, PermissionUpdate
+
 
 class PermissionService:
-    # ================= 权限资源树 =================
     @staticmethod
-    def get_permission_tree(db: Session, status: Optional[int] = None) -> List[Dict[str, Any]]:
-        """获取权限资源完整嵌套树 (包含目录DIR、菜单MENU、按钮操作点BUTTON)"""
-        query = db.query(Permission).filter(Permission.is_deleted == False)
-        if status is not None:
-            query = query.filter(Permission.status == status)
-        permissions = query.order_by(Permission.sort_order.asc(), Permission.id.asc()).all()
-
-        node_map: Dict[int, Dict[str, Any]] = {}
-        for p in permissions:
+    def get_permission_tree(db: Session) -> List[Dict[str, Any]]:
+        """获取全系统树形权限点列表 (DIR, MENU, BUTTON)"""
+        all_perms = db.query(Permission).order_by(Permission.sort_order.asc(), Permission.id.asc()).all()
+        
+        node_map = {}
+        for p in all_perms:
             node_map[p.id] = {
                 "id": p.id,
+                "parent_id": p.parent_id,
                 "name": p.name,
                 "code": p.code,
-                "parent_id": p.parent_id,
                 "type": p.type,
                 "path": p.path,
                 "component": p.component,
                 "icon": p.icon,
                 "sort_order": p.sort_order,
-                "status": p.status,
-                "notes": p.notes,
                 "children": []
             }
 
         tree: List[Dict[str, Any]] = []
-        for pid, node in node_map.items():
+        for _pid, node in node_map.items():
             parent_id = node["parent_id"]
             if parent_id and parent_id in node_map:
                 node_map[parent_id]["children"].append(node)
             else:
                 tree.append(node)
-
         return tree
-
-    # ================= 角色授权管理 =================
-    @staticmethod
-    def get_role_permission_ids(db: Session, role_id: int) -> List[int]:
-        """获取角色已拥有的权限 ID 列表"""
-        records = db.query(RolePermission.permission_id).filter(RolePermission.role_id == role_id).all()
-        return [r[0] for r in records]
 
     @staticmethod
     def authorize_role(db: Session, role_id: int, permission_ids: List[int]) -> bool:
-        """为角色分配权限（全量覆盖）"""
+        """为角色全量分配权限点"""
         role = db.query(Role).filter(Role.id == role_id, Role.is_deleted == False).first()
         if not role:
-            raise ValueError("指定的角色不存在")
+            raise ValueError("角色不存在或已被删除")
 
         # 删除旧权限
         db.query(RolePermission).filter(RolePermission.role_id == role_id).delete()
@@ -63,7 +50,6 @@ class PermissionService:
         # 写入新权限（去重）
         unique_pids = set(permission_ids)
         for pid in unique_pids:
-            # 校验权限有效性
             db.add(RolePermission(role_id=role_id, permission_id=pid))
 
         db.commit()
@@ -108,8 +94,6 @@ class PermissionService:
             raise ValueError("角色不存在")
 
         role.data_scope = data_scope
-
-        # 更新自定义部门列表
         db.query(RoleDept).filter(RoleDept.role_id == role_id).delete()
         if data_scope == "CUSTOM" and dept_ids:
             for did in set(dept_ids):
@@ -118,7 +102,6 @@ class PermissionService:
         db.commit()
         return True
 
-    # ================= 角色成员管理 =================
     @staticmethod
     def get_role_members(
         db: Session,
@@ -172,56 +155,42 @@ class PermissionService:
 
         added_count = 0
         for uid in set(user_ids):
-            user = db.query(User).filter(User.id == uid, User.is_deleted == False).first()
-            if not user:
-                continue
-            exist = db.query(UserRole).filter(UserRole.role_id == role_id, UserRole.user_id == uid).first()
-            if not exist:
-                db.add(UserRole(role_id=role_id, user_id=uid))
-                added_count += 1
-
+            exists = db.query(UserRole).filter(UserRole.role_id == role_id, UserRole.user_id == uid).first()
+            if not exists:
+                user = db.query(User).filter(User.id == uid, User.is_deleted == False).first()
+                if user:
+                    db.add(UserRole(role_id=role_id, user_id=uid))
+                    added_count += 1
         db.commit()
         return added_count
 
     @staticmethod
     def remove_role_member(db: Session, role_id: int, user_id: int) -> bool:
-        """将员工从角色中移除"""
-        deleted = db.query(UserRole).filter(UserRole.role_id == role_id, UserRole.user_id == user_id).delete()
+        """从角色中移除指定员工成员"""
+        db.query(UserRole).filter(UserRole.role_id == role_id, UserRole.user_id == user_id).delete()
         db.commit()
-        return bool(deleted)
+        return True
 
-    # ================= 用户权限点集合 =================
     @staticmethod
     def get_user_permissions(db: Session, user_id: int) -> Dict[str, Any]:
-        """获取当前登录用户的全套角色、权限代码集合与菜单树"""
+        """获取指定用户的全套角色代码、操作权限点集合与菜单树"""
         user = db.query(User).filter(User.id == user_id, User.is_deleted == False).first()
         if not user:
-            raise ValueError("用户不存在")
+            raise ValueError("用户不存在或已被停用")
 
-        # 获取用户的所有角色
-        user_roles = db.query(Role).join(UserRole, Role.id == UserRole.role_id).filter(
-            UserRole.user_id == user_id,
-            Role.is_deleted == False,
-            Role.status == 1
-        ).all()
-
-        role_codes = [r.code for r in user_roles]
-        if not role_codes and user.role:
-            role_codes = [user.role]
-
-        # 如果是超级管理员，拥有全局所有权限
-        is_admin = "ADMIN" in role_codes or user.role == "ADMIN"
-        if is_admin:
-            all_perms = db.query(Permission).filter(Permission.is_deleted == False, Permission.status == 1).all()
+        # 1. 超级管理员拥有全站最高权限
+        if user.role == "ADMIN":
+            all_perms = db.query(Permission).order_by(Permission.sort_order.asc(), Permission.id.asc()).all()
             perm_codes = [p.code for p in all_perms]
-            menus_tree = PermissionService.get_permission_tree(db, status=1)
-            # 过滤掉非菜单项，仅保留目录和页面供前端路由使用
-            def filter_menu_nodes(nodes):
+            perm_codes.append("*:*:*")
+            menu_tree = PermissionService.get_permission_tree(db)
+            
+            def filter_menus(nodes):
                 res = []
                 for n in nodes:
                     if n["type"] in ("DIR", "MENU"):
                         item = dict(n)
-                        item["children"] = filter_menu_nodes(n.get("children", []))
+                        item["children"] = filter_menus(n.get("children", []))
                         res.append(item)
                 return res
 
@@ -229,33 +198,54 @@ class PermissionService:
                 "user_id": user.id,
                 "username": user.username,
                 "name": user.name,
-                "roles": role_codes,
-                "permissions": perm_codes,
-                "menus": filter_menu_nodes(menus_tree)
+                "roles": ["ADMIN"],
+                "permissions": list(set(perm_codes)),
+                "menus": filter_menus(menu_tree)
             }
 
-        # 普通用户：聚合其所有角色的权限点
-        role_ids = [r.id for r in user_roles]
-        user_perms = db.query(Permission).join(RolePermission, Permission.id == RolePermission.permission_id).filter(
-            RolePermission.role_id.in_(role_ids),
-            Permission.is_deleted == False,
-            Permission.status == 1
+        # 2. 普通员工：通过用户关联的角色查询绑定的所有有效权限
+        user_roles = db.query(Role).join(UserRole, Role.id == UserRole.role_id).filter(
+            UserRole.user_id == user.id,
+            Role.status == 1,
+            Role.is_deleted == False
         ).all()
 
-        perm_codes = list(set([p.code for p in user_perms]))
-        perm_ids = set([p.id for p in user_perms])
+        role_codes = [r.code for r in user_roles]
+        if user.role and user.role not in role_codes:
+            role_codes.append(user.role)
+
+        role_ids = [r.id for r in user_roles]
+        
+        user_perms = db.query(Permission).join(
+            RolePermission, Permission.id == RolePermission.permission_id
+        ).filter(
+            RolePermission.role_id.in_(role_ids)
+        ).all() if role_ids else []
+
+        perm_codes = list(set(p.code for p in user_perms))
+        perm_ids = set(p.id for p in user_perms)
 
         # 生成用户可访问的菜单树
-        all_tree = PermissionService.get_permission_tree(db, status=1)
+        all_tree = PermissionService.get_permission_tree(db)
+
         def filter_user_menu_tree(nodes):
             res = []
-            for n in nodes:
-                children = filter_user_menu_tree(n.get("children", []))
-                # 如果是页面且用户拥有权限，或者有子菜单可用
-                if (n["type"] == "MENU" and n["id"] in perm_ids) or (n["type"] == "DIR" and children):
-                    item = dict(n)
-                    item["children"] = children
-                    res.append(item)
+            for node in nodes:
+                if node["type"] == "BUTTON":
+                    continue
+                # 如果是菜单节点且用户拥有对应权限（或者拥有菜单下的任意子按钮权限）
+                has_perm = node["id"] in perm_ids or node["code"] in perm_codes
+                # 检查子节点是否有权限
+                child_menus = filter_user_menu_tree(node.get("children", []))
+                
+                if node["type"] == "MENU" and (has_perm or child_menus):
+                    menu_node = dict(node)
+                    menu_node["children"] = child_menus
+                    res.append(menu_node)
+                elif node["type"] == "DIR" and child_menus:
+                    dir_node = dict(node)
+                    dir_node["children"] = child_menus
+                    res.append(dir_node)
             return res
 
         return {
@@ -267,14 +257,20 @@ class PermissionService:
             "menus": filter_user_menu_tree(all_tree)
         }
 
-    # ================= 系统内置标准权限点树初始化 =================
+    # ================= 系统内置标准权限点树初始化 (以路由 require_permission 编码为准) =================
     @staticmethod
-    def init_system_permissions(db: Session):
-        """初始化制造管理系统标准权限点（包含 PLM, ERP, MES, 系统底座 的页面与按钮）"""
-        if db.query(Permission).count() > 0:
+    def init_system_permissions(db: Session, force_refresh: bool = False):
+        """初始化制造管理系统标准权限点与默认角色授权（规范 资源:动作 命名）"""
+        if db.query(Permission).count() > 0 and not force_refresh:
             return
 
-        print("开始初始化制造管理系统全套权限资源树 (目录/菜单/按钮)...")
+        if force_refresh:
+            print("正在重构并刷新全系统标准权限资源树与角色授权...")
+            db.query(RolePermission).delete()
+            db.query(Permission).delete()
+            db.commit()
+
+        print("开始播种制造管理系统标准权限资源树 (目录/菜单/按钮)...")
 
         # 1. 生产控制工作台
         p_board = Permission(name="生产控制工作台", code="dashboard:view", type="MENU", path="/", component="DashboardView", icon="DataBoard", sort_order=10)
@@ -290,36 +286,63 @@ class PermissionService:
         m_org = Permission(parent_id=dir_system.id, name="组织与用户管理", code="system:organize:menu", type="MENU", path="/organize", component="OrganizeView", icon="OfficeBuilding", sort_order=21)
         db.add(m_org)
         db.flush()
-        # 组织与用户按钮点
-        b_org_user_add = Permission(parent_id=m_org.id, name="新增员工", code="system:user:add", type="BUTTON", sort_order=1)
-        b_org_user_edit = Permission(parent_id=m_org.id, name="编辑员工", code="system:user:edit", type="BUTTON", sort_order=2)
-        b_org_user_del = Permission(parent_id=m_org.id, name="删除员工", code="system:user:delete", type="BUTTON", sort_order=3)
-        b_org_user_pwd = Permission(parent_id=m_org.id, name="重置密码", code="system:user:reset_pwd", type="BUTTON", sort_order=4)
-        b_org_dd_sync = Permission(parent_id=m_org.id, name="从钉钉同步通讯录", code="system:user:sync_dingtalk", type="BUTTON", sort_order=5)
-        b_org_dept_add = Permission(parent_id=m_org.id, name="新增部门组织", code="system:dept:add", type="BUTTON", sort_order=6)
-        b_org_dept_del = Permission(parent_id=m_org.id, name="删除部门组织", code="system:dept:delete", type="BUTTON", sort_order=7)
-        b_org_pos_add = Permission(parent_id=m_org.id, name="新增岗位", code="system:position:add", type="BUTTON", sort_order=8)
-        db.add_all([b_org_user_add, b_org_user_edit, b_org_user_del, b_org_user_pwd, b_org_dd_sync, b_org_dept_add, b_org_dept_del, b_org_pos_add])
+        
+        # 用户与组织按钮权限点 (与路由 require_permission 100% 对齐)
+        b_user_view = Permission(parent_id=m_org.id, name="查看员工列表", code="system:user:view", type="BUTTON", sort_order=1)
+        b_user_add = Permission(parent_id=m_org.id, name="新增员工", code="system:user:create", type="BUTTON", sort_order=2)
+        b_user_edit = Permission(parent_id=m_org.id, name="编辑员工", code="system:user:edit", type="BUTTON", sort_order=3)
+        b_user_del = Permission(parent_id=m_org.id, name="删除员工", code="system:user:delete", type="BUTTON", sort_order=4)
+        b_user_pwd = Permission(parent_id=m_org.id, name="重置密码", code="system:user:reset_pwd", type="BUTTON", sort_order=5)
+        
+        b_org_view = Permission(parent_id=m_org.id, name="查看组织架构", code="system:organize:view", type="BUTTON", sort_order=6)
+        b_org_add = Permission(parent_id=m_org.id, name="新增组织部门", code="system:organize:create", type="BUTTON", sort_order=7)
+        b_org_edit = Permission(parent_id=m_org.id, name="修改组织部门", code="system:organize:edit", type="BUTTON", sort_order=8)
+        b_org_del = Permission(parent_id=m_org.id, name="删除组织部门", code="system:organize:delete", type="BUTTON", sort_order=9)
+        
+        b_pos_view = Permission(parent_id=m_org.id, name="查看岗位列表", code="system:position:view", type="BUTTON", sort_order=10)
+        b_pos_add = Permission(parent_id=m_org.id, name="新增岗位", code="system:position:create", type="BUTTON", sort_order=11)
+        b_pos_edit = Permission(parent_id=m_org.id, name="修改岗位", code="system:position:edit", type="BUTTON", sort_order=12)
+        b_pos_del = Permission(parent_id=m_org.id, name="删除岗位", code="system:position:delete", type="BUTTON", sort_order=13)
+        
+        b_org_dd_sync = Permission(parent_id=m_org.id, name="从钉钉同步通讯录", code="system:dingtalk:sync", type="BUTTON", sort_order=14)
+
+        db.add_all([
+            b_user_view, b_user_add, b_user_edit, b_user_del, b_user_pwd,
+            b_org_view, b_org_add, b_org_edit, b_org_del,
+            b_pos_view, b_pos_add, b_pos_edit, b_pos_del,
+            b_org_dd_sync
+        ])
 
         # 2.2 角色与权限管理
         m_role = Permission(parent_id=dir_system.id, name="角色与权限管理", code="system:role:menu", type="MENU", path="/role-permission", component="RolePermissionView", icon="Lock", sort_order=22)
         db.add(m_role)
         db.flush()
-        b_role_add = Permission(parent_id=m_role.id, name="新增角色", code="system:role:add", type="BUTTON", sort_order=1)
-        b_role_edit = Permission(parent_id=m_role.id, name="编辑角色", code="system:role:edit", type="BUTTON", sort_order=2)
-        b_role_del = Permission(parent_id=m_role.id, name="删除角色", code="system:role:delete", type="BUTTON", sort_order=3)
-        b_role_auth = Permission(parent_id=m_role.id, name="角色权限配置", code="system:role:authorize", type="BUTTON", sort_order=4)
-        b_role_member = Permission(parent_id=m_role.id, name="角色成员分配", code="system:role:member", type="BUTTON", sort_order=5)
-        b_role_scope = Permission(parent_id=m_role.id, name="数据范围配置", code="system:role:data_scope", type="BUTTON", sort_order=6)
-        db.add_all([b_role_add, b_role_edit, b_role_del, b_role_auth, b_role_member, b_role_scope])
+        
+        b_role_view = Permission(parent_id=m_role.id, name="查看角色列表", code="system:role:view", type="BUTTON", sort_order=1)
+        b_role_add = Permission(parent_id=m_role.id, name="新增角色", code="system:role:create", type="BUTTON", sort_order=2)
+        b_role_edit = Permission(parent_id=m_role.id, name="编辑角色", code="system:role:edit", type="BUTTON", sort_order=3)
+        b_role_del = Permission(parent_id=m_role.id, name="删除角色", code="system:role:delete", type="BUTTON", sort_order=4)
+        
+        b_perm_view = Permission(parent_id=m_role.id, name="查看权限树", code="system:permission:view", type="BUTTON", sort_order=5)
+        b_perm_auth = Permission(parent_id=m_role.id, name="角色功能授权与数据范围", code="system:permission:authorize", type="BUTTON", sort_order=6)
+        b_role_assign = Permission(parent_id=m_role.id, name="角色成员分配与移除", code="system:role:assign", type="BUTTON", sort_order=7)
 
-        # 2.3 平台与钉钉设置
-        m_setting = Permission(parent_id=dir_system.id, name="平台与钉钉设置", code="system:settings:menu", type="MENU", path="/settings", component="SettingsView", icon="Setting", sort_order=23)
+        db.add_all([b_role_view, b_role_add, b_role_edit, b_role_del, b_perm_view, b_perm_auth, b_role_assign])
+
+        # 2.3 数据中心管理
+        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=23)
+        db.add(m_datacenter)
+        db.flush()
+        b_dt_view = Permission(parent_id=m_datacenter.id, name="查看数据建模与表结构", code="system:datacenter:view", type="BUTTON", sort_order=1)
+        b_dt_manage = Permission(parent_id=m_datacenter.id, name="在线建模/建表DDL/SQL调试/数据服务", code="system:datacenter:manage", type="BUTTON", sort_order=2)
+        db.add_all([b_dt_view, b_dt_manage])
+
+        # 2.4 平台与钉钉设置
+        m_setting = Permission(parent_id=dir_system.id, name="平台与钉钉设置", code="system:settings:menu", type="MENU", path="/settings", component="SettingsView", icon="Setting", sort_order=24)
         db.add(m_setting)
         db.flush()
-        b_setting_save = Permission(parent_id=m_setting.id, name="保存配置", code="system:settings:save", type="BUTTON", sort_order=1)
-        b_setting_test = Permission(parent_id=m_setting.id, name="测试连通性", code="system:settings:test", type="BUTTON", sort_order=2)
-        db.add_all([b_setting_save, b_setting_test])
+        b_setting_manage = Permission(parent_id=m_setting.id, name="保存钉钉参数与测试连通性", code="system:dingtalk:manage", type="BUTTON", sort_order=1)
+        db.add(b_setting_manage)
 
         # 3. PLM 研发工程 (DIR)
         dir_plm = Permission(name="PLM 研发工程", code="plm:dir", type="DIR", icon="Box", sort_order=30)
@@ -327,61 +350,70 @@ class PermissionService:
         db.flush()
 
         # 3.1 主物料与图号字典
-        m_mat = Permission(parent_id=dir_plm.id, name="主物料与图号字典", code="plm:material:menu", type="MENU", path="/materials", component="MaterialListView", icon="Document", sort_order=31)
+        m_mat = Permission(parent_id=dir_plm.id, name="主物料与图号字典", code="plm:item:menu", type="MENU", path="/materials", component="MaterialListView", icon="Document", sort_order=31)
         db.add(m_mat)
         db.flush()
-        b_mat_add = Permission(parent_id=m_mat.id, name="创建物料", code="plm:material:add", type="BUTTON", sort_order=1)
-        b_mat_edit = Permission(parent_id=m_mat.id, name="编辑物料", code="plm:material:edit", type="BUTTON", sort_order=2)
-        b_mat_del = Permission(parent_id=m_mat.id, name="删除物料", code="plm:material:delete", type="BUTTON", sort_order=3)
-        b_mat_import = Permission(parent_id=m_mat.id, name="导入物料", code="plm:material:import", type="BUTTON", sort_order=4)
-        db.add_all([b_mat_add, b_mat_edit, b_mat_del, b_mat_import])
+        b_mat_view = Permission(parent_id=m_mat.id, name="查看物料档案", code="plm:item:view", type="BUTTON", sort_order=1)
+        b_mat_add = Permission(parent_id=m_mat.id, name="创建物料", code="plm:item:create", type="BUTTON", sort_order=2)
+        b_mat_edit = Permission(parent_id=m_mat.id, name="编辑物料", code="plm:item:edit", type="BUTTON", sort_order=3)
+        b_mat_del = Permission(parent_id=m_mat.id, name="删除物料", code="plm:item:delete", type="BUTTON", sort_order=4)
+        db.add_all([b_mat_view, b_mat_add, b_mat_edit, b_mat_del])
 
         # 3.2 多级 BOM 树设计器
         m_bom = Permission(parent_id=dir_plm.id, name="多级 BOM 树设计器", code="plm:bom:menu", type="MENU", path="/bom-designer", component="BOMDesignerView", icon="Share", sort_order=32)
         db.add(m_bom)
         db.flush()
-        b_bom_create = Permission(parent_id=m_bom.id, name="新建BOM版本", code="plm:bom:create", type="BUTTON", sort_order=1)
-        b_bom_edit = Permission(parent_id=m_bom.id, name="编辑BOM节点", code="plm:bom:edit", type="BUTTON", sort_order=2)
-        b_bom_release = Permission(parent_id=m_bom.id, name="发布BOM", code="plm:bom:release", type="BUTTON", sort_order=3)
-        db.add_all([b_bom_create, b_bom_edit, b_bom_release])
+        b_bom_view = Permission(parent_id=m_bom.id, name="查看BOM树", code="plm:bom:view", type="BUTTON", sort_order=1)
+        b_bom_create = Permission(parent_id=m_bom.id, name="创建BOM单据", code="plm:bom:create", type="BUTTON", sort_order=2)
+        b_bom_del = Permission(parent_id=m_bom.id, name="删除BOM单据", code="plm:bom:delete", type="BUTTON", sort_order=3)
+        db.add_all([b_bom_view, b_bom_create, b_bom_del])
 
-        # 4. ERP 计划与工单 (DIR)
-        dir_erp = Permission(name="ERP 计划与工单", code="erp:dir", type="DIR", icon="Tickets", sort_order=40)
+        # 4. ERP 计划与项目 (DIR)
+        dir_erp = Permission(name="ERP 计划与项目", code="erp:dir", type="DIR", icon="Tickets", sort_order=40)
         db.add(dir_erp)
         db.flush()
 
-        m_wo = Permission(parent_id=dir_erp.id, name="生产工单管理", code="erp:work_order:menu", type="MENU", path="/work-orders", component="WorkOrderView", icon="List", sort_order=41)
-        db.add(m_wo)
+        m_prj = Permission(parent_id=dir_erp.id, name="项目与生产订单", code="erp:project:menu", type="MENU", path="/projects", component="ProjectListView", icon="Tickets", sort_order=41)
+        db.add(m_prj)
         db.flush()
-        b_wo_add = Permission(parent_id=m_wo.id, name="创建工单", code="erp:work_order:create", type="BUTTON", sort_order=1)
-        b_wo_dispatch = Permission(parent_id=m_wo.id, name="下发派工", code="erp:work_order:dispatch", type="BUTTON", sort_order=2)
-        b_wo_close = Permission(parent_id=m_wo.id, name="关闭工单", code="erp:work_order:close", type="BUTTON", sort_order=3)
-        db.add_all([b_wo_add, b_wo_dispatch, b_wo_close])
+        b_prj_view = Permission(parent_id=m_prj.id, name="查看项目列表", code="erp:project:view", type="BUTTON", sort_order=1)
+        b_prj_create = Permission(parent_id=m_prj.id, name="新建项目立项", code="erp:project:create", type="BUTTON", sort_order=2)
+        b_prj_del = Permission(parent_id=m_prj.id, name="删除项目", code="erp:project:delete", type="BUTTON", sort_order=3)
+        db.add_all([b_prj_view, b_prj_create, b_prj_del])
 
-        # 5. MES 车间与质检 (DIR)
-        dir_mes = Permission(name="MES 车间与质检", code="mes:dir", type="DIR", icon="TrendCharts", sort_order=50)
+        # 5. MES 车间制造与质检 (DIR)
+        dir_mes = Permission(name="MES 车间制造与质检", code="mes:dir", type="DIR", icon="TrendCharts", sort_order=50)
         db.add(dir_mes)
         db.flush()
 
-        # 5.1 移动扫码报工
-        m_scan = Permission(parent_id=dir_mes.id, name="工位移动扫码报工", code="mes:mobile_report:menu", type="MENU", path="/mobile-report", component="MobileReportView", icon="Cellphone", sort_order=51)
+        # 5.1 生产排产工单
+        m_wo = Permission(parent_id=dir_mes.id, name="生产排产工单", code="mes:order:menu", type="MENU", path="/work-orders", component="WorkOrderView", icon="List", sort_order=51)
+        db.add(m_wo)
+        db.flush()
+        b_wo_view = Permission(parent_id=m_wo.id, name="查看生产工单", code="mes:order:view", type="BUTTON", sort_order=1)
+        b_wo_create = Permission(parent_id=m_wo.id, name="新建生产工单", code="mes:order:create", type="BUTTON", sort_order=2)
+        b_wo_del = Permission(parent_id=m_wo.id, name="删除生产工单", code="mes:order:delete", type="BUTTON", sort_order=3)
+        db.add_all([b_wo_view, b_wo_create, b_wo_del])
+
+        # 5.2 移动扫码报工
+        m_scan = Permission(parent_id=dir_mes.id, name="工位移动扫码报工", code="mes:report:menu", type="MENU", path="/mobile-report", component="MobileReportView", icon="Cellphone", sort_order=52)
         db.add(m_scan)
         db.flush()
-        b_report_submit = Permission(parent_id=m_scan.id, name="工位报工提交", code="mes:report:submit", type="BUTTON", sort_order=1)
-        db.add(b_report_submit)
+        b_report_create = Permission(parent_id=m_scan.id, name="工序报工与工时提交", code="mes:report:create", type="BUTTON", sort_order=1)
+        db.add(b_report_create)
 
-        # 5.2 PLC 打压曲线与测试
-        m_test = Permission(parent_id=dir_mes.id, name="PLC 打压曲线与测试", code="mes:pressure_test:menu", type="MENU", path="/pressure-test", component="PressureTestView", icon="Compass", sort_order=52)
+        # 5.3 PLC 压力检测与保压测试
+        m_test = Permission(parent_id=dir_mes.id, name="PLC 打压曲线与测试", code="mes:pressure:menu", type="MENU", path="/pressure-test", component="PressureTestView", icon="Compass", sort_order=53)
         db.add(m_test)
         db.flush()
-        b_test_run = Permission(parent_id=m_test.id, name="启动打压测试", code="mes:pressure:run", type="BUTTON", sort_order=1)
-        b_test_judge = Permission(parent_id=m_test.id, name="合格判定与出具证书", code="mes:pressure:judge", type="BUTTON", sort_order=2)
-        b_test_export = Permission(parent_id=m_test.id, name="导出检测报告", code="mes:pressure:export", type="BUTTON", sort_order=3)
-        db.add_all([b_test_run, b_test_judge, b_test_export])
+        b_test_view = Permission(parent_id=m_test.id, name="查看打压记录与合格证", code="mes:pressure:view", type="BUTTON", sort_order=1)
+        b_test_create = Permission(parent_id=m_test.id, name="录入打压数据与采样曲线", code="mes:pressure:create", type="BUTTON", sort_order=2)
+        b_test_del = Permission(parent_id=m_test.id, name="删除打压记录", code="mes:pressure:delete", type="BUTTON", sort_order=3)
+        db.add_all([b_test_view, b_test_create, b_test_del])
 
         db.commit()
 
-        # 6. 为系统内置角色分配标准权限
+        # 6. 为系统四大内置业务角色精准授权 (100% 覆盖路由权限点)
         admin_role = db.query(Role).filter(Role.code == "ADMIN").first()
         eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
         op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
@@ -389,36 +421,56 @@ class PermissionService:
         sales_role = db.query(Role).filter(Role.code == "SALES").first()
 
         all_perms = db.query(Permission).all()
-        # 超管拥有全部权限
+        
+        # 1) 超级管理员：全部权限
         if admin_role:
             for p in all_perms:
                 db.add(RolePermission(role_id=admin_role.id, permission_id=p.id))
 
-        # 研发工程师: 工作台 + PLM全部 + ERP查看 + MES打压查看
+        # 2) 研发工程师 (ENGINEER)：工作台 + PLM物料(CRUD) + PLM-BOM(CRUD) + ERP项目查看 + MES打压查看
         if eng_role:
             for p in all_perms:
-                if p.code.startswith("plm:") or p.code == "dashboard:view" or p.code == "erp:work_order:menu" or p.code == "mes:pressure_test:menu":
+                if (
+                    p.code.startswith("plm:") or
+                    p.code in ("dashboard:view", "erp:project:view", "erp:project:menu", "mes:pressure:view", "mes:pressure:menu")
+                ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
 
-        # 操作工: 工作台 + MES扫码报工 + MES启动打压
+        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单查看 + MES扫码报工 + MES打压录入
         if op_role:
             for p in all_perms:
-                if p.code in ("dashboard:view", "mes:mobile_report:menu", "mes:report:submit", "mes:pressure_test:menu", "mes:pressure:run"):
+                if p.code in (
+                    "dashboard:view",
+                    "mes:order:view",
+                    "mes:order:menu",
+                    "mes:report:create",
+                    "mes:report:menu",
+                    "mes:pressure:view",
+                    "mes:pressure:create",
+                    "mes:pressure:menu"
+                ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
-        # 质检员: 工作台 + MES打压测试全部 (含判定与证书出具) + 物料字典查看
+        # 4) 质检员 (QC)：工作台 + MES打压(CRUD/合格证) + PLM物料查看 + MES工单查看
         if qc_role:
             for p in all_perms:
-                if p.code.startswith("mes:pressure") or p.code in ("dashboard:view", "plm:material:menu"):
+                if (
+                    p.code.startswith("mes:pressure") or
+                    p.code in ("dashboard:view", "plm:item:view", "plm:item:menu", "mes:order:view", "mes:order:menu")
+                ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
 
-        # 计划与销售: 工作台 + ERP工单全部 + PLM物料查看 + 报表
+        # 5) 生产计划与销售主管 (SALES)：工作台 + ERP项目(CRUD) + MES工单(CRUD) + PLM物料与BOM查看
         if sales_role:
             for p in all_perms:
-                if p.code.startswith("erp:") or p.code in ("dashboard:view", "plm:material:menu", "plm:bom:menu"):
+                if (
+                    p.code.startswith("erp:") or
+                    p.code.startswith("mes:order") or
+                    p.code in ("dashboard:view", "plm:item:view", "plm:item:menu", "plm:bom:view", "plm:bom:menu")
+                ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
 
         db.commit()
-        print("系统标准权限资源树与角色默认权限授权完成！")
+        print("系统标准权限点树与四大业务角色精确授权全部完成！")
 
 permission_service = PermissionService()

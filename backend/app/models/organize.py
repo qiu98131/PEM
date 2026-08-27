@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Boolean, ForeignKey, Text
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+
 from app.models.base import BaseModel
+
 
 class Organize(BaseModel):
     """组织架构（支持多级公司、分公司、部门、车间）"""
@@ -71,7 +73,7 @@ class UserRole(BaseModel):
     """用户与角色多对多关联"""
     __tablename__ = "mm_base_user_role"
 
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("mm_base_user.id", ondelete="CASCADE"), nullable=False, index=True)
     role_id = Column(Integer, ForeignKey("mm_base_role.id", ondelete="CASCADE"), nullable=False, index=True)
 
     role = relationship("Role", back_populates="user_roles")

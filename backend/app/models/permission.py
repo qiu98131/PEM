@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Boolean, ForeignKey, Text
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+
 from app.models.base import BaseModel
+
 
 class Permission(BaseModel):
     """系统权限资源（支持目录DIR、菜单MENU、按钮BUTTON、API接口）"""

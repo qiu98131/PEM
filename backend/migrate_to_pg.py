@@ -1,16 +1,21 @@
 import os
 import sys
+
 import psycopg2
+from alembic.config import Config
 from psycopg2.extensions import ISOLATION_LEVEL_AUTOCOMMIT
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
-from app.core.database import Base
-from app.models.user import User
-from app.models.material import Material
+
+from alembic import command
 from app.models.bom import BOMHeader, BOMItem
-from app.models.project import Project
-from app.models.work_order import WorkOrder, WorkReport
+from app.models.material import Material
+from app.models.organize import Organize, Position, Role, UserRole
+from app.models.permission import Permission, RolePermission
 from app.models.pressure_test import PressureTestRecord
+from app.models.project import Project
+from app.models.user import User
+from app.models.work_order import WorkOrder, WorkReport
 
 SQLITE_PATH = os.path.join(os.path.dirname(__file__), "plm_database.db")
 PG_HOST = os.environ.get("PG_HOST", "localhost")
@@ -31,7 +36,7 @@ def ensure_database_exists():
     )
     conn.set_isolation_level(ISOLATION_LEVEL_AUTOCOMMIT)
     cursor = conn.cursor()
-    
+
     cursor.execute("SELECT 1 FROM pg_database WHERE datname = %s", (PG_DBNAME,))
     exists = cursor.fetchone()
     if not exists:
@@ -43,23 +48,31 @@ def ensure_database_exists():
     cursor.close()
     conn.close()
 
+def run_alembic_migrations(pg_url: str):
+    """使用 Alembic 运行全量数据库结构迁移 (替代 Base.metadata.create_all)"""
+    print("\n正在通过 Alembic 应用最新的数据库迁移版本 (alembic upgrade head)...")
+    alembic_ini_path = os.path.join(os.path.dirname(__file__), "alembic.ini")
+    alembic_cfg = Config(alembic_ini_path)
+    alembic_cfg.set_main_option("sqlalchemy.url", pg_url)
+    command.upgrade(alembic_cfg, "head")
+    print("Alembic 数据库迁移执行完毕！")
+
 def migrate_data():
-    """使用 SQLAlchemy ORM 智能迁移所有数据与类型转换"""
+    """使用 Alembic 结构迁移 + ORM 数据泵安全迁移数据"""
     ensure_database_exists()
 
     sqlite_url = f"sqlite:///{SQLITE_PATH}"
     pg_url = f"postgresql://{PG_USER}:{PG_PASSWORD}@{PG_HOST}:{PG_PORT}/{PG_DBNAME}"
 
-    sqlite_engine = create_engine(sqlite_url)
-    pg_engine = create_engine(pg_url)
-
-    print("\n正在初始化 PostgreSQL 8 张核心数据表结构...")
-    Base.metadata.create_all(bind=pg_engine)
-    print("表结构生成完成！")
+    # 1. 运行 Alembic 迁移创建并更新所有物理表结构
+    run_alembic_migrations(pg_url)
 
     if not os.path.exists(SQLITE_PATH):
-        print("未找到本地 SQLite 文件，跳过旧数据导入。")
+        print("未找到本地旧版 SQLite 数据库文件，无需搬迁历史数据。")
         return
+
+    sqlite_engine = create_engine(sqlite_url)
+    pg_engine = create_engine(pg_url)
 
     SqliteSession = sessionmaker(bind=sqlite_engine)
     PgSession = sessionmaker(bind=pg_engine)
@@ -68,7 +81,13 @@ def migrate_data():
     pg_db = PgSession()
 
     models = [
+        Organize,
+        Position,
+        Role,
         User,
+        UserRole,
+        Permission,
+        RolePermission,
         Material,
         BOMHeader,
         BOMItem,
@@ -78,46 +97,40 @@ def migrate_data():
         PressureTestRecord
     ]
 
-    print("\n开始从 SQLite 同步数据至 PostgreSQL...")
+    print("\n开始从 SQLite 同步数据至 PostgreSQL (标准 mm_* 体系)...")
     try:
-        # 先清空目标表以支持重复幂等迁移
-        with pg_engine.connect() as conn:
-            for m in reversed(models):
-                conn.execute(text(f'TRUNCATE TABLE "{m.__tablename__}" CASCADE;'))
-            conn.commit()
-
         for model in models:
             records = sqlite_db.query(model).all()
             if not records:
-                print(f" - [{model.__tablename__:<16}]: 0 条数据")
+                print(f" - [{model.__tablename__:<24}]: 0 条数据")
                 continue
 
             for r in records:
-                # 提取对象字典
                 data = {c.name: getattr(r, c.name) for c in model.__table__.columns}
-                
-                # 自动转换布尔值
                 for c in model.__table__.columns:
                     if str(c.type) == 'BOOLEAN' and c.name in data and data[c.name] is not None:
                         data[c.name] = bool(data[c.name])
-                
+
                 new_obj = model(**data)
-                pg_db.add(new_obj)
-            
+                pg_db.merge(new_obj)
+
             pg_db.commit()
 
             # 重置自增序列 Sequence ID
             with pg_engine.connect() as conn:
                 try:
-                    seq_query = text(f"SELECT setval(pg_get_serial_sequence('{model.__tablename__}', 'id'), COALESCE(MAX(id), 1)) FROM \"{model.__tablename__}\";")
+                    seq_query = text(
+                        f"SELECT setval(pg_get_serial_sequence('{model.__tablename__}', 'id'), "
+                        f"COALESCE(MAX(id), 1)) FROM \"{model.__tablename__}\";"
+                    )
                     conn.execute(seq_query)
                     conn.commit()
                 except Exception:
                     pass
 
-            print(f" - [{model.__tablename__:<16}]: 成功迁移 {len(records)} 条数据 [OK]")
+            print(f" - [{model.__tablename__:<24}]: 成功迁移 {len(records)} 条数据 [OK]")
 
-        print("\n所有数据迁移完成！PostgreSQL 数据库已就绪！")
+        print("\n所有历史数据迁移完成！PostgreSQL 数据库已就绪！")
     except Exception as e:
         pg_db.rollback()
         raise e
@@ -129,5 +142,5 @@ if __name__ == "__main__":
     try:
         migrate_data()
     except Exception as e:
-        print(f"\n迁移失败: {e}")
+        print(f"\n迁移执行异常: {e}")
         sys.exit(1)

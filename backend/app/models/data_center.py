@@ -1,6 +1,8 @@
-from sqlalchemy import Column, String, Integer, Boolean, ForeignKey, Text, JSON
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+
 from app.models.base import BaseModel
+
 
 class BaseDataType(BaseModel):
     """基准数据类型（与 PostgreSQL 物理类型映射）"""

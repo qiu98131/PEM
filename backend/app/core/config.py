@@ -1,6 +1,5 @@
-﻿import os
-from pydantic_settings import BaseSettings
-from typing import Optional
+﻿from pydantic_settings import BaseSettings
+
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "PLM-ERP-MES 智能制造一体化平台"

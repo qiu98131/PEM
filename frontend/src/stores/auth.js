@@ -9,29 +9,17 @@ export const useAuthStore = defineStore('auth', {
     permissions: JSON.parse(localStorage.getItem('permissions') || '[]'),
     menus: JSON.parse(localStorage.getItem('menus') || '[]'),
     isDingTalk: false,
-    mockUsers: [],
     authLoading: false,
     lastAuthError: null
   }),
   actions: {
     async initAuth() {
-      // 1. 判断是否在钉钉客户端环境
+      // 1. 判断是否在钉钉客户端环境 (严格匹配 UserAgent 中的 dingtalk 标识)
       const ua = window.navigator.userAgent.toLowerCase()
-      this.isDingTalk = ua.includes('dingtalk') || (typeof dd !== 'undefined' && dd.env && dd.env.platform !== 'notInDingTalk')
-      
-      // 加载测试模拟用户
-      try {
-        this.mockUsers = await api.get('/auth/mock-users')
-      } catch (e) {
-        console.warn('获取模拟用户失败:', e)
-      }
+      this.isDingTalk = ua.includes('dingtalk')
 
-      // 2. 如果在钉钉环境中，清除可能残留的本地 mock 缓存并进行真实免登
+      // 2. 如果在钉钉客户端环境中，执行当前操作者本人的静默免登
       if (this.isDingTalk) {
-        if (this.user && (!this.user.dingtalk_userid || this.user.dingtalk_userid.startsWith('ding_00'))) {
-          this.user = null
-          this.token = ''
-        }
         await this.loginWithDingTalk()
         return
       }
@@ -39,6 +27,25 @@ export const useAuthStore = defineStore('auth', {
       // 3. 普通浏览器模式：如果本地已有合法登录信息，尝试刷新权限
       if (this.token && this.user) {
         this.fetchUserPermissions(this.user.id)
+      }
+    },
+
+    async loginWithPassword(username, password) {
+      this.authLoading = true
+      this.lastAuthError = null
+      try {
+        const res = await api.post('/auth/login', {
+          username: username.trim(),
+          password: password.trim()
+        })
+        this.setAuth(res.user, res.access_token)
+        return res.user
+      } catch (err) {
+        const msg = err.response?.data?.detail || err.message || '登录失败'
+        this.lastAuthError = msg
+        throw err
+      } finally {
+        this.authLoading = false
       }
     },
 
@@ -50,25 +57,48 @@ export const useAuthStore = defineStore('auth', {
         let corpId = statusRes.corp_id
 
         if (!corpId || corpId === 'ding_corp_id_placeholder') {
-          this.lastAuthError = '未配置企业 CorpId，请在设置中配置'
+          this.lastAuthError = '未配置企业 CorpId，请联系管理员配置'
           return
         }
 
-        const codeResult = await dd.runtime.permission.requestAuthCode({
-          corpId: corpId
+        // 兼容 Promise 与回调获取钉钉端内免登 code
+        const authCode = await new Promise((resolve, reject) => {
+          if (typeof dd !== 'undefined' && dd.runtime && dd.runtime.permission && dd.runtime.permission.requestAuthCode) {
+            dd.runtime.permission.requestAuthCode({
+              corpId: corpId,
+              onSuccess: (info) => {
+                if (info && info.code) resolve(info.code)
+                else reject(new Error('未能获取有效的授权码'))
+              },
+              onFail: (err) => {
+                reject(err)
+              }
+            })
+          } else {
+            // 尝试直接 promise
+            dd.runtime.permission.requestAuthCode({ corpId: corpId })
+              .then((res) => resolve(res.code))
+              .catch((err) => reject(err))
+          }
         })
-        
-        if (!codeResult || !codeResult.code) {
-          throw new Error('钉钉未能返回授权 code')
+
+        if (!authCode) {
+          throw new Error('钉钉端内授权码为空')
         }
 
-        const res = await api.post('/auth/dingtalk-login', { auth_code: codeResult.code })
+        // 调用专用 jsapi 免登接口
+        const res = await api.post('/auth/dingtalk-login', {
+          auth_code: authCode,
+          auth_type: 'jsapi'
+        })
         this.setAuth(res.user, res.access_token)
         this.lastAuthError = null
+        return res.user
       } catch (err) {
         const msg = err.response?.data?.detail || err.message || (typeof err === 'string' ? err : JSON.stringify(err))
         this.lastAuthError = '钉钉免登异常: ' + msg
-        console.error('钉钉免登失败:', err)
+        console.error('钉钉端内免登失败:', err)
+        throw err
       } finally {
         this.authLoading = false
       }
@@ -77,20 +107,14 @@ export const useAuthStore = defineStore('auth', {
     async loginWithAuthCode(authCode) {
       this.authLoading = true
       try {
-        const res = await api.post('/auth/dingtalk-login', { auth_code: authCode })
+        const res = await api.post('/auth/dingtalk-login', {
+          auth_code: authCode,
+          auth_type: 'oauth'
+        })
         this.setAuth(res.user, res.access_token)
         return res.user
       } finally {
         this.authLoading = false
-      }
-    },
-
-    loginAsMock(userObjOrRole) {
-      const target = typeof userObjOrRole === 'string' 
-        ? this.mockUsers.find(u => u.username === userObjOrRole || u.role === userObjOrRole) || this.mockUsers[0]
-        : userObjOrRole
-      if (target) {
-        this.setAuth(target, 'mock_token_' + target.id)
       }
     },
 
