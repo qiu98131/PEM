@@ -1,7 +1,11 @@
 from app.models.base import BaseModel
 from app.models.bom import BOMHeader, BOMItem
+from app.models.codegen import CodegenConfig
 from app.models.data_center import BaseDataType, DataServiceApi, Dataset, DataSource, StandardField, WidgetMapping
+from app.models.dictionary import DictionaryData, DictionaryType
+from app.models.log import LoginLog, OperationLog
 from app.models.material import Material, MaterialCategory
+from app.models.message import Message, MessageUser
 from app.models.organize import Organize, Position, Role, UserRole
 from app.models.permission import Permission, RoleDept, RolePermission
 from app.models.pressure_test import PressureTestRecord
@@ -11,6 +15,7 @@ from app.models.work_order import WorkOrder, WorkReport
 
 __all__ = [
     "BaseModel",
+    "CodegenConfig",
     "Organize",
     "Position",
     "Role",
@@ -32,5 +37,11 @@ __all__ = [
     "StandardField",
     "DataSource",
     "Dataset",
-    "DataServiceApi"
+    "DataServiceApi",
+    "DictionaryType",
+    "DictionaryData",
+    "OperationLog",
+    "LoginLog",
+    "Message",
+    "MessageUser"
 ]

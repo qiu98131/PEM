@@ -74,8 +74,8 @@ async def get_dingtalk_status():
         "configured": is_configured,
         "status": conn_status,
         "error": err_detail,
-        "app_key": f"{settings.DINGTALK_APP_KEY[:4]}***" if is_configured and len(settings.DINGTALK_APP_KEY) > 4 else "",
-        "app_secret": "******" if is_configured else "",
+        "app_key": settings.DINGTALK_APP_KEY if is_configured else "",
+        "app_secret": "",
         "agent_id": settings.DINGTALK_AGENT_ID if settings.DINGTALK_AGENT_ID != "12345678" else "",
         "corp_id": settings.DINGTALK_CORP_ID if settings.DINGTALK_CORP_ID != "ding_corp_id_placeholder" else ""
     }

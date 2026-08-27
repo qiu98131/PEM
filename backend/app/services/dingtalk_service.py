@@ -6,7 +6,7 @@ import httpx
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.organize import Organize
+from app.models.organize import Organize, Position
 from app.models.user import User
 
 logger = logging.getLogger(__name__)
@@ -436,5 +436,28 @@ class DingTalkService:
                 "total_dingtalk_users": len(all_users),
                 "message": f"成功从钉钉通讯录同步 {synced_count} 位员工！"
             }
+
+    def get_sync_stats(self, db: Session) -> Dict[str, Any]:
+        """获取钉钉组织与人员同步看板统计"""
+        total_orgs = db.query(Organize).filter(Organize.is_deleted == False).count()
+        total_users = db.query(User).filter(User.is_deleted == False).count()
+        total_positions = db.query(Position).filter(Position.is_deleted == False).count()
+
+        # 统计已绑定钉钉的员工数
+        dd_synced_users = db.query(User).filter(
+            User.is_deleted == False,
+            User.dingtalk_userid.isnot(None),
+            User.dingtalk_userid != ""
+        ).count()
+
+        user_sync_rate = round((dd_synced_users / total_users * 100), 1) if total_users > 0 else 0.0
+
+        return {
+            "total_orgs": total_orgs,
+            "total_users": total_users,
+            "total_positions": total_positions,
+            "dd_synced_users": dd_synced_users,
+            "user_sync_rate": user_sync_rate
+        }
 
 dingtalk_service = DingTalkService()

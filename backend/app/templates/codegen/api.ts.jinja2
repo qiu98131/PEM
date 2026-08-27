@@ -1,0 +1,60 @@
+/**
+ * {{ business_name }} 前端 API 客户端接口
+ * 由代码生成器自动生成，请严格遵守保护标记规范
+ */
+// GEN-BEGIN {{ subsystem }}/{{ table_name }}
+import api from '@/api'
+
+export interface {{ class_name }}Item {
+  id: number
+{% for col in columns %}
+{% if col.is_custom_column %}
+  {{ col.column_name }}?: {{ col.ts_type }}
+{% endif %}
+{% endfor %}
+  created_at?: string
+  updated_at?: string
+  created_by?: string
+  updated_by?: string
+  is_deleted?: boolean
+}
+
+export interface {{ class_name }}QueryParams {
+  page?: number
+  size?: number
+  keyword?: string
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+  {{ col.column_name }}?: {{ col.ts_type }}
+{% endif %}
+{% endfor %}
+}
+
+export const get{{ class_name }}Page = (params: {{ class_name }}QueryParams) => {
+  return api.get('{{ route_path }}', { params })
+}
+
+export const get{{ class_name }}ById = (id: number) => {
+  return api.get(`{{ route_path }}/${id}`)
+}
+
+export const create{{ class_name }} = (data: Partial<{{ class_name }}Item>) => {
+  return api.post('{{ route_path }}', data)
+}
+
+export const update{{ class_name }} = (id: number, data: Partial<{{ class_name }}Item>) => {
+  return api.put(`{{ route_path }}/${id}`, data)
+}
+
+export const delete{{ class_name }} = (id: number) => {
+  return api.delete(`{{ route_path }}/${id}`)
+}
+
+export const batchDelete{{ class_name }} = (ids: number[]) => {
+  return api.post('{{ route_path }}/batch-delete', { ids })
+}
+// GEN-END
+
+// CUSTOM-BEGIN
+// 在此处扩展人工自定义 API 调用方法
+// CUSTOM-END

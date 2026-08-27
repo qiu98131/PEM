@@ -179,7 +179,7 @@ class PermissionService:
             raise ValueError("用户不存在或已被停用")
 
         # 1. 超级管理员拥有全站最高权限
-        if user.role == "ADMIN":
+        if user.role and user.role.upper() in ("ADMIN", "SUPERADMIN"):
             all_perms = db.query(Permission).order_by(Permission.sort_order.asc(), Permission.id.asc()).all()
             perm_codes = [p.code for p in all_perms]
             perm_codes.append("*:*:*")
@@ -329,16 +329,51 @@ class PermissionService:
 
         db.add_all([b_role_view, b_role_add, b_role_edit, b_role_del, b_perm_view, b_perm_auth, b_role_assign])
 
-        # 2.3 数据中心管理
-        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=23)
+        # 2.3 数据字典管理
+        m_dict = Permission(parent_id=dir_system.id, name="数据字典管理", code="system:dictionary:menu", type="MENU", path="/dictionaries", component="DictionaryView", icon="Notebook", sort_order=23)
+        db.add(m_dict)
+        db.flush()
+        b_dict_view = Permission(parent_id=m_dict.id, name="查看字典分类与字典项", code="system:dictionary:view", type="BUTTON", sort_order=1)
+        b_dict_add = Permission(parent_id=m_dict.id, name="新增字典分类/字典项", code="system:dictionary:create", type="BUTTON", sort_order=2)
+        b_dict_edit = Permission(parent_id=m_dict.id, name="编辑字典分类/字典项", code="system:dictionary:edit", type="BUTTON", sort_order=3)
+        b_dict_del = Permission(parent_id=m_dict.id, name="删除字典分类/字典项", code="system:dictionary:delete", type="BUTTON", sort_order=4)
+        db.add_all([b_dict_view, b_dict_add, b_dict_edit, b_dict_del])
+
+        # 2.4 代码生成器 (JNPF核心生产力工具)
+        m_codegen = Permission(parent_id=dir_system.id, name="代码生成器", code="system:codegen:menu", type="MENU", path="/codegen", component="GeneratorView", icon="Cpu", sort_order=24)
+        db.add(m_codegen)
+        db.flush()
+        b_codegen_view = Permission(parent_id=m_codegen.id, name="查看物理表与代码预览", code="system:codegen:view", type="BUTTON", sort_order=1)
+        b_codegen_gen = Permission(parent_id=m_codegen.id, name="生成下载ZIP与应用代码", code="system:codegen:generate", type="BUTTON", sort_order=2)
+        db.add_all([b_codegen_view, b_codegen_gen])
+
+        # 2.5 系统操作日志 (审计与安全溯源)
+        m_log = Permission(parent_id=dir_system.id, name="系统操作日志", code="system:log:menu", type="MENU", path="/logs", component="LogView", icon="DocumentCopy", sort_order=25)
+        db.add(m_log)
+        db.flush()
+        b_log_view = Permission(parent_id=m_log.id, name="查看操作与登录日志", code="system:log:view", type="BUTTON", sort_order=1)
+        b_log_del = Permission(parent_id=m_log.id, name="删除与清空日志", code="system:log:delete", type="BUTTON", sort_order=2)
+        db.add_all([b_log_view, b_log_del])
+
+        # 2.6 消息通知中心 (多端协同与全员触达)
+        m_msg = Permission(parent_id=dir_system.id, name="消息通知中心", code="system:message:menu", type="MENU", path="/messages", component="MessageView", icon="Bell", sort_order=26)
+        db.add(m_msg)
+        db.flush()
+        b_msg_view = Permission(parent_id=m_msg.id, name="查看消息与收件箱", code="system:message:view", type="BUTTON", sort_order=1)
+        b_msg_add = Permission(parent_id=m_msg.id, name="发布消息与钉钉工作通知", code="system:message:create", type="BUTTON", sort_order=2)
+        b_msg_del = Permission(parent_id=m_msg.id, name="删除与撤回消息", code="system:message:delete", type="BUTTON", sort_order=3)
+        db.add_all([b_msg_view, b_msg_add, b_msg_del])
+
+        # 2.7 数据中心管理
+        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=27)
         db.add(m_datacenter)
         db.flush()
         b_dt_view = Permission(parent_id=m_datacenter.id, name="查看数据建模与表结构", code="system:datacenter:view", type="BUTTON", sort_order=1)
         b_dt_manage = Permission(parent_id=m_datacenter.id, name="在线建模/建表DDL/SQL调试/数据服务", code="system:datacenter:manage", type="BUTTON", sort_order=2)
         db.add_all([b_dt_view, b_dt_manage])
 
-        # 2.4 平台与钉钉设置
-        m_setting = Permission(parent_id=dir_system.id, name="平台与钉钉设置", code="system:settings:menu", type="MENU", path="/settings", component="SettingsView", icon="Setting", sort_order=24)
+        # 2.8 平台与钉钉设置
+        m_setting = Permission(parent_id=dir_system.id, name="平台与钉钉设置", code="system:settings:menu", type="MENU", path="/settings", component="SettingsView", icon="Setting", sort_order=28)
         db.add(m_setting)
         db.flush()
         b_setting_manage = Permission(parent_id=m_setting.id, name="保存钉钉参数与测试连通性", code="system:dingtalk:manage", type="BUTTON", sort_order=1)

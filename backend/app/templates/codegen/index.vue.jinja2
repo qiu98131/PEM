@@ -1,0 +1,339 @@
+<!-- GEN-BEGIN {{ subsystem }}/{{ table_name }} -->
+<template>
+  <div class="{{ module_name }}-view jnpf-module-container">
+    <!-- 顶部查询与操作卡片 -->
+    <div class="search-card">
+      <el-form :inline="true" :model="queryParams" class="query-form" @keyup.enter="handleSearch">
+        <el-form-item label="关键字">
+          <el-input
+            v-model="queryParams.keyword"
+            placeholder="输入搜索关键字..."
+            clearable
+            style="width: 220px"
+          />
+        </el-form-item>
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+        <el-form-item label="{{ col.comment }}">
+{% if col.widget_type == 'select' and col.dict_code %}
+          <el-select v-model="queryParams.{{ col.column_name }}" placeholder="请选择{{ col.comment }}" clearable style="width: 180px">
+            <el-option
+              v-for="opt in {{ col.column_name }}Options"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+{% elif col.widget_type == 'switch' %}
+          <el-select v-model="queryParams.{{ col.column_name }}" placeholder="全部" clearable style="width: 120px">
+            <el-option label="是" :value="true" />
+            <el-option label="否" :value="false" />
+          </el-select>
+{% else %}
+          <el-input v-model="queryParams.{{ col.column_name }}" placeholder="请输入{{ col.comment }}" clearable style="width: 180px" />
+{% endif %}
+        </el-form-item>
+{% endif %}
+{% endfor %}
+        <el-form-item>
+          <el-button type="primary" icon="Search" @click="handleSearch">查询</el-button>
+          <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+        </el-form-item>
+      </el-form>
+
+      <div class="action-bar">
+        <el-button type="primary" icon="Plus" @click="handleCreate">新建{{ business_name }}</el-button>
+        <el-button
+          type="danger"
+          icon="Delete"
+          :disabled="selectedIds.length === 0"
+          @click="handleBatchDelete"
+        >批量删除 ({{ "{{ selectedIds.length }}" }})</el-button>
+      </div>
+    </div>
+
+    <!-- 数据列表表格卡片 -->
+    <div class="table-card">
+      <el-table
+        v-loading="tableLoading"
+        :data="tableData"
+        row-key="id"
+        stripe
+        border
+        style="width: 100%"
+        @selection-change="handleSelectionChange"
+      >
+        <el-table-column type="selection" width="50" align="center" />
+{% for col in columns %}
+{% if col.is_list_display %}
+        <el-table-column prop="{{ col.column_name }}" label="{{ col.comment }}" min-width="{{ col.col_width or 140 }}" {% if col.column_name == 'id' or col.widget_type == 'switch' or col.widget_type == 'date_picker' %}align="center"{% endif %}>
+          <template #default="{ row }">
+{% if col.widget_type == 'switch' %}
+            <el-tag :type="row.{{ col.column_name }} ? 'success' : 'danger'">
+              {{ "{{ row." ~ col.column_name ~ " ? '启用' : '禁用' }}" }}
+            </el-tag>
+{% elif col.widget_type == 'select' and col.dict_code %}
+            <el-tag :type="getDictTagType('{{ col.dict_code }}', row.{{ col.column_name }})">
+              {{ "{{ getDictLabel('" ~ col.dict_code ~ "', row." ~ col.column_name ~ ") }}" }}
+            </el-tag>
+{% else %}
+            <span>{{ "{{ row." ~ col.column_name ~ " }}" }}</span>
+{% endif %}
+          </template>
+        </el-table-column>
+{% endif %}
+{% endfor %}
+        <el-table-column label="操作" width="160" fixed="right" align="center">
+          <template #default="{ row }">
+            <el-button type="primary" link icon="Edit" @click="handleEdit(row)">编辑</el-button>
+            <el-button type="danger" link icon="Delete" @click="handleDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <!-- 分页栏 -->
+      <div class="pagination-container">
+        <el-pagination
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.size"
+          :total="pagination.total"
+          :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next, jumper"
+          @size-change="fetchData"
+          @current-change="fetchData"
+        />
+      </div>
+    </div>
+
+    <!-- 新建/编辑 抽屉表单 -->
+    <el-drawer
+      v-model="drawerVisible"
+      :title="isEdit ? '编辑{{ business_name }}' : '新建{{ business_name }}'"
+      size="560px"
+      destroy-on-close
+    >
+      <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px" class="drawer-form">
+{% for col in columns %}
+{% if col.is_form_field %}
+        <el-form-item label="{{ col.comment }}" prop="{{ col.column_name }}">
+{% if col.widget_type == 'textarea' %}
+          <el-input v-model="formData.{{ col.column_name }}" type="textarea" :rows="3" placeholder="请输入{{ col.comment }}" />
+{% elif col.widget_type == 'input_number' %}
+          <el-input-number v-model="formData.{{ col.column_name }}" style="width: 100%" />
+{% elif col.widget_type == 'switch' %}
+          <el-switch v-model="formData.{{ col.column_name }}" />
+{% elif col.widget_type == 'select' and col.dict_code %}
+          <el-select v-model="formData.{{ col.column_name }}" placeholder="请选择{{ col.comment }}" style="width: 100%">
+            <el-option
+              v-for="opt in {{ col.column_name }}Options"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+{% elif col.widget_type == 'date_picker' %}
+          <el-date-picker
+            v-model="formData.{{ col.column_name }}"
+            type="datetime"
+            placeholder="选择日期时间"
+            value-format="YYYY-MM-DD HH:mm:ss"
+            style="width: 100%"
+          />
+{% else %}
+          <el-input v-model="formData.{{ col.column_name }}" placeholder="请输入{{ col.comment }}" />
+{% endif %}
+        </el-form-item>
+{% endif %}
+{% endfor %}
+      </el-form>
+      <template #footer>
+        <el-button @click="drawerVisible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="submitForm">确认提交</el-button>
+      </template>
+    </el-drawer>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, reactive, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
+import api from '@/api'
+
+const tableLoading = ref(false)
+const saving = ref(false)
+const drawerVisible = ref(false)
+const isEdit = ref(false)
+const formRef = ref<FormInstance>()
+const selectedIds = ref<number[]>([])
+
+const tableData = ref<any[]>([])
+const queryParams = reactive<any>({
+  keyword: '',
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+  {{ col.column_name }}: undefined,
+{% endif %}
+{% endfor %}
+})
+
+const pagination = reactive({
+  page: 1,
+  size: 20,
+  total: 0
+})
+
+const formData = reactive<any>({
+  id: 0,
+{% for col in columns %}
+{% if col.is_form_field %}
+  {{ col.column_name }}: {{ col.default_value_repr }},
+{% endif %}
+{% endfor %}
+})
+
+const formRules: FormRules = {
+{% for col in columns %}
+{% if col.is_form_required and col.is_form_field %}
+  {{ col.column_name }}: [{ required: true, message: '请输入{{ col.comment }}', trigger: 'blur' }],
+{% endif %}
+{% endfor %}
+}
+
+const fetchData = async () => {
+  tableLoading.value = true
+  try {
+    const params = {
+      page: pagination.page,
+      size: pagination.size,
+      ...queryParams
+    }
+    const res = await api.get('{{ route_path }}', { params })
+    tableData.value = res.items || []
+    pagination.total = res.total || 0
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.detail || '获取{{ business_name }}列表失败')
+  } finally {
+    tableLoading.value = false
+  }
+}
+
+const handleSearch = () => {
+  pagination.page = 1
+  fetchData()
+}
+
+const resetQuery = () => {
+  queryParams.keyword = ''
+{% for col in columns %}
+{% if col.is_query_field and col.column_name != 'id' %}
+  queryParams.{{ col.column_name }} = undefined
+{% endif %}
+{% endfor %}
+  handleSearch()
+}
+
+const handleSelectionChange = (selection: any[]) => {
+  selectedIds.value = selection.map(item => item.id)
+}
+
+const handleCreate = () => {
+  isEdit.value = false
+  formData.id = 0
+{% for col in columns %}
+{% if col.is_form_field %}
+  formData.{{ col.column_name }} = {{ col.default_value_repr }}
+{% endif %}
+{% endfor %}
+  drawerVisible.value = true
+}
+
+const handleEdit = (row: any) => {
+  isEdit.value = true
+  formData.id = row.id
+{% for col in columns %}
+{% if col.is_form_field %}
+  formData.{{ col.column_name }} = row.{{ col.column_name }}
+{% endif %}
+{% endfor %}
+  drawerVisible.value = true
+}
+
+const submitForm = async () => {
+  formRef.value?.validate(async (valid: boolean) => {
+    if (!valid) return
+    saving.value = true
+    try {
+      if (isEdit.value) {
+        await api.put(`{{ route_path }}/${formData.id}`, formData)
+        ElMessage.success('{{ business_name }}更新成功！')
+      } else {
+        await api.post('{{ route_path }}', formData)
+        ElMessage.success('{{ business_name }}创建成功！')
+      }
+      drawerVisible.value = false
+      fetchData()
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.detail || e.message || '操作失败')
+    } finally {
+      saving.value = false
+    }
+  })
+}
+
+const handleDelete = async (row: any) => {
+  try {
+    await ElMessageBox.confirm('确定要删除选中的记录吗？', '提示', { type: 'warning' })
+    await api.delete(`{{ route_path }}/${row.id}`)
+    ElMessage.success('删除成功！')
+    fetchData()
+  } catch (e) {}
+}
+
+const handleBatchDelete = async () => {
+  try {
+    await ElMessageBox.confirm(`确定要批量删除选中的 ${selectedIds.value.length} 条记录吗？`, '提示', { type: 'warning' })
+    await api.post('{{ route_path }}/batch-delete', { ids: selectedIds.value })
+    ElMessage.success('批量删除成功！')
+    fetchData()
+  } catch (e) {}
+}
+
+onMounted(() => {
+  fetchData()
+})
+</script>
+<!-- GEN-END -->
+
+<!-- CUSTOM-BEGIN -->
+<!-- 在此处扩展人工自定义前端交互、图表嵌入、工序流转按钮等 -->
+<style scoped>
+.jnpf-module-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.search-card {
+  background: #fff;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid #ebeef5;
+}
+.table-card {
+  background: #fff;
+  padding: 16px;
+  border-radius: 8px;
+  border: 1px solid #ebeef5;
+}
+.action-bar {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.pagination-container {
+  margin-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+</style>
+<!-- CUSTOM-END -->

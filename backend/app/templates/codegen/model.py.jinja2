@@ -1,0 +1,26 @@
+"""
+{{ table_comment or business_name }} SQLAlchemy 2.x 模型
+由代码生成器自动生成，请严格遵守保护标记规范
+"""
+# GEN-BEGIN {{ subsystem }}/{{ table_name }}
+from datetime import datetime
+from sqlalchemy import Column, BigInteger, String, Integer, Boolean, DateTime, Text, Numeric, ForeignKey
+from sqlalchemy.orm import relationship
+from app.models.base import BaseModel
+
+
+class {{ class_name }}(BaseModel):
+    """{{ table_comment or business_name }}模型"""
+    __tablename__ = "{{ table_name }}"
+
+{% for col in columns %}
+{% if col.is_custom_column %}
+    {{ col.column_name }} = Column({{ col.sa_type }}, nullable={{ col.is_nullable }}, default={{ col.default_value_repr }}, comment="{{ col.comment }}")
+{% endif %}
+{% endfor %}
+
+# GEN-END
+
+# CUSTOM-BEGIN
+# 在此处扩展人工自定义模型字段、复合关系 (Relationship) 或方法
+# CUSTOM-END

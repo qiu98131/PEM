@@ -56,7 +56,7 @@ def require_permission(permission_code: str):
         db: Session = Depends(get_db)
     ) -> User:
         # 1. 超级管理员拥有全站最高通配权限
-        if current_user.role == "ADMIN":
+        if current_user.role and current_user.role.upper() in ("ADMIN", "SUPERADMIN"):
             return current_user
 
         # 2. 查询当前用户所持有的所有权限点集合
