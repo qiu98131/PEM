@@ -53,8 +53,16 @@ def record_pressure_test(
     is_pass = (item.actual_max_pressure >= item.target_pressure_mpa * 0.99) and (item.actual_drop_mpa <= item.allow_drop_mpa)
     result = "PASS" if is_pass else "FAIL"
 
+    dump_data = item.model_dump(exclude={"result"})
+    if not dump_data.get("operator_id"):
+        dump_data["operator_id"] = current_user.id
+    if not dump_data.get("operator_name"):
+        dump_data["operator_name"] = current_user.name
+    if not dump_data.get("dingtalk_userid"):
+        dump_data["dingtalk_userid"] = current_user.dingtalk_userid
+
     obj = PressureTestRecord(
-        **item.model_dump(exclude={"result"}),
+        **dump_data,
         result=result,
         cert_no=cert_no,
         created_by=current_user.name

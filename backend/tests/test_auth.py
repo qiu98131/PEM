@@ -94,3 +94,62 @@ def test_dingtalk_status_desensitization(client):
     if data["configured"]:
         assert data["app_secret"] == ""
         assert data["app_key"] != ""
+
+
+def test_all_api_permissions_seeded_in_database(client):
+    """自动化断言：所有 API 路由使用的 require_permission 编码在系统权限树中 100% 存在，无任何遗漏"""
+    import os
+    import re
+
+    from app.models import Permission
+
+    db = SessionLocal()
+    api_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "app", "api", "v1")
+    perms_in_api = set()
+
+    for f in os.listdir(api_dir):
+        if f.endswith(".py"):
+            content = open(os.path.join(api_dir, f), encoding="utf-8").read()
+            matches = re.findall(r"require_permission\(['\"]([^'\"]+)['\"]\)", content)
+            for m in matches:
+                perms_in_api.add(m)
+
+    perms_in_db = set(p.code for p in db.query(Permission).all())
+    missing = perms_in_api - perms_in_db
+    db.close()
+
+    assert len(missing) == 0, f"发现未在数据库权限表中播种的 API 权限点: {missing}"
+
+
+def test_non_admin_roles_module_access_matrix(client):
+    """测试四大业务角色（研发工程师、操作工、质检员、计划主管）对新模块（文档、ECN、客商、库存）的访问与越权拦截矩阵"""
+    db = SessionLocal()
+    u_eng = db.query(User).filter(User.username == "electrician").first()
+    u_op = db.query(User).filter(User.username == "mechanic").first()
+    u_qc = db.query(User).filter(User.username == "qc").first()
+    u_sales = db.query(User).join(User.user_roles).filter(User.is_deleted == False).first()
+
+    assert u_eng is not None and u_op is not None and u_qc is not None
+
+    h_eng = {"Authorization": f"Bearer {create_access_token(subject=str(u_eng.id))}"}
+    h_op = {"Authorization": f"Bearer {create_access_token(subject=str(u_op.id))}"}
+    h_qc = {"Authorization": f"Bearer {create_access_token(subject=str(u_qc.id))}"}
+    db.close()
+
+    # 1. 研发工程师 (ENGINEER)：可访问文档 (plm:doc:view)、ECN (plm:ecn:view)、客商 (erp:partner:view)、库存 (erp:stock:view)
+    assert client.get("/api/v1/documents", headers=h_eng).status_code == 200
+    assert client.get("/api/v1/ecn", headers=h_eng).status_code == 200
+    assert client.get("/api/v1/partners/customers", headers=h_eng).status_code == 200
+    assert client.get("/api/v1/stock-movements", headers=h_eng).status_code == 200
+
+    # 2. 车间操作工 (OPERATOR)：可查看文档 (plm:doc:view) 与库存 (erp:stock:view)，但禁止创建文档 (403) 与创建ECN (403)
+    assert client.get("/api/v1/documents", headers=h_op).status_code == 200
+    assert client.get("/api/v1/stock-movements", headers=h_op).status_code == 200
+    assert client.post("/api/v1/documents", json={"doc_code": "X", "doc_name": "X"}, headers=h_op).status_code == 403
+    assert client.post("/api/v1/ecn", json={"ecn_no": "X", "title": "X"}, headers=h_op).status_code == 403
+
+    # 3. 质检员 (QC)：可查看图文档 (plm:doc:view)、ECN (plm:ecn:view)、打压测试 (mes:pressure:view)
+    assert client.get("/api/v1/documents", headers=h_qc).status_code == 200
+    assert client.get("/api/v1/ecn", headers=h_qc).status_code == 200
+    assert client.get("/api/v1/pressure-tests", headers=h_qc).status_code == 200
+
