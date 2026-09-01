@@ -1,54 +1,169 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
 from app.core.response import PageResult
+from app.schemas.document import DocumentOut, DocumentRevisionOut
+
+
+class ItemRevisionBase(BaseModel):
+    revision: Optional[str] = "A"
+    lifecycle_state: Optional[str] = "DRAFT"
+    spec: Optional[str] = None
+    material_type: Optional[str] = None
+    pressure_rating: Optional[str] = None
+    drawing_no: Optional[str] = None
+    drawing_url: Optional[str] = None
+    document_id: Optional[int] = None
+    doc_revision_id: Optional[int] = None
+    cost_price: Optional[float] = 0.0
+    safety_stock: Optional[float] = 0.0
+    stock_qty: Optional[float] = 0.0
+    weight: Optional[float] = None
+    change_order_no: Optional[str] = None
+    effective_date: Optional[datetime] = None
+    notes: Optional[str] = None
+    is_current: Optional[bool] = False
+
+
+class ItemRevisionCreate(ItemRevisionBase):
+    pass
+
+
+class ItemRevisionUpdate(BaseModel):
+    spec: Optional[str] = None
+    material_type: Optional[str] = None
+    pressure_rating: Optional[str] = None
+    drawing_no: Optional[str] = None
+    drawing_url: Optional[str] = None
+    document_id: Optional[int] = None
+    doc_revision_id: Optional[int] = None
+    cost_price: Optional[float] = None
+    safety_stock: Optional[float] = None
+    stock_qty: Optional[float] = None
+    weight: Optional[float] = None
+    change_order_no: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ItemRevisionOut(ItemRevisionBase):
+    id: int
+    item_id: int
+    document: Optional[DocumentOut] = None
+    doc_revision: Optional[DocumentRevisionOut] = None
+    created_at: datetime
+    updated_at: datetime
+    created_by: Optional[str] = None
+    updated_by: Optional[str] = None
+    is_deleted: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class MaterialBase(BaseModel):
     code: str
     name: str
-    spec: Optional[str] = None
     category: Optional[str] = "SELF_MADE"
     unit: Optional[str] = "件"
+    status: Optional[int] = 1
+    notes: Optional[str] = None
+
+
+class MaterialCreate(MaterialBase):
+    # 初始工程版本属性 (自动创建首版 Revision A)
+    revision: Optional[str] = "A"
+    lifecycle_state: Optional[str] = "DRAFT"
+    spec: Optional[str] = None
     material_type: Optional[str] = None
     pressure_rating: Optional[str] = None
     drawing_no: Optional[str] = None
     drawing_url: Optional[str] = None
-    stock_qty: Optional[float] = 0.0
-    safety_stock: Optional[float] = 0.0
+    document_id: Optional[int] = None
+    doc_revision_id: Optional[int] = None
     cost_price: Optional[float] = 0.0
-    status: Optional[int] = 1
-    version: Optional[int] = 1
-    notes: Optional[str] = None
+    safety_stock: Optional[float] = 0.0
+    stock_qty: Optional[float] = 0.0
+    weight: Optional[float] = None
+    change_order_no: Optional[str] = None
+    effective_date: Optional[datetime] = None
 
-class MaterialCreate(MaterialBase):
-    pass
 
 class MaterialUpdate(BaseModel):
     name: Optional[str] = None
-    spec: Optional[str] = None
     category: Optional[str] = None
     unit: Optional[str] = None
+    status: Optional[int] = None
+    notes: Optional[str] = None
+    # 当前草稿版本的属性更新 (已发布版本将由服务层拦截并拒绝)
+    spec: Optional[str] = None
     material_type: Optional[str] = None
     pressure_rating: Optional[str] = None
     drawing_no: Optional[str] = None
     drawing_url: Optional[str] = None
-    stock_qty: Optional[float] = None
-    safety_stock: Optional[float] = None
+    document_id: Optional[int] = None
+    doc_revision_id: Optional[int] = None
     cost_price: Optional[float] = None
-    status: Optional[int] = None
-    version: Optional[int] = None
-    notes: Optional[str] = None
+    safety_stock: Optional[float] = None
+    stock_qty: Optional[float] = None
+    weight: Optional[float] = None
+    change_order_no: Optional[str] = None
+
+
+class MaterialReviseRequest(BaseModel):
+    """物料改版派生请求 (Revise Request)"""
+    new_revision: str  # e.g. "B", "C", "V2.0"
+    change_order_no: Optional[str] = None  # ECO-2026-001
+    notes: Optional[str] = None  # 改版说明
+    spec: Optional[str] = None
+    material_type: Optional[str] = None
+    pressure_rating: Optional[str] = None
+    drawing_no: Optional[str] = None
+    drawing_url: Optional[str] = None
+    document_id: Optional[int] = None
+    doc_revision_id: Optional[int] = None
+    cost_price: Optional[float] = None
+
+
+class MaterialReleaseRequest(BaseModel):
+    """物料版本发布请求"""
+    effective_date: Optional[datetime] = None
+    change_order_no: Optional[str] = None
+
 
 class MaterialOut(MaterialBase):
     id: int
+    current_revision_id: Optional[int] = None
+    current_revision: Optional[ItemRevisionOut] = None
+    document_id: Optional[int] = None
+    doc_revision_id: Optional[int] = None
+    document: Optional[DocumentOut] = None
+    # 扁平兼容字段
+    spec: Optional[str] = None
+    material_type: Optional[str] = None
+    pressure_rating: Optional[str] = None
+    drawing_no: Optional[str] = None
+    drawing_url: Optional[str] = None
+    cost_price: Optional[float] = 0.0
+    standard_cost: Optional[float] = 0.0
+    safety_stock: Optional[float] = 0.0
+    stock_qty: Optional[float] = 0.0
+    weight: Optional[float] = None
+    revision: Optional[str] = "A"
+    version: Optional[str] = "A"
+    lifecycle_state: Optional[str] = "DRAFT"
     created_at: datetime
     updated_at: datetime
+    created_by: Optional[str] = None
+    updated_by: Optional[str] = None
     is_deleted: bool = False
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class MaterialDetailOut(MaterialOut):
+    revisions: List[ItemRevisionOut] = []
+
 
 class MaterialPageResult(PageResult[MaterialOut]):
     pass

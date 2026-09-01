@@ -1,17 +1,23 @@
 import datetime
 
 from app.core.database import Base, SessionLocal, engine
+from app.core.security import get_password_hash
 from app.models import (
     BOMHeader,
     BOMItem,
+    Customer,
     Material,
+    Operation,
     Organize,
     Position,
     PressureTestRecord,
     Project,
     Role,
+    StorageLocation,
+    Supplier,
     User,
     UserRole,
+    Warehouse,
     WorkOrder,
     WorkReport,
 )
@@ -156,7 +162,7 @@ def init_seed_data():
 
     # 3.5 初始化权限资源树与角色授权
     from app.services.permission_service import permission_service
-    permission_service.init_system_permissions(db)
+    permission_service.init_system_permissions(db, force_refresh=True)
 
     # 3.6 初始化数据中心基准数据类型、控件映射、基准字段、默认主数据源与数据集
     from app.services.data_center_service import data_center_service
@@ -182,173 +188,306 @@ def init_seed_data():
     op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
     qc_role = db.query(Role).filter(Role.code == "QC").first()
 
-    if db.query(User).count() == 0:
-        print("开始初始化基础员工...")
-        users = [
-            User(
-                username='admin', name='张工', dingtalk_userid='ding_001',
-                organize_id=rd_dept.id if rd_dept else None, position_id=pos_cto.id if pos_cto else None,
-                department='技术研发中心', role='ADMIN', mobile='13800000001', email='zhang.tech@manufacturing.com'
-            ),
-            User(
-                username='mechanic', name='李师傅', dingtalk_userid='ding_002',
-                organize_id=cnc_dept.id if cnc_dept else None, position_id=pos_cnc.id if pos_cnc else None,
-                department='机加车间', role='OPERATOR', mobile='13800000002', email='li.cnc@manufacturing.com'
-            ),
-            User(
-                username='electrician', name='王工', dingtalk_userid='ding_003',
-                organize_id=plc_dept.id if plc_dept else None, position_id=pos_plc.id if pos_plc else None,
-                department='自动化调试部', role='ENGINEER', mobile='13800000003', email='wang.plc@manufacturing.com'
-            ),
-            User(
-                username='qc', name='赵主管', dingtalk_userid='ding_004',
-                organize_id=qa_dept.id if qa_dept else None, position_id=pos_qa.id if pos_qa else None,
-                department='品质保障部', role='QC', mobile='13800000004', email='zhao.qa@manufacturing.com'
-            ),
-        ]
-        db.add_all(users)
-        db.commit()
+    core_users = [
+        {
+            "username": "admin",
+            "name": "张工",
+            "dingtalk_userid": "ding_001",
+            "organize_id": rd_dept.id if rd_dept else None,
+            "position_id": pos_cto.id if pos_cto else None,
+            "department": "技术研发中心",
+            "role": "ADMIN",
+            "mobile": "13800000001",
+            "email": "zhang.tech@manufacturing.com",
+            "role_obj": admin_role
+        },
+        {
+            "username": "mechanic",
+            "name": "李师傅",
+            "dingtalk_userid": "ding_002",
+            "organize_id": cnc_dept.id if cnc_dept else None,
+            "position_id": pos_cnc.id if pos_cnc else None,
+            "department": "机加车间",
+            "role": "OPERATOR",
+            "mobile": "13800000002",
+            "email": "li.cnc@manufacturing.com",
+            "role_obj": op_role
+        },
+        {
+            "username": "electrician",
+            "name": "王工",
+            "dingtalk_userid": "ding_003",
+            "organize_id": plc_dept.id if plc_dept else None,
+            "position_id": pos_plc.id if pos_plc else None,
+            "department": "自动化调试部",
+            "role": "ENGINEER",
+            "mobile": "13800000003",
+            "email": "wang.plc@manufacturing.com",
+            "role_obj": eng_role
+        },
+        {
+            "username": "qc",
+            "name": "赵主管",
+            "dingtalk_userid": "ding_004",
+            "organize_id": qa_dept.id if qa_dept else None,
+            "position_id": pos_qa.id if pos_qa else None,
+            "department": "品质保障部",
+            "role": "QC",
+            "mobile": "13800000004",
+            "email": "zhao.qa@manufacturing.com",
+            "role_obj": qc_role
+        }
+    ]
 
-        # 关联角色
-        for u, r in [(users[0], admin_role), (users[1], op_role), (users[2], eng_role), (users[3], qc_role)]:
-            if r:
-                db.add(UserRole(user_id=u.id, role_id=r.id))
-        db.commit()
-    else:
-        # 如果已有用户但未关联组织，补充关联
-        u_admin = db.query(User).filter(User.username == "admin").first()
-        if u_admin and not u_admin.organize_id and rd_dept:
-            u_admin.organize_id = rd_dept.id
-            u_admin.position_id = pos_cto.id if pos_cto else None
-        u_mech = db.query(User).filter(User.username == "mechanic").first()
-        if u_mech and not u_mech.organize_id and cnc_dept:
-            u_mech.organize_id = cnc_dept.id
-            u_mech.position_id = pos_cnc.id if pos_cnc else None
-        u_elec = db.query(User).filter(User.username == "electrician").first()
-        if u_elec and not u_elec.organize_id and plc_dept:
-            u_elec.organize_id = plc_dept.id
-            u_elec.position_id = pos_plc.id if pos_plc else None
-        u_qc = db.query(User).filter(User.username == "qc").first()
-        if u_qc and not u_qc.organize_id and qa_dept:
-            u_qc.organize_id = qa_dept.id
-            u_qc.position_id = pos_qa.id if pos_qa else None
-        db.commit()
+    for u_info in core_users:
+        u_exist = db.query(User).filter(User.username == u_info["username"]).first()
+        if not u_exist:
+            u_exist = User(
+                username=u_info["username"],
+                name=u_info["name"],
+                dingtalk_userid=u_info["dingtalk_userid"],
+                organize_id=u_info["organize_id"],
+                position_id=u_info["position_id"],
+                department=u_info["department"],
+                role=u_info["role"],
+                mobile=u_info["mobile"],
+                email=u_info["email"],
+                hashed_password=get_password_hash("123456"),
+                is_active=True
+            )
+            db.add(u_exist)
+            db.flush()
+        else:
+            if not u_exist.hashed_password:
+                u_exist.hashed_password = get_password_hash("123456")
+            if not u_exist.organize_id and u_info["organize_id"]:
+                u_exist.organize_id = u_info["organize_id"]
+            if not u_exist.position_id and u_info["position_id"]:
+                u_exist.position_id = u_info["position_id"]
+            u_exist.is_active = True
 
-    # 5. 初始化物料、BOM、工单等原有演示数据
+        r_obj = u_info.get("role_obj")
+        if r_obj:
+            has_ur = db.query(UserRole).filter(UserRole.user_id == u_exist.id, UserRole.role_id == r_obj.id).first()
+            if not has_ur:
+                db.add(UserRole(user_id=u_exist.id, role_id=r_obj.id))
+
+    # 同时确保 user 5 (邱富彬) 密码与超级管理员权限
+    u5 = db.query(User).filter(User.id == 5).first()
+    if u5:
+        if not u5.hashed_password:
+            u5.hashed_password = get_password_hash("123456")
+        u5.is_active = True
+        if admin_role:
+            has_ur5 = db.query(UserRole).filter(UserRole.user_id == u5.id, UserRole.role_id == admin_role.id).first()
+            if not has_ur5:
+                db.add(UserRole(user_id=u5.id, role_id=admin_role.id))
+
+    db.commit()
+
+    # 5. 初始化物料、版本链、图文档、BOM、工单等原有演示数据
     if db.query(Material).count() == 0:
-        print('开始写入压力检测设备物料与BOM数据...')
-        m_product = Material(
-            code='PRD-PTE-70MPA',
-            name='70MPa 气驱智能液压爆破试验台',
-            spec='Max 105MPa, 流量 4.2L/min, 计算机组态控制',
-            category='PRODUCT',
-            unit='台',
-            pressure_rating='70MPa',
-            drawing_no='DWG-PTE-2026',
-            stock_qty=2,
-            cost_price=128000.0,
-            notes='标准非标定制机型，含防护防爆箱体与高精度压力变送器'
-        )
+        print('开始写入对标 Teamcenter/SAP 的物料版本链、图文档一等对象与 BOM 家族谱系数据...')
+        from app.models.document import Document, DocumentRevision
+        from app.models.material import ItemRevision
 
-        m_valve_block = Material(
-            code='MFG-VB-001',
-            name='高压不锈钢集成阀块体',
-            spec='450x300x180mm, 7孔位, 接口G3/8',
-            category='SELF_MADE',
-            unit='件',
-            material_type='316L奥氏体不锈钢',
-            pressure_rating='100MPa',
-            drawing_no='DWG-M-VB-01',
-            stock_qty=8,
-            cost_price=3600.0,
-            notes='五轴加工中心精密镗孔加工，需打压预检测'
-        )
+        # 5.1 初始化受控图文档对象
+        doc_pte = Document(doc_code='DOC-DWG-PTE-2026', doc_name='70MPa 气驱智能液压爆破试验台总装工程图', doc_type='2D_CAD', security_level='INTERNAL', notes='非标爆破试验台二维总体装配蓝图')
+        doc_vb = Document(doc_code='DOC-DWG-M-VB-01', doc_name='高压不锈钢集成阀块体加工详图', doc_type='2D_CAD', security_level='INTERNAL', notes='五轴精密机加加工图纸，含超高压密封公差')
+        db.add_all([doc_pte, doc_vb])
+        db.flush()
 
-        m_pump = Material(
-            code='BUY-PUMP-MAXPRO',
-            name='气动增压泵',
-            spec='增压比 1:120, 进气压力 0.3-0.8MPa',
-            category='PURCHASED',
-            unit='台',
-            material_type='进口/外购标准件',
-            pressure_rating='140MPa',
-            stock_qty=5,
-            cost_price=18500.0
-        )
+        doc_rev_pte = DocumentRevision(document_id=doc_pte.id, revision='A', lifecycle_state='RELEASED', file_name='DWG-PTE-2026-A.dwg', file_path='/uploads/documents/DWG-PTE-2026-A.dwg', file_size=3451200, file_ext='.dwg', is_current=True)
+        doc_rev_vb = DocumentRevision(document_id=doc_vb.id, revision='A', lifecycle_state='RELEASED', file_name='DWG-M-VB-01-A.dwg', file_path='/uploads/documents/DWG-M-VB-01-A.dwg', file_size=1824000, file_ext='.dwg', is_current=True)
+        db.add_all([doc_rev_pte, doc_rev_vb])
+        db.flush()
 
-        m_sensor = Material(
-            code='BUY-PT-01',
-            name='高频高精度压力变送器',
-            spec='量程 0-100MPa, 精度 0.1%FS, 输出 4-20mA',
-            category='PURCHASED',
-            unit='支',
-            pressure_rating='100MPa',
-            stock_qty=12,
-            cost_price=2400.0
-        )
+        doc_pte.current_revision_id = doc_rev_pte.id
+        doc_vb.current_revision_id = doc_rev_vb.id
+        db.commit()
 
-        m_plc = Material(
-            code='BUY-PLC-S7-1200',
-            name='西门子 S7-1200 CPU 1214C + 模拟量输入模块',
-            spec='DC/DC/DC, 14DI/10DO, 2AI + SM1231 4AI',
-            category='PURCHASED',
-            unit='套',
-            stock_qty=4,
-            cost_price=4200.0
-        )
-
-        m_heat_treat = Material(
-            code='OUT-HT-01',
-            name='阀体高频淬火与外协镀镍',
-            spec='硬度 HRC52-55, 表面防腐镍层 20um',
-            category='OUTSOURCED',
-            unit='件',
-            stock_qty=20,
-            cost_price=450.0
-        )
+        # 5.2 初始化物料主档与版本行
+        m_product = Material(code='PRD-PTE-70MPA', name='70MPa 气驱智能液压爆破试验台', category='PRODUCT', unit='台', notes='标准非标定制机型，含防护防爆箱体与高精度压力变送器')
+        m_valve_block = Material(code='MFG-VB-001', name='高压不锈钢集成阀块体', category='SELF_MADE', unit='件', notes='五轴加工中心精密镗孔加工，需打压预检测')
+        m_pump = Material(code='BUY-PUMP-MAXPRO', name='气动增压泵', category='PURCHASED', unit='台')
+        m_sensor = Material(code='BUY-PT-01', name='高频高精度压力变送器', category='PURCHASED', unit='支')
+        m_plc = Material(code='BUY-PLC-S7-1200', name='西门子 S7-1200 CPU 1214C + 模拟量输入模块', category='PURCHASED', unit='套')
+        m_heat_treat = Material(code='OUT-HT-01', name='阀体高频淬火与外协镀镍', category='OUTSOURCED', unit='件')
 
         db.add_all([m_product, m_valve_block, m_pump, m_sensor, m_plc, m_heat_treat])
+        db.flush()
+
+        # 为各物料创建初始工程设计版本 (ItemRevision A)，关联受控图文档对象
+        r_product = ItemRevision(item_id=m_product.id, revision='A', lifecycle_state='RELEASED', spec='Max 105MPa, 流量 4.2L/min, 计算机组态控制', pressure_rating='70MPa', document_id=doc_pte.id, doc_revision_id=doc_rev_pte.id, stock_qty=2, cost_price=128000.0, is_current=True)
+        r_vb = ItemRevision(item_id=m_valve_block.id, revision='A', lifecycle_state='RELEASED', spec='450x300x180mm, 7孔位, 接口G3/8', material_type='316L奥氏体不锈钢', pressure_rating='100MPa', document_id=doc_vb.id, doc_revision_id=doc_rev_vb.id, stock_qty=8, cost_price=3600.0, is_current=True)
+        r_pump = ItemRevision(item_id=m_pump.id, revision='A', lifecycle_state='RELEASED', spec='增压比 1:120, 进气压力 0.3-0.8MPa', material_type='进口/外购标准件', pressure_rating='140MPa', stock_qty=5, cost_price=18500.0, is_current=True)
+        r_sensor = ItemRevision(item_id=m_sensor.id, revision='A', lifecycle_state='RELEASED', spec='量程 0-100MPa, 精度 0.1%FS, 输出 4-20mA', pressure_rating='100MPa', stock_qty=12, cost_price=2400.0, is_current=True)
+        r_plc = ItemRevision(item_id=m_plc.id, revision='A', lifecycle_state='RELEASED', spec='DC/DC/DC, 14DI/10DO, 2AI + SM1231 4AI', stock_qty=4, cost_price=4200.0, is_current=True)
+        r_ht = ItemRevision(item_id=m_heat_treat.id, revision='A', lifecycle_state='RELEASED', spec='硬度 HRC52-55, 表面防腐镍层 20um', stock_qty=20, cost_price=450.0, is_current=True)
+
+        db.add_all([r_product, r_vb, r_pump, r_sensor, r_plc, r_ht])
+        db.flush()
+
+        m_product.current_revision_id = r_product.id
+        m_valve_block.current_revision_id = r_vb.id
+        m_pump.current_revision_id = r_pump.id
+        m_sensor.current_revision_id = r_sensor.id
+        m_plc.current_revision_id = r_plc.id
+        m_heat_treat.current_revision_id = r_ht.id
         db.commit()
 
         bom_root = BOMHeader(
+            bom_family_id='BOM-FAM-PRD-PTE-70MPA',
             bom_code='BOM-PTE-70MPA-V1.0',
             material_id=m_product.id,
+            item_revision_id=r_product.id,
+            bom_type='MBOM',
             version='V1.0',
             status='RELEASED',
+            is_current_effective=True,
             notes='标准生产BOM，包含阀体、气驱泵、传感器及PLC控制单元'
         )
         db.add(bom_root)
         db.flush()
 
         bom_items = [
-            BOMItem(bom_id=bom_root.id, child_material_id=m_valve_block.id, quantity=1.0, position_no='10', process_notes='主水路分配核心，需保证内部无毛刺'),
-            BOMItem(bom_id=bom_root.id, child_material_id=m_pump.id, quantity=1.0, position_no='20', process_notes='安装于减震底板，气源入口加装油雾过滤器'),
-            BOMItem(bom_id=bom_root.id, child_material_id=m_sensor.id, quantity=2.0, position_no='30', process_notes='双通道冗余压力采集，螺纹密封需用厌氧胶'),
-            BOMItem(bom_id=bom_root.id, child_material_id=m_plc.id, quantity=1.0, position_no='40', process_notes='安装于强电隔离电控箱，预装Modbus通信组态程序'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_valve_block.id, child_revision_id=r_vb.id, quantity=1.0, unit='件', position_no='10', process_notes='主水路分配核心，需保证内部无毛刺'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_pump.id, child_revision_id=r_pump.id, quantity=1.0, unit='台', position_no='20', process_notes='安装于减震底板，气源入口加装油雾过滤器'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_sensor.id, child_revision_id=r_sensor.id, quantity=2.0, unit='支', position_no='30', process_notes='双通道冗余压力采集，螺纹密封需用厌氧胶'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_plc.id, child_revision_id=r_plc.id, quantity=1.0, unit='套', position_no='40', process_notes='安装于强电隔离电控箱，预装Modbus通信组态程序'),
         ]
         db.add_all(bom_items)
 
         bom_sub = BOMHeader(
+            bom_family_id='BOM-FAM-MFG-VB-001',
             bom_code='BOM-VB-SUB-V1.0',
             material_id=m_valve_block.id,
+            item_revision_id=r_vb.id,
+            bom_type='MBOM',
             version='V1.0',
             status='RELEASED',
+            is_current_effective=True,
             notes='阀块半成品加工至成品所需工序物料'
         )
         db.add(bom_sub)
         db.flush()
-        db.add(BOMItem(bom_id=bom_sub.id, child_material_id=m_heat_treat.id, quantity=1.0, position_no='A-01', process_notes='机加完成后送外协镀镍防腐'))
+        db.add(BOMItem(bom_id=bom_sub.id, child_material_id=m_heat_treat.id, child_revision_id=r_ht.id, quantity=1.0, unit='件', position_no='A-01', process_notes='机加完成后送外协镀镍防腐'))
         db.commit()
+
+        # 客户主数据
+        c_casic = Customer(
+            customer_code='CUST-CASIC-01',
+            customer_name='中国航天科工某研究所',
+            short_name='航天三院',
+            industry='航空航天',
+            contact_person='刘部长',
+            contact_phone='13800138001',
+            email='casic_lab@space.cn',
+            address='北京市海淀区航天城',
+            status=1,
+            notes='航天重点高压试验台项目定制'
+        )
+        c_avic = Customer(
+            customer_code='CUST-AVIC-02',
+            customer_name='中国航空工业某机载系统研制中心',
+            short_name='航空机载',
+            industry='航空机载',
+            contact_person='赵总师',
+            contact_phone='13900139002',
+            email='avic_sys@avia.cn',
+            address='陕西省西安市阎良区',
+            status=1,
+            notes='液压管路脉冲疲劳检测台'
+        )
+        db.add_all([c_casic, c_avic])
+        db.flush()
+
+        # 供应商主数据
+        s_maxpro = Supplier(
+            supplier_code='SUP-MAXPRO-01',
+            supplier_name='德国MAXPRO高压流体技术有限公司',
+            short_name='MAXPRO',
+            supplier_type='STANDARD_PARTS',
+            contact_person='Hans Schmidt',
+            contact_phone='021-68888888',
+            email='sales@maxpro.de',
+            address='上海市浦东新区张江高科园区',
+            status=1,
+            notes='进口气驱液体高压增压泵'
+        )
+        s_baosteel = Supplier(
+            supplier_code='SUP-BAO-02',
+            supplier_name='宝武特种合金材料股份有限公司',
+            short_name='宝武特材',
+            supplier_type='RAW_MATERIAL',
+            contact_person='王经理',
+            contact_phone='13700137003',
+            email='steel_sales@baowu.com',
+            address='上海市宝山区',
+            status=1,
+            notes='316L高压无缝锻件与厚壁管'
+        )
+        db.add_all([s_maxpro, s_baosteel])
+        db.flush()
+
+        # 仓库与库位主数据
+        wh_main = Warehouse(
+            warehouse_code='WH-MAIN',
+            warehouse_name='总厂装配中心主库',
+            warehouse_type='RAW_AND_FINISHED',
+            is_default=True,
+            manager_name='孙仓管',
+            location_desc='1号厂房西区',
+            status=1,
+            notes='非标定制设备总装主仓'
+        )
+        wh_out = Warehouse(
+            warehouse_code='WH-OUTSOURCE',
+            warehouse_name='外协外购暂存库',
+            warehouse_type='RAW',
+            is_default=False,
+            manager_name='赵保管',
+            location_desc='2号厂房北区',
+            status=1,
+            notes='外协热处理/镀层暂存'
+        )
+        db.add_all([wh_main, wh_out])
+        db.flush()
+
+        loc1 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-A01-01', location_name='高压标准件立体仓A区01架', is_default=True)
+        loc2 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-RAW-01', location_name='不锈钢棒材原材料区', is_default=False)
+        loc3 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-FIN-01', location_name='试验台成品整机就位区', is_default=False)
+        db.add_all([loc1, loc2, loc3])
+        db.flush()
+
+        # 标准工序主数据
+        op_cut = Operation(op_code='OP-10-CUT', op_name='下料工步', work_center='下料工段', standard_hours=1.5, sort_order=10)
+        op_cnc = Operation(op_code='OP-20-CNC', op_name='CNC精密机加', work_center='机加工段', standard_hours=4.0, sort_order=20)
+        op_weld = Operation(op_code='OP-30-WELD', op_name='高压管路焊接', work_center='焊接工段', standard_hours=2.0, sort_order=30)
+        op_heat = Operation(op_code='OP-40-HEAT', op_name='表面热处理/镀层', work_center='外协工段', standard_hours=8.0, sort_order=40)
+        op_assy = Operation(op_code='OP-50-ASSY', op_name='机械总装配', work_center='装配工段', standard_hours=3.5, sort_order=50)
+        op_elec = Operation(op_code='OP-60-ELEC', op_name='电气接线与PLC', work_center='电气工段', standard_hours=3.0, sort_order=60)
+        op_test = Operation(op_code='OP-70-TEST', op_name='水压打压与保压测试', work_center='特种测试站', standard_hours=2.0, is_quality_check_point=True, sort_order=70)
+        op_debug = Operation(op_code='OP-80-DEBUG', op_name='上位机组态联调', work_center='调试工段', standard_hours=2.5, is_quality_check_point=True, sort_order=80)
+        db.add_all([op_cut, op_cnc, op_weld, op_heat, op_assy, op_elec, op_test, op_debug])
+        db.flush()
+
+        u_admin = db.query(User).filter(User.username == 'admin').first()
+        u_cnc = db.query(User).filter(User.username == 'mechanic').first()
+        u_plc = db.query(User).filter(User.username == 'electrician').first()
+        u_qc = db.query(User).filter(User.username == 'qc').first()
 
         proj = Project(
             project_no='PRJ-2026-0801',
             name='某航天科工 70MPa 气瓶爆破水压试验台定制项目',
+            customer_id=c_casic.id,
             customer='中国航天科工某研究所',
             delivery_date=datetime.date.today() + datetime.timedelta(days=25),
             status='IN_PRODUCTION',
             total_amount=285000.0,
             target_material_id=m_product.id,
             bom_id=bom_root.id,
+            manager_id=u_admin.id,
             manager_name='张工(系统管理/技术总监)',
             notes='客户要求出具完整的保压600秒实测曲线及国家标准检测合格证'
         )
@@ -361,7 +500,11 @@ def init_seed_data():
             material_id=m_valve_block.id,
             plan_qty=1.0,
             completed_qty=0.0,
-            current_step='CNC机加',
+            operation_id=op_cnc.id,
+            current_step='CNC精密机加',
+            manager_id=u_admin.id,
+            manager_name=u_admin.name,
+            dingtalk_manager_id=u_admin.dingtalk_userid,
             status='IN_PROGRESS',
             priority='URGENT'
         )
@@ -371,7 +514,11 @@ def init_seed_data():
             material_id=m_product.id,
             plan_qty=1.0,
             completed_qty=0.0,
-            current_step='组态联调',
+            operation_id=op_debug.id,
+            current_step='上位机组态联调',
+            manager_id=u_admin.id,
+            manager_name=u_admin.name,
+            dingtalk_manager_id=u_admin.dingtalk_userid,
             status='IN_PROGRESS',
             priority='NORMAL'
         )
@@ -380,8 +527,11 @@ def init_seed_data():
 
         report1 = WorkReport(
             work_order_id=wo1.id,
-            step_name='下料',
-            worker_id='ding_002',
+            operation_id=op_cut.id,
+            step_name='下料工步',
+            user_id=u_cnc.id,
+            worker_id=u_cnc.username,
+            dingtalk_userid=u_cnc.dingtalk_userid,
             worker_name='李师傅(CNC机加组长)',
             report_qty=1.0,
             scrap_qty=0.0,
@@ -413,12 +563,63 @@ def init_seed_data():
             actual_drop_mpa=0.3,
             result='PASS',
             curve_data=curve_points,
-            operator_name='王工(PLC/电气工程师)',
-            inspector_name='赵主管(质检部)',
+            operator_id=u_admin.id,
+            operator_name='张工(试验操作员/总工)',
+            inspector_id=u_admin.id,
+            inspector_name='赵主管(总检验收员)',
+            dingtalk_userid=u_admin.dingtalk_userid,
             cert_no='CALIB-20260824-0001',
             notes='系统自动判定合格。无渗漏，保压降压值在国家特种设备压力检测合格范围内。'
         )
         db.add(test_rec)
+        db.commit()
+
+        # 5.3 初始化 ECN 工程变更示例单据
+        from app.models.ecn import ECN, ECNAffectedItem
+        ecn_demo = ECN(
+            ecn_no='ECN-20260828-001',
+            title='高压集成阀块密封槽公差精度升级与主装BOM关联改版',
+            change_type='DESIGN',
+            change_reason='现场保压测试反馈：在100MPa极限工况下，原密封圈槽位存在微渗漏风险，需将密封槽公差由±0.05mm收紧至±0.02mm，并同步升级总装工程图与制造BOM。',
+            urgency_level='URGENT',
+            status='EXECUTING',
+            applicant_name='张工(技术总监)',
+            reviewer_name='总工程师(审批人)',
+            review_opinion='同意变更方案。请CNC机加工段按新图纸执行，并做好首件打压测试。',
+            apply_time=datetime.datetime.utcnow() - datetime.timedelta(days=2),
+            review_time=datetime.datetime.utcnow() - datetime.timedelta(days=1),
+            notes='Teamcenter CMII 四步受控变更流程演示单据'
+        )
+        db.add(ecn_demo)
+        db.flush()
+
+        aff1 = ECNAffectedItem(
+            ecn_id=ecn_demo.id,
+            object_type='MATERIAL',
+            object_id=m_valve_block.id,
+            object_code=m_valve_block.code,
+            object_name=m_valve_block.name,
+            before_revision='A',
+            before_revision_id=r_vb.id,
+            after_revision='B',
+            change_action='REVISE_UPGRADE',
+            execution_status='IN_PROGRESS',
+            change_desc='升级密封槽加工精度与表面粗糙度要求'
+        )
+        aff2 = ECNAffectedItem(
+            ecn_id=ecn_demo.id,
+            object_type='DOCUMENT',
+            object_id=doc_vb.id,
+            object_code=doc_vb.doc_code,
+            object_name=doc_vb.doc_name,
+            before_revision='A',
+            before_revision_id=doc_rev_vb.id,
+            after_revision='B',
+            change_action='REVISE_UPGRADE',
+            execution_status='PENDING',
+            change_desc='更新CAD二维详图尺寸标注'
+        )
+        db.add_all([aff1, aff2])
         db.commit()
 
     print('组织架构与生产演示数据准备就绪！')

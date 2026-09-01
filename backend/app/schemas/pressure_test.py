@@ -1,7 +1,7 @@
-﻿from datetime import datetime
+from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class PressureTestBase(BaseModel):
@@ -16,17 +16,23 @@ class PressureTestBase(BaseModel):
     actual_drop_mpa: Optional[float] = 0.0
     result: Optional[str] = "PASS"
     curve_data: Optional[Any] = None
-    operator_name: str
+    operator_id: Optional[int] = None
+    operator_name: Optional[str] = None
+    inspector_id: Optional[int] = None
     inspector_name: Optional[str] = None
+    dingtalk_userid: Optional[str] = None
     notes: Optional[str] = None
+
 
 class PressureTestCreate(PressureTestBase):
     pass
 
+
 class PressureTestOut(PressureTestBase):
     id: int
+    operator_name: str
     cert_no: Optional[str] = None
     test_time: datetime
     created_at: datetime
-    class Config:
-        from_attributes = True
+
+    model_config = ConfigDict(from_attributes=True)

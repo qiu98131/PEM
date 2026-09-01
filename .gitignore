@@ -48,3 +48,7 @@ Desktop.ini
 ~$*.doc*
 ~$*.xls*
 ~$*.ppt*
+
+# Uploads
+backend/app/uploads/*
+!backend/app/uploads/.gitkeep
