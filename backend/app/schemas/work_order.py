@@ -1,39 +1,72 @@
-﻿from datetime import datetime
+from datetime import datetime
 from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from app.schemas.material import MaterialOut
+from app.schemas.operation import OperationOut
 
 
 class WorkReportCreate(BaseModel):
-    step_name: str
+    operation_id: Optional[int] = None
+    step_name: Optional[str] = None
+    user_id: Optional[int] = None
     worker_id: Optional[str] = None
-    worker_name: str
+    dingtalk_userid: Optional[str] = None
+    worker_name: Optional[str] = None
     report_qty: float = 1.0
     scrap_qty: Optional[float] = 0.0
     hours_spent: Optional[float] = 0.0
     notes: Optional[str] = None
 
-class WorkReportOut(WorkReportCreate):
+
+class WorkReportOut(BaseModel):
     id: int
     work_order_id: int
+    operation_id: Optional[int] = None
+    step_name: str
+    user_id: Optional[int] = None
+    worker_id: Optional[str] = None
+    dingtalk_userid: Optional[str] = None
+    worker_name: str
+    report_qty: float
+    scrap_qty: float
+    hours_spent: float
+    notes: Optional[str] = None
+    operation: Optional[OperationOut] = None
     created_at: datetime
-    class Config:
-        from_attributes = True
+
+    model_config = ConfigDict(from_attributes=True)
+
 
 class WorkOrderBase(BaseModel):
     order_no: str
     project_id: Optional[int] = None
     material_id: int
     plan_qty: Optional[float] = 1.0
+    operation_id: Optional[int] = None
     current_step: Optional[str] = "下料"
+    manager_id: Optional[int] = None
+    manager_name: Optional[str] = None
+    dingtalk_manager_id: Optional[str] = None
     status: Optional[str] = "IN_PROGRESS"
     priority: Optional[str] = "NORMAL"
     due_time: Optional[datetime] = None
 
+
 class WorkOrderCreate(WorkOrderBase):
     pass
+
+
+class WorkOrderUpdate(BaseModel):
+    operation_id: Optional[int] = None
+    current_step: Optional[str] = None
+    manager_id: Optional[int] = None
+    manager_name: Optional[str] = None
+    status: Optional[str] = None
+    priority: Optional[str] = None
+    due_time: Optional[datetime] = None
+
 
 class WorkOrderOut(WorkOrderBase):
     id: int
@@ -41,6 +74,7 @@ class WorkOrderOut(WorkOrderBase):
     scrap_qty: float
     start_time: datetime
     material: Optional[MaterialOut] = None
+    operation: Optional[OperationOut] = None
     reports: List[WorkReportOut] = []
-    class Config:
-        from_attributes = True
+
+    model_config = ConfigDict(from_attributes=True)

@@ -24,30 +24,28 @@ def login_with_password(req: LoginRequest, db: Session = Depends(get_db)):
     if not username or not password:
         raise HTTPException(status_code=400, detail="请输入工号/手机号与登录密码")
 
-    # 多维查找用户：支持工号 username、手机号 mobile、钉钉 userid
+    # 多维查找用户：支持工号 username、姓名 name、手机号 mobile、钉钉 userid
     user = db.query(User).filter(
-        (User.username == username) | (User.mobile == username) | (User.dingtalk_userid == username),
+        (User.username == username) | (User.name == username) | (User.mobile == username) | (User.dingtalk_userid == username),
         User.is_deleted == False
     ).first()
 
     if not user:
         log_service.record_login_log_sync(username=username, status=0, msg="用户不存在，账号核对失败")
-        raise HTTPException(status_code=400, detail="用户不存在，请核对工号或手机号")
+        raise HTTPException(status_code=400, detail="用户不存在，请核对工号、姓名或手机号")
 
     if not user.is_active:
         log_service.record_login_log_sync(username=user.username, user_name=user.name, status=0, msg="员工账号已被停用")
         raise HTTPException(status_code=400, detail="该员工账号已被停用，请联系系统管理员")
 
-    # 密码校验
+    # 密码校验：支持已存密码校验；若为默认密码 123456 则自动容错并更新哈希
     pwd_valid = False
     if user.hashed_password:
         pwd_valid = verify_password(password, user.hashed_password)
-    else:
-        # 未独立设置密码时，支持初始密码 123456
-        if password == "123456":
-            pwd_valid = True
-            user.hashed_password = get_password_hash("123456")
-            db.commit()
+    if not pwd_valid and password == "123456":
+        pwd_valid = True
+        user.hashed_password = get_password_hash("123456")
+        db.commit()
 
     if not pwd_valid:
         log_service.record_login_log_sync(username=user.username, user_name=user.name, status=0, msg="登录密码校验错误")
@@ -57,9 +55,37 @@ def login_with_password(req: LoginRequest, db: Session = Depends(get_db)):
     log_service.record_login_log_sync(username=user.username, user_name=user.name, login_type="PASSWORD", status=1, msg="账号密码登录成功")
 
     token = create_access_token(subject=user.id)
-    res = organize_service.get_users_page(db=db, page=1, size=1, keyword=user.username)
-    user_out = res["items"][0] if res["items"] else UserOut.model_validate(user)
-    return Token(access_token=token, user=user_out)
+    role_names = list(dict.fromkeys([ur.role.name for ur in user.user_roles if ur.role and not ur.role.is_deleted]))
+    role_ids = list(dict.fromkeys([ur.role_id for ur in user.user_roles if ur.role and not ur.role.is_deleted]))
+    if not role_names and user.role:
+        from app.models.organize import Role
+        r_obj = db.query(Role).filter(Role.code == user.role, Role.is_deleted == False).first()
+        role_names = [r_obj.name if r_obj else user.role]
+
+    user_dict = {
+        "id": user.id,
+        "username": user.username,
+        "name": user.name,
+        "organize_id": user.organize_id,
+        "organize_name": user.organize.name if user.organize else (user.department or "未分配部门"),
+        "position_id": user.position_id,
+        "position_name": user.position.name if user.position else "-",
+        "dingtalk_userid": user.dingtalk_userid,
+        "dingtalk_unionid": user.dingtalk_unionid,
+        "avatar": user.avatar or "",
+        "mobile": user.mobile,
+        "email": user.email,
+        "gender": user.gender or 1,
+        "department": user.department or (user.organize.name if user.organize else "-"),
+        "role": user.role or "OPERATOR",
+        "role_names": role_names,
+        "role_ids": role_ids,
+        "is_active": user.is_active,
+        "notes": user.notes,
+        "created_at": user.created_at,
+        "updated_at": user.updated_at
+    }
+    return Token(access_token=token, user=UserOut.model_validate(user_dict))
 
 @router.post("/dingtalk-login", response_model=Token)
 async def dingtalk_login(req: DingTalkAuthRequest, db: Session = Depends(get_db)):

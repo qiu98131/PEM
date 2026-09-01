@@ -84,19 +84,35 @@
               </template>
               <el-menu-item index="/materials">
                 <el-icon><Document /></el-icon>
-                <span>主物料与图号字典</span>
+                <span>主物料与版本字典</span>
+              </el-menu-item>
+              <el-menu-item index="/documents">
+                <el-icon><Files /></el-icon>
+                <span>图文档一等对象管理</span>
               </el-menu-item>
               <el-menu-item index="/bom-designer">
                 <el-icon><Share /></el-icon>
-                <span>多级 BOM 树设计器</span>
+                <span>多级 BOM 树与谱系</span>
+              </el-menu-item>
+              <el-menu-item index="/ecn">
+                <el-icon><Tickets /></el-icon>
+                <span>工程变更管理 (ECN)</span>
               </el-menu-item>
             </el-sub-menu>
 
             <el-sub-menu index="erp">
               <template #title>
                 <el-icon><Tickets /></el-icon>
-                <span>ERP 计划与工单</span>
+                <span>ERP 计划与销售</span>
               </template>
+              <el-menu-item index="/projects">
+                <el-icon><Folder /></el-icon>
+                <span>项目立项与销售订单</span>
+              </el-menu-item>
+              <el-menu-item index="/partners">
+                <el-icon><OfficeBuilding /></el-icon>
+                <span>业务伙伴与仓库主档</span>
+              </el-menu-item>
               <el-menu-item index="/work-orders">
                 <el-icon><List /></el-icon>
                 <span>生产工单管理</span>

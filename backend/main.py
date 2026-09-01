@@ -1,5 +1,8 @@
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import (
     auth,
@@ -8,14 +11,18 @@ from app.api.v1 import (
     data_center,
     dictionaries,
     dingtalk,
+    documents,
+    ecn,
     forms,
     logs,
     materials,
     messages,
     organizes,
+    partners,
     permissions,
     pressure_test,
     projects,
+    stock_movements,
     users,
     work_orders,
     workflow,
@@ -30,6 +37,11 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+# 挂载物理上传静态文件目录
+UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 # 注册全局异常拦截处理器 (统一响应体包装与分段错误码输出)
 setup_exception_handlers(app)
@@ -59,7 +71,11 @@ app.include_router(logs.router, prefix=settings.API_V1_STR)
 app.include_router(messages.router, prefix=settings.API_V1_STR)
 app.include_router(data_center.router, prefix=settings.API_V1_STR)
 app.include_router(materials.router, prefix=settings.API_V1_STR)
+app.include_router(documents.router, prefix=settings.API_V1_STR)
 app.include_router(boms.router, prefix=settings.API_V1_STR)
+app.include_router(ecn.router, prefix=settings.API_V1_STR)
+app.include_router(partners.router, prefix=settings.API_V1_STR)
+app.include_router(stock_movements.router, prefix=settings.API_V1_STR)
 app.include_router(projects.router, prefix=settings.API_V1_STR)
 app.include_router(work_orders.router, prefix=settings.API_V1_STR)
 app.include_router(pressure_test.router, prefix=settings.API_V1_STR)

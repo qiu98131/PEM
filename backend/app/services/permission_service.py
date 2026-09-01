@@ -419,33 +419,67 @@ class PermissionService:
         m_mat = Permission(parent_id=dir_plm.id, name="主物料与图号字典", code="plm:item:menu", type="MENU", path="/materials", component="MaterialListView", icon="Document", sort_order=31)
         db.add(m_mat)
         db.flush()
-        b_mat_view = Permission(parent_id=m_mat.id, name="查看物料档案", code="plm:item:view", type="BUTTON", sort_order=1)
+        b_mat_view = Permission(parent_id=m_mat.id, name="查看物料档案与版本链", code="plm:item:view", type="BUTTON", sort_order=1)
         b_mat_add = Permission(parent_id=m_mat.id, name="创建物料", code="plm:item:create", type="BUTTON", sort_order=2)
-        b_mat_edit = Permission(parent_id=m_mat.id, name="编辑物料", code="plm:item:edit", type="BUTTON", sort_order=3)
+        b_mat_edit = Permission(parent_id=m_mat.id, name="编辑与升版物料", code="plm:item:edit", type="BUTTON", sort_order=3)
         b_mat_del = Permission(parent_id=m_mat.id, name="删除物料", code="plm:item:delete", type="BUTTON", sort_order=4)
         db.add_all([b_mat_view, b_mat_add, b_mat_edit, b_mat_del])
 
-        # 3.2 多级 BOM 树设计器
-        m_bom = Permission(parent_id=dir_plm.id, name="多级 BOM 树设计器", code="plm:bom:menu", type="MENU", path="/bom-designer", component="BOMDesignerView", icon="Share", sort_order=32)
+        # 3.2 图文档一等对象管理
+        m_doc = Permission(parent_id=dir_plm.id, name="图文档一等对象管理", code="plm:doc:menu", type="MENU", path="/documents", component="DocumentView", icon="Files", sort_order=32)
+        db.add(m_doc)
+        db.flush()
+        b_doc_view = Permission(parent_id=m_doc.id, name="查看受控图文档与版本", code="plm:doc:view", type="BUTTON", sort_order=1)
+        b_doc_add = Permission(parent_id=m_doc.id, name="上传与创建新文档", code="plm:doc:create", type="BUTTON", sort_order=2)
+        b_doc_edit = Permission(parent_id=m_doc.id, name="编辑/升版/发布文档", code="plm:doc:edit", type="BUTTON", sort_order=3)
+        b_doc_del = Permission(parent_id=m_doc.id, name="删除受控文档", code="plm:doc:delete", type="BUTTON", sort_order=4)
+        db.add_all([b_doc_view, b_doc_add, b_doc_edit, b_doc_del])
+
+        # 3.3 多级 BOM 树与家族谱系
+        m_bom = Permission(parent_id=dir_plm.id, name="多级 BOM 树与谱系", code="plm:bom:menu", type="MENU", path="/bom-designer", component="BOMDesignerView", icon="Share", sort_order=33)
         db.add(m_bom)
         db.flush()
-        b_bom_view = Permission(parent_id=m_bom.id, name="查看BOM树", code="plm:bom:view", type="BUTTON", sort_order=1)
+        b_bom_view = Permission(parent_id=m_bom.id, name="查看多级BOM树与谱系", code="plm:bom:view", type="BUTTON", sort_order=1)
         b_bom_create = Permission(parent_id=m_bom.id, name="创建BOM单据", code="plm:bom:create", type="BUTTON", sort_order=2)
-        b_bom_del = Permission(parent_id=m_bom.id, name="删除BOM单据", code="plm:bom:delete", type="BUTTON", sort_order=3)
-        db.add_all([b_bom_view, b_bom_create, b_bom_del])
+        b_bom_edit = Permission(parent_id=m_bom.id, name="编辑/升版/发布BOM", code="plm:bom:edit", type="BUTTON", sort_order=3)
+        b_bom_del = Permission(parent_id=m_bom.id, name="删除BOM单据", code="plm:bom:delete", type="BUTTON", sort_order=4)
+        db.add_all([b_bom_view, b_bom_create, b_bom_edit, b_bom_del])
 
-        # 4. ERP 计划与项目 (DIR)
-        dir_erp = Permission(name="ERP 计划与项目", code="erp:dir", type="DIR", icon="Tickets", sort_order=40)
+        # 3.4 工程变更管理 (ECN/CMII)
+        m_ecn = Permission(parent_id=dir_plm.id, name="工程变更管理 (ECN)", code="plm:ecn:menu", type="MENU", path="/ecn", component="ECNListView", icon="Tickets", sort_order=34)
+        db.add(m_ecn)
+        db.flush()
+        b_ecn_view = Permission(parent_id=m_ecn.id, name="查看ECN变更单列表", code="plm:ecn:view", type="BUTTON", sort_order=1)
+        b_ecn_add = Permission(parent_id=m_ecn.id, name="申请创建工程变更单", code="plm:ecn:create", type="BUTTON", sort_order=2)
+        b_ecn_edit = Permission(parent_id=m_ecn.id, name="编辑变更单与影响对象", code="plm:ecn:edit", type="BUTTON", sort_order=3)
+        b_ecn_audit = Permission(parent_id=m_ecn.id, name="审核/审批/执行生效ECN", code="plm:ecn:audit", type="BUTTON", sort_order=4)
+        b_ecn_del = Permission(parent_id=m_ecn.id, name="删除工程变更单", code="plm:ecn:delete", type="BUTTON", sort_order=5)
+        db.add_all([b_ecn_view, b_ecn_add, b_ecn_edit, b_ecn_audit, b_ecn_del])
+
+        # 4. ERP 计划与销售 (DIR)
+        dir_erp = Permission(name="ERP 计划与销售", code="erp:dir", type="DIR", icon="Tickets", sort_order=40)
         db.add(dir_erp)
         db.flush()
 
-        m_prj = Permission(parent_id=dir_erp.id, name="项目与生产订单", code="erp:project:menu", type="MENU", path="/projects", component="ProjectListView", icon="Tickets", sort_order=41)
+        # 4.1 项目立项与销售订单
+        m_prj = Permission(parent_id=dir_erp.id, name="项目立项与销售订单", code="erp:project:menu", type="MENU", path="/projects", component="ProjectListView", icon="Tickets", sort_order=41)
         db.add(m_prj)
         db.flush()
-        b_prj_view = Permission(parent_id=m_prj.id, name="查看项目列表", code="erp:project:view", type="BUTTON", sort_order=1)
+        b_prj_view = Permission(parent_id=m_prj.id, name="查看项目列表与订单", code="erp:project:view", type="BUTTON", sort_order=1)
         b_prj_create = Permission(parent_id=m_prj.id, name="新建项目立项", code="erp:project:create", type="BUTTON", sort_order=2)
-        b_prj_del = Permission(parent_id=m_prj.id, name="删除项目", code="erp:project:delete", type="BUTTON", sort_order=3)
-        db.add_all([b_prj_view, b_prj_create, b_prj_del])
+        b_prj_edit = Permission(parent_id=m_prj.id, name="编辑与更新项目", code="erp:project:edit", type="BUTTON", sort_order=3)
+        b_prj_del = Permission(parent_id=m_prj.id, name="删除项目", code="erp:project:delete", type="BUTTON", sort_order=4)
+        db.add_all([b_prj_view, b_prj_create, b_prj_edit, b_prj_del])
+
+        # 4.2 业务伙伴与仓库主档 (含SAP收发存凭证)
+        m_partner = Permission(parent_id=dir_erp.id, name="业务伙伴与仓库主档", code="erp:partner:menu", type="MENU", path="/partners", component="PartnerView", icon="OfficeBuilding", sort_order=42)
+        db.add(m_partner)
+        db.flush()
+        b_partner_view = Permission(parent_id=m_partner.id, name="查看客户/供应商/仓库库位", code="erp:partner:view", type="BUTTON", sort_order=1)
+        b_partner_edit = Permission(parent_id=m_partner.id, name="维护客户/供应商/仓库库位", code="erp:partner:edit", type="BUTTON", sort_order=2)
+        b_stock_view = Permission(parent_id=m_partner.id, name="查看物料库存台账与流水", code="erp:stock:view", type="BUTTON", sort_order=3)
+        b_stock_op = Permission(parent_id=m_partner.id, name="出入库凭证登记与红冲操作", code="erp:stock:operate", type="BUTTON", sort_order=4)
+        db.add_all([b_partner_view, b_partner_edit, b_stock_view, b_stock_op])
 
         # 5. MES 车间制造与质检 (DIR)
         dir_mes = Permission(name="MES 车间制造与质检", code="mes:dir", type="DIR", icon="TrendCharts", sort_order=50)
@@ -479,30 +513,38 @@ class PermissionService:
 
         db.commit()
 
-        # 6. 为系统四大内置业务角色精准授权 (100% 覆盖路由权限点)
-        admin_role = db.query(Role).filter(Role.code == "ADMIN").first()
+        # 6. 为系统各内置业务角色精准授权 (100% 覆盖全部路由权限点)
+        admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
         op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
         qc_role = db.query(Role).filter(Role.code == "QC").first()
         sales_role = db.query(Role).filter(Role.code == "SALES").first()
 
         all_perms = db.query(Permission).all()
-        
-        # 1) 超级管理员：全部权限
-        if admin_role:
-            for p in all_perms:
-                db.add(RolePermission(role_id=admin_role.id, permission_id=p.id))
 
-        # 2) 研发工程师 (ENGINEER)：工作台 + PLM物料(CRUD) + PLM-BOM(CRUD) + ERP项目查看 + MES打压查看
+        # 1) 超级管理员：全部权限
+        for a_role in admin_roles:
+            for p in all_perms:
+                db.add(RolePermission(role_id=a_role.id, permission_id=p.id))
+
+        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM (物料/图文档/BOM/ECN) + ERP项目/客商/库存查看 + MES打压查看
         if eng_role:
             for p in all_perms:
                 if (
                     p.code.startswith("plm:") or
-                    p.code in ("dashboard:view", "erp:project:view", "erp:project:menu", "mes:pressure:view", "mes:pressure:menu")
+                    p.code.startswith("system:form:") or
+                    p.code.startswith("workflow:") or
+                    p.code in (
+                        "dashboard:view",
+                        "erp:project:view", "erp:project:menu",
+                        "erp:partner:view", "erp:partner:menu",
+                        "erp:stock:view",
+                        "mes:pressure:view", "mes:pressure:menu"
+                    )
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
 
-        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单查看 + MES扫码报工 + MES打压录入
+        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看
         if op_role:
             for p in all_perms:
                 if p.code in (
@@ -513,26 +555,42 @@ class PermissionService:
                     "mes:report:menu",
                     "mes:pressure:view",
                     "mes:pressure:create",
-                    "mes:pressure:menu"
+                    "mes:pressure:menu",
+                    "plm:doc:view",
+                    "plm:doc:menu",
+                    "erp:stock:view"
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
-        # 4) 质检员 (QC)：工作台 + MES打压(CRUD/合格证) + PLM物料查看 + MES工单查看
+        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看
         if qc_role:
             for p in all_perms:
                 if (
                     p.code.startswith("mes:pressure") or
-                    p.code in ("dashboard:view", "plm:item:view", "plm:item:menu", "mes:order:view", "mes:order:menu")
+                    p.code in (
+                        "dashboard:view",
+                        "plm:item:view", "plm:item:menu",
+                        "plm:doc:view", "plm:doc:menu",
+                        "plm:ecn:view", "plm:ecn:menu",
+                        "mes:order:view", "mes:order:menu",
+                        "erp:stock:view"
+                    )
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
 
-        # 5) 生产计划与销售主管 (SALES)：工作台 + ERP项目(CRUD) + MES工单(CRUD) + PLM物料与BOM查看
+        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP (项目/客商/库存台账与凭证) + MES工单(CRUD) + PLM物料/BOM/图文档/ECN查看
         if sales_role:
             for p in all_perms:
                 if (
                     p.code.startswith("erp:") or
                     p.code.startswith("mes:order") or
-                    p.code in ("dashboard:view", "plm:item:view", "plm:item:menu", "plm:bom:view", "plm:bom:menu")
+                    p.code in (
+                        "dashboard:view",
+                        "plm:item:view", "plm:item:menu",
+                        "plm:bom:view", "plm:bom:menu",
+                        "plm:doc:view", "plm:doc:menu",
+                        "plm:ecn:view", "plm:ecn:menu"
+                    )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
 
