@@ -339,7 +339,7 @@
     </el-dialog>
 
     <!-- 弹窗 2: 企业员工穿透选择器 -->
-    <UserSelectDialog ref="userSelectDialogRef" @confirm="handleUsersSelected" />
+    <UserSelectDialog ref="userSelectDialogRef" :multiple="true" @confirm="handleUsersSelected" />
   </div>
 </template>
 

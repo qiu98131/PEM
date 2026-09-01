@@ -162,6 +162,10 @@ def init_seed_data():
     from app.services.data_center_service import data_center_service
     data_center_service.init_data_center_defaults(db)
 
+    # 3.7 初始化动态表单设计器 3 大预置制造行业模板
+    from app.services.form_design_service import form_design_service
+    form_design_service.init_preset_forms(db)
+
     # 4. 初始化/关联员工
     rd_dept = db.query(Organize).filter(Organize.code == "DEPT_RD").first()
     plc_dept = db.query(Organize).filter(Organize.code == "DEPT_PLC").first()

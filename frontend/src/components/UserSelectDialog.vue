@@ -1,11 +1,13 @@
 <template>
   <el-dialog
     v-model="visible"
-    title="选择企业员工"
-    width="860px"
+    :title="title || '选择企业员工'"
+    width="880px"
     top="6vh"
     destroy-on-close
     append-to-body
+    @open="handleOpen"
+    @close="handleClose"
     class="user-select-dialog"
   >
     <div class="user-select-container">
@@ -14,11 +16,21 @@
         <div class="aside-title">
           <el-icon><OfficeBuilding /></el-icon>
           <span>组织架构</span>
+          <el-button
+            v-if="selectedOrg"
+            type="primary"
+            link
+            size="small"
+            style="margin-left: auto; font-size: 12px;"
+            @click="clearDeptFilter"
+          >
+            全部
+          </el-button>
         </div>
         <div class="aside-search">
           <el-input
             v-model="orgSearchText"
-            placeholder="搜索部门"
+            placeholder="搜索部门..."
             prefix-icon="Search"
             size="small"
             clearable
@@ -37,11 +49,12 @@
               @node-click="handleOrgNodeClick"
             >
               <template #default="{ data }">
-                <span class="custom-org-node">
+                <span class="custom-org-node" :class="{ 'active-node': selectedOrg?.id === data.id }">
                   <el-icon v-if="data.category === 'COMPANY'"><OfficeBuilding /></el-icon>
                   <el-icon v-else-if="data.category === 'WORKSHOP'"><Box /></el-icon>
                   <el-icon v-else><Folder /></el-icon>
                   <span class="node-name">{{ data.name }}</span>
+                  <span v-if="data.user_count !== undefined" class="node-count">({{ data.user_count }})</span>
                 </span>
               </template>
             </el-tree>
@@ -58,15 +71,15 @@
             prefix-icon="Search"
             clearable
             style="width: 240px;"
-            @keyup.enter="fetchUsers"
-            @clear="fetchUsers"
+            @keyup.enter="handleSearch"
+            @clear="handleSearch"
           />
-          <el-button type="primary" size="small" @click="fetchUsers">
+          <el-button type="primary" size="small" @click="handleSearch">
             <el-icon><Search /></el-icon> 查询
           </el-button>
           <span v-if="selectedOrg" class="current-dept-tip">
             部门: <b>{{ selectedOrg.name }}</b>
-            <el-link type="primary" :underline="false" style="margin-left: 6px;" @click="clearDeptFilter">查看全部</el-link>
+            <el-link type="primary" :underline="false" style="margin-left: 6px;" @click="clearDeptFilter">清除</el-link>
           </span>
         </div>
 
@@ -76,14 +89,37 @@
           v-loading="loading"
           border
           stripe
-          height="320"
+          height="310"
           row-key="id"
-          @selection-change="handleSelectionChange"
+          highlight-current-row
+          @row-click="handleRowClick"
         >
-          <el-table-column type="selection" width="45" align="center" />
+          <!-- 单选模式 -->
+          <el-table-column v-if="!multiple" width="55" align="center">
+            <template #default="{ row }">
+              <el-radio
+                :model-value="selectedUsers[0]?.id"
+                :label="row.id"
+                @click.stop="selectSingleUser(row)"
+              >
+                &nbsp;
+              </el-radio>
+            </template>
+          </el-table-column>
+
+          <!-- 多选模式 -->
+          <el-table-column v-else width="55" align="center">
+            <template #default="{ row }">
+              <el-checkbox
+                :model-value="isUserSelected(row.id)"
+                @click.stop="toggleMultipleUser(row)"
+              />
+            </template>
+          </el-table-column>
+
           <el-table-column prop="name" label="姓名" width="120">
             <template #default="{ row }">
-              <span style="font-weight: 600;">{{ row.name }}</span>
+              <span style="font-weight: 600; color: #303133;">{{ row.name }}</span>
             </template>
           </el-table-column>
           <el-table-column prop="username" label="工号" width="130" />
@@ -120,7 +156,9 @@
             >
               {{ u.name }}
             </el-tag>
-            <span v-if="selectedUsers.length === 0" style="color: #909399; font-size: 12px;">暂未选择人员</span>
+            <span v-if="selectedUsers.length === 0" style="color: #909399; font-size: 12px; line-height: 24px;">
+              点击上方表格行或勾选框选择人员
+            </span>
           </div>
         </div>
       </div>
@@ -128,9 +166,13 @@
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="visible = false">取消</el-button>
-        <el-button type="primary" :disabled="selectedUsers.length === 0" @click="handleConfirm">
-          确定选择 ({{ selectedUsers.length }})
+        <el-button @click="handleCancel">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="selectedUsers.length === 0"
+          @click="handleConfirm"
+        >
+          确定选择 {{ selectedUsers.length > 0 ? `(${selectedUsers.length})` : '' }}
         </el-button>
       </div>
     </template>
@@ -138,18 +180,40 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch } from 'vue'
 import api from '@/api'
 
-const props = defineProps<{
+interface Props {
+  modelValue?: boolean
   multiple?: boolean
-}>()
+  title?: string
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  modelValue: undefined,
+  multiple: false,
+  title: '选择企业员工'
+})
 
 const emit = defineEmits<{
+  (e: 'update:modelValue', val: boolean): void
   (e: 'confirm', users: any[]): void
+  (e: 'close'): void
 }>()
 
 const visible = ref(false)
+
+// 响应外部 props.modelValue 变化
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (val !== undefined && val !== visible.value) {
+      visible.value = val
+    }
+  },
+  { immediate: true }
+)
+
 const loading = ref(false)
 const orgSearchText = ref('')
 const keyword = ref('')
@@ -164,8 +228,7 @@ const selectedUsers = ref<any[]>([])
 const orgTreeRef = ref()
 const userTableRef = ref()
 
-const open = (initialSelectedIds: number[] = []) => {
-  visible.value = true
+const initDialog = () => {
   keyword.value = ''
   selectedOrg.value = null
   page.value = 1
@@ -174,12 +237,31 @@ const open = (initialSelectedIds: number[] = []) => {
   fetchUsers()
 }
 
+const handleOpen = () => {
+  initDialog()
+}
+
+const handleClose = () => {
+  visible.value = false
+  emit('update:modelValue', false)
+  emit('close')
+}
+
+const open = () => {
+  visible.value = true
+}
+
+const close = () => {
+  handleClose()
+}
+
 const fetchOrgTree = async () => {
   try {
-    const res = await api.get('/organizes/tree')
-    orgTreeData.value = res || []
+    const res: any = await api.get('/organizes/tree')
+    orgTreeData.value = Array.isArray(res) ? res : (res?.data || [])
   } catch (e) {
-    console.error(e)
+    console.error('[UserSelectDialog] 获取组织架构树异常:', e)
+    orgTreeData.value = []
   }
 }
 
@@ -190,19 +272,26 @@ const fetchUsers = async () => {
       page: page.value,
       size: size.value
     }
-    if (selectedOrg.value) params.organize_id = selectedOrg.value.id
-    if (keyword.value.trim()) params.keyword = keyword.value.trim()
+    if (selectedOrg.value?.id) params.organize_id = selectedOrg.value.id
+    if (keyword.value && keyword.value.trim()) params.keyword = keyword.value.trim()
 
-    const res = await api.get('/users', { params })
+    const res: any = await api.get('/users', { params })
     if (res) {
       userList.value = res.items || []
       total.value = res.total || 0
     }
   } catch (e) {
-    console.error(e)
+    console.error('[UserSelectDialog] 获取员工列表异常:', e)
+    userList.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }
+}
+
+const handleSearch = () => {
+  page.value = 1
+  fetchUsers()
 }
 
 watch(orgSearchText, (val) => {
@@ -226,25 +315,53 @@ const clearDeptFilter = () => {
   fetchUsers()
 }
 
-const handleSelectionChange = (rows: any[]) => {
-  // 合并已选人员去重
-  const map = new Map()
-  selectedUsers.value.forEach(u => map.set(u.id, u))
-  rows.forEach(u => map.set(u.id, u))
-  selectedUsers.value = Array.from(map.values())
+// 单选与多选处理
+const isUserSelected = (uid: number) => {
+  return selectedUsers.value.some((u: any) => u.id === uid)
+}
+
+const selectSingleUser = (row: any) => {
+  selectedUsers.value = [row]
+}
+
+const toggleMultipleUser = (row: any) => {
+  const idx = selectedUsers.value.findIndex((u: any) => u.id === row.id)
+  if (idx >= 0) {
+    selectedUsers.value.splice(idx, 1)
+  } else {
+    selectedUsers.value.push(row)
+  }
+}
+
+// 表格行点击
+const handleRowClick = (row: any) => {
+  if (!props.multiple) {
+    selectSingleUser(row)
+  } else {
+    toggleMultipleUser(row)
+  }
 }
 
 const removeSelectedUser = (uid: number) => {
-  selectedUsers.value = selectedUsers.value.filter(u => u.id !== uid)
+  selectedUsers.value = selectedUsers.value.filter((u: any) => u.id !== uid)
 }
 
 const handleConfirm = () => {
-  emit('confirm', selectedUsers.value)
+  if (selectedUsers.value.length === 0) return
+  const usersToEmit = [...selectedUsers.value]
   visible.value = false
+  emit('update:modelValue', false)
+  emit('confirm', usersToEmit)
+}
+
+const handleCancel = () => {
+  visible.value = false
+  emit('update:modelValue', false)
 }
 
 defineExpose({
-  open
+  open,
+  close
 })
 </script>
 
@@ -293,6 +410,19 @@ defineExpose({
   align-items: center;
   gap: 6px;
   font-size: 13px;
+  width: 100%;
+}
+
+.node-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.node-count {
+  color: #909399;
+  font-size: 11px;
 }
 
 .select-user-main {
@@ -339,7 +469,7 @@ defineExpose({
   font-weight: 600;
   color: #606266;
   white-space: nowrap;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .preview-tags {

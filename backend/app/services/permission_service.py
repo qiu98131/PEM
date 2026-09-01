@@ -347,16 +347,28 @@ class PermissionService:
         b_codegen_gen = Permission(parent_id=m_codegen.id, name="生成下载ZIP与应用代码", code="system:codegen:generate", type="BUTTON", sort_order=2)
         db.add_all([b_codegen_view, b_codegen_gen])
 
-        # 2.5 系统操作日志 (审计与安全溯源)
-        m_log = Permission(parent_id=dir_system.id, name="系统操作日志", code="system:log:menu", type="MENU", path="/logs", component="LogView", icon="DocumentCopy", sort_order=25)
+        # 2.5 动态表单设计器 (JNPF核心低代码动态表单引擎)
+        m_form = Permission(parent_id=dir_system.id, name="动态表单设计器", code="system:form:menu", type="MENU", path="/form-designer", component="FormDesignerView", icon="DocumentChecked", sort_order=25)
+        db.add(m_form)
+        db.flush()
+        b_form_view = Permission(parent_id=m_form.id, name="查看表单设计列表与Schema", code="system:form:view", type="BUTTON", sort_order=1)
+        b_form_create = Permission(parent_id=m_form.id, name="创建与复制表单设计", code="system:form:create", type="BUTTON", sort_order=2)
+        b_form_edit = Permission(parent_id=m_form.id, name="编辑与保存表单设计", code="system:form:edit", type="BUTTON", sort_order=3)
+        b_form_del = Permission(parent_id=m_form.id, name="删除表单设计", code="system:form:delete", type="BUTTON", sort_order=4)
+        b_form_pub = Permission(parent_id=m_form.id, name="发布与下线表单设计", code="system:form:publish", type="BUTTON", sort_order=5)
+        b_form_data = Permission(parent_id=m_form.id, name="填报提交与查看表单数据", code="system:form:data", type="BUTTON", sort_order=6)
+        db.add_all([b_form_view, b_form_create, b_form_edit, b_form_del, b_form_pub, b_form_data])
+
+        # 2.6 系统操作日志 (审计与安全溯源)
+        m_log = Permission(parent_id=dir_system.id, name="系统操作日志", code="system:log:menu", type="MENU", path="/logs", component="LogView", icon="DocumentCopy", sort_order=26)
         db.add(m_log)
         db.flush()
         b_log_view = Permission(parent_id=m_log.id, name="查看操作与登录日志", code="system:log:view", type="BUTTON", sort_order=1)
         b_log_del = Permission(parent_id=m_log.id, name="删除与清空日志", code="system:log:delete", type="BUTTON", sort_order=2)
         db.add_all([b_log_view, b_log_del])
 
-        # 2.6 消息通知中心 (多端协同与全员触达)
-        m_msg = Permission(parent_id=dir_system.id, name="消息通知中心", code="system:message:menu", type="MENU", path="/messages", component="MessageView", icon="Bell", sort_order=26)
+        # 2.7 消息通知中心 (多端协同与全员触达)
+        m_msg = Permission(parent_id=dir_system.id, name="消息通知中心", code="system:message:menu", type="MENU", path="/messages", component="MessageView", icon="Bell", sort_order=27)
         db.add(m_msg)
         db.flush()
         b_msg_view = Permission(parent_id=m_msg.id, name="查看消息与收件箱", code="system:message:view", type="BUTTON", sort_order=1)
@@ -364,23 +376,42 @@ class PermissionService:
         b_msg_del = Permission(parent_id=m_msg.id, name="删除与撤回消息", code="system:message:delete", type="BUTTON", sort_order=3)
         db.add_all([b_msg_view, b_msg_add, b_msg_del])
 
-        # 2.7 数据中心管理
-        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=27)
+        # 2.8 数据中心管理
+        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=28)
         db.add(m_datacenter)
         db.flush()
         b_dt_view = Permission(parent_id=m_datacenter.id, name="查看数据建模与表结构", code="system:datacenter:view", type="BUTTON", sort_order=1)
         b_dt_manage = Permission(parent_id=m_datacenter.id, name="在线建模/建表DDL/SQL调试/数据服务", code="system:datacenter:manage", type="BUTTON", sort_order=2)
         db.add_all([b_dt_view, b_dt_manage])
 
-        # 2.8 平台与钉钉设置
-        m_setting = Permission(parent_id=dir_system.id, name="平台与钉钉设置", code="system:settings:menu", type="MENU", path="/settings", component="SettingsView", icon="Setting", sort_order=28)
+        # 2.9 流程设计管理 (工作流引擎)
+        m_flow_proc = Permission(parent_id=dir_system.id, name="流程设计管理", code="workflow:process:menu", type="MENU", path="/workflow", component="WorkflowProcessView", icon="Operation", sort_order=29)
+        db.add(m_flow_proc)
+        db.flush()
+        b_fp_view = Permission(parent_id=m_flow_proc.id, name="查看流程设计", code="workflow:process:view", type="BUTTON", sort_order=1)
+        b_fp_add = Permission(parent_id=m_flow_proc.id, name="新建流程", code="workflow:process:create", type="BUTTON", sort_order=2)
+        b_fp_edit = Permission(parent_id=m_flow_proc.id, name="编辑流程设计", code="workflow:process:edit", type="BUTTON", sort_order=3)
+        b_fp_del = Permission(parent_id=m_flow_proc.id, name="删除流程", code="workflow:process:delete", type="BUTTON", sort_order=4)
+        b_fp_pub = Permission(parent_id=m_flow_proc.id, name="发布与停用流程", code="workflow:process:publish", type="BUTTON", sort_order=5)
+        db.add_all([b_fp_view, b_fp_add, b_fp_edit, b_fp_del, b_fp_pub])
+
+        # 2.10 流程审批工作台
+        m_flow_task = Permission(parent_id=dir_system.id, name="流程审批工作台", code="workflow:task:menu", type="MENU", path="/workflow/tasks", component="WorkflowTaskView", icon="List", sort_order=30)
+        db.add(m_flow_task)
+        db.flush()
+        b_ft_view = Permission(parent_id=m_flow_task.id, name="查看待办与已办任务", code="workflow:task:view", type="BUTTON", sort_order=1)
+        b_ft_app = Permission(parent_id=m_flow_task.id, name="处理审批与流转", code="workflow:task:approve", type="BUTTON", sort_order=2)
+        db.add_all([b_ft_view, b_ft_app])
+
+        # 2.11 平台与钉钉设置
+        m_setting = Permission(parent_id=dir_system.id, name="平台与钉钉设置", code="system:settings:menu", type="MENU", path="/settings", component="SettingsView", icon="Setting", sort_order=31)
         db.add(m_setting)
         db.flush()
         b_setting_manage = Permission(parent_id=m_setting.id, name="保存钉钉参数与测试连通性", code="system:dingtalk:manage", type="BUTTON", sort_order=1)
         db.add(b_setting_manage)
 
         # 3. PLM 研发工程 (DIR)
-        dir_plm = Permission(name="PLM 研发工程", code="plm:dir", type="DIR", icon="Box", sort_order=30)
+        dir_plm = Permission(name="PLM 研发工程", code="plm:dir", type="DIR", icon="Box", sort_order=40)
         db.add(dir_plm)
         db.flush()
 
