@@ -8,6 +8,7 @@ from app.api.v1 import (
     data_center,
     dictionaries,
     dingtalk,
+    forms,
     logs,
     materials,
     messages,
@@ -17,6 +18,7 @@ from app.api.v1 import (
     projects,
     users,
     work_orders,
+    workflow,
 )
 from app.core.audit_middleware import AuditLogMiddleware
 from app.core.config import settings
@@ -51,6 +53,8 @@ app.include_router(users.router, prefix=settings.API_V1_STR)
 app.include_router(permissions.router, prefix=settings.API_V1_STR)
 app.include_router(dictionaries.router, prefix=settings.API_V1_STR)
 app.include_router(codegen.router, prefix=settings.API_V1_STR)
+app.include_router(forms.router, prefix=settings.API_V1_STR)
+app.include_router(workflow.router, prefix=settings.API_V1_STR)
 app.include_router(logs.router, prefix=settings.API_V1_STR)
 app.include_router(messages.router, prefix=settings.API_V1_STR)
 app.include_router(data_center.router, prefix=settings.API_V1_STR)

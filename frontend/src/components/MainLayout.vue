@@ -47,6 +47,18 @@
                 <el-icon><Cpu /></el-icon>
                 <span>代码生成器</span>
               </el-menu-item>
+              <el-menu-item index="/form-designer">
+                <el-icon><DocumentChecked /></el-icon>
+                <span>动态表单设计器</span>
+              </el-menu-item>
+              <el-menu-item index="/workflow">
+                <el-icon><Operation /></el-icon>
+                <span>工作流引擎 (流程设计)</span>
+              </el-menu-item>
+              <el-menu-item index="/workflow/tasks">
+                <el-icon><List /></el-icon>
+                <span>流程审批工作台</span>
+              </el-menu-item>
               <el-menu-item index="/logs">
                 <el-icon><DocumentCopy /></el-icon>
                 <span>系统操作日志</span>
