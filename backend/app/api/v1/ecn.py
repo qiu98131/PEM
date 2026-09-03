@@ -1,15 +1,17 @@
-import uuid
+import asyncio
+import logging
 from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_permission
 from app.core.exceptions import PLMException
 from app.core.response import success_response
-from app.models.bom import BOMHeader
+from app.models.bom import BOMHeader, BOMItem
 from app.models.document import Document, DocumentRevision
 from app.models.ecn import (
     ECN,
@@ -31,15 +33,44 @@ from app.schemas.ecn import (
     ECNSubmitRequest,
     ECNUpdate,
 )
+from app.services.dingtalk_service import DingTalkService
 
-router = APIRouter(prefix="/ecn", tags=["PLM 工程变更管理(ECN: CMII 四步闭环)"])
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/ecn", tags=["PLM 工程变更管理(ECN: 四川杰特四步闭环)"])
 
 
-def _generate_ecn_no() -> str:
-    """自动生成唯一 ECN 变更单号: ECN-YYYYMMDD-XXXX"""
-    date_str = datetime.now().strftime("%Y%m%d")
-    rand_str = uuid.uuid4().hex[:4].upper()
-    return f"ECN-{date_str}-{rand_str}"
+def _generate_ecn_no(db: Session) -> str:
+    """
+    现代 PLM 数字化工程变更单号生成规范: ECN-YYYYMMDD-XXXX (如 ECN-20260903-0001)
+    """
+    today_str = datetime.now().strftime("%Y%m%d")
+    prefix = f"ECN-{today_str}-"
+    count = db.query(ECN).filter(ECN.ecn_no.like(f"{prefix}%")).count()
+    return f"{prefix}{count + 1:04d}"
+
+
+def _safe_send_dingtalk_notice(title: str, markdown: str, user_id: Optional[str] = None):
+    """安全触发钉钉 ActionCard 工作通知推送（带异常保护，在未配置外网微应用时平滑降级）"""
+    try:
+        dt = DingTalkService()
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            asyncio.create_task(dt.send_work_notice(
+                user_ids=[user_id] if user_id else None,
+                to_all_user=user_id is None,
+                title=title,
+                text=markdown
+            ))
+        else:
+            loop.run_until_complete(dt.send_work_notice(
+                user_ids=[user_id] if user_id else None,
+                to_all_user=user_id is None,
+                title=title,
+                text=markdown
+            ))
+    except Exception as e:
+        logger.info(f"钉钉工作通知暂未投递 (离线或开发模式): {e}")
 
 
 @router.get("", summary="分页获取工程变更 (ECN) 列表")
@@ -49,7 +80,7 @@ def list_ecns(
     urgency_level: Optional[str] = None,
     keyword: Optional[str] = None,
     page: int = Query(1, ge=1, description="当前页码"),
-    size: int = Query(20, ge=1, le=100, description="每页条数"),
+    size: int = Query(20, ge=1, le=1000, description="每页条数"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("plm:ecn:view"))
 ):
@@ -65,6 +96,7 @@ def list_ecns(
         query = query.filter(
             (ECN.ecn_no.ilike(kw)) |
             (ECN.title.ilike(kw)) |
+            (ECN.product_model.ilike(kw)) |
             (ECN.applicant_name.ilike(kw))
         )
 
@@ -77,6 +109,15 @@ def list_ecns(
         "page": page,
         "size": size
     })
+
+
+@router.get("/generate-no", summary="获取系统推荐的下一个杰特规范更改单号 (如 2026 设 08)")
+def get_next_ecn_no(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:ecn:create"))
+):
+    next_no = _generate_ecn_no(db)
+    return success_response(data={"ecn_no": next_no, "doc_form_no": "JT/QR（7.5）-J05"})
 
 
 @router.get("/candidates", summary="获取可供添加的受影响候选对象列表 (物料/BOM/图文档)")
@@ -93,7 +134,7 @@ def get_candidate_objects(
         query = db.query(Material).filter(Material.is_deleted == False)
         if kw:
             query = query.filter((Material.code.ilike(kw)) | (Material.name.ilike(kw)))
-        materials = query.order_by(Material.id.desc()).limit(50).all()
+        materials = query.order_by(Material.id.desc()).limit(60).all()
         for m in materials:
             rev = m.current_revision
             results.append(CandidateObjectOut(
@@ -104,32 +145,32 @@ def get_candidate_objects(
                 current_revision=rev.revision if rev else "A",
                 current_revision_id=rev.id if rev else None,
                 lifecycle_state=rev.lifecycle_state if rev else "DRAFT",
-                spec=rev.spec if rev else None
+                spec=rev.spec if rev else m.category
             ))
 
     elif object_type == "BOM":
         query = db.query(BOMHeader).filter(BOMHeader.is_deleted == False)
         if kw:
-            query = query.filter((BOMHeader.bom_code.ilike(kw)) | (BOMHeader.notes.ilike(kw)))
-        boms = query.order_by(BOMHeader.id.desc()).limit(50).all()
+            query = query.filter((BOMHeader.bom_code.ilike(kw)) | (BOMHeader.bom_family_id.ilike(kw)))
+        boms = query.order_by(BOMHeader.id.desc()).limit(60).all()
         for b in boms:
             mat = b.material
             results.append(CandidateObjectOut(
                 object_type="BOM",
                 object_id=b.id,
                 object_code=b.bom_code,
-                object_name=f"{mat.name if mat else ''} (BOM {b.version})",
+                object_name=f"{mat.name if mat else '装配BOM'} ({b.bom_type})",
                 current_revision=b.version,
                 current_revision_id=b.id,
                 lifecycle_state=b.status,
-                spec=b.notes
+                spec=f"适用机型: {mat.code if mat else '-'}"
             ))
 
     elif object_type == "DOCUMENT":
         query = db.query(Document).filter(Document.is_deleted == False)
         if kw:
             query = query.filter((Document.doc_code.ilike(kw)) | (Document.doc_name.ilike(kw)))
-        docs = query.order_by(Document.id.desc()).limit(50).all()
+        docs = query.order_by(Document.id.desc()).limit(60).all()
         for d in docs:
             rev = d.current_revision
             results.append(CandidateObjectOut(
@@ -140,19 +181,19 @@ def get_candidate_objects(
                 current_revision=rev.revision if rev else "A",
                 current_revision_id=rev.id if rev else None,
                 lifecycle_state=rev.lifecycle_state if rev else "DRAFT",
-                spec=d.doc_type
+                spec=f"{d.doc_type} ({rev.cad_software or 'CAD'})"
             ))
 
     return success_response(data=[r.model_dump() for r in results])
 
 
-@router.post("", summary="第一步: 申请编制工程变更单 (ECN Draft)")
+@router.post("", summary="第一步: 申请编制工程变更单 (ECN Draft - 对标四川杰特更改通知单)")
 def create_ecn(
     ecn_in: ECNCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("plm:ecn:create"))
 ):
-    ecn_code = ecn_in.ecn_no.strip() if ecn_in.ecn_no else _generate_ecn_no()
+    ecn_code = ecn_in.ecn_no.strip() if ecn_in.ecn_no else _generate_ecn_no(db)
 
     exist = db.query(ECN).filter(ECN.ecn_no == ecn_code, ECN.is_deleted == False).first()
     if exist:
@@ -165,6 +206,12 @@ def create_ecn(
         change_reason=ecn_in.change_reason.strip(),
         urgency_level=ecn_in.urgency_level or UrgencyLevel.NORMAL.value,
         status=ECNStatus.DRAFT.value,
+        # 杰特纸质单据字段
+        doc_form_no=ecn_in.doc_form_no or "JT/QR（7.5）-J05",
+        initiator_dept=ecn_in.initiator_dept or "技术部",
+        distribution_depts=ecn_in.distribution_depts or "质保部、物保部、生计部、总装、综合、金工、技术部、资料室",
+        product_model=ecn_in.product_model,
+        change_finish_time=ecn_in.change_finish_time,
         applicant_id=current_user.id,
         applicant_name=current_user.name,
         notes=ecn_in.notes,
@@ -173,13 +220,21 @@ def create_ecn(
     db.add(ecn)
     db.flush()
 
-    for item in ecn_in.affected_items:
+    for idx, item in enumerate(ecn_in.affected_items, start=1):
         affected = ECNAffectedItem(
             ecn_id=ecn.id,
+            sort_order=item.sort_order or idx,
             object_type=item.object_type,
             object_id=item.object_id,
             object_code=item.object_code,
             object_name=item.object_name,
+            # 纸质单据明细核心项
+            before_content=item.before_content,
+            change_mark=item.change_mark or "——",
+            change_places=item.change_places or "1",
+            after_content=item.after_content,
+            change_item_reason=item.change_item_reason or "设计调整",
+            disposition_req=item.disposition_req or "用完为止",
             before_revision=item.before_revision,
             before_revision_id=item.before_revision_id,
             after_revision=item.after_revision,
@@ -230,18 +285,31 @@ def update_ecn(
         ecn.change_reason = ecn_in.change_reason.strip()
     if ecn_in.urgency_level is not None:
         ecn.urgency_level = ecn_in.urgency_level
+    if ecn_in.product_model is not None:
+        ecn.product_model = ecn_in.product_model
+    if ecn_in.distribution_depts is not None:
+        ecn.distribution_depts = ecn_in.distribution_depts
+    if ecn_in.change_finish_time is not None:
+        ecn.change_finish_time = ecn_in.change_finish_time
     if ecn_in.notes is not None:
         ecn.notes = ecn_in.notes
 
     if ecn_in.affected_items is not None:
         db.query(ECNAffectedItem).filter(ECNAffectedItem.ecn_id == ecn_id).delete()
-        for item in ecn_in.affected_items:
+        for idx, item in enumerate(ecn_in.affected_items, start=1):
             affected = ECNAffectedItem(
                 ecn_id=ecn.id,
+                sort_order=item.sort_order or idx,
                 object_type=item.object_type,
                 object_id=item.object_id,
                 object_code=item.object_code,
                 object_name=item.object_name,
+                before_content=item.before_content,
+                change_mark=item.change_mark or "——",
+                change_places=item.change_places or "1",
+                after_content=item.after_content,
+                change_item_reason=item.change_item_reason or "设计调整",
+                disposition_req=item.disposition_req or "用完为止",
                 before_revision=item.before_revision,
                 before_revision_id=item.before_revision_id,
                 after_revision=item.after_revision,
@@ -260,7 +328,7 @@ def update_ecn(
     return success_response(data=ECNOut.model_validate(ecn).model_dump(), msg="工程变更单更新成功")
 
 
-@router.post("/{ecn_id}/submit", summary="提交工程变更单进入技术签审 (DRAFT -> IN_REVIEW)")
+@router.post("/{ecn_id}/submit", summary="第二步: 提交工程变更单进入技术签审 (DRAFT -> IN_REVIEW，触达钉钉待办)")
 def submit_ecn(
     ecn_id: int,
     req: ECNSubmitRequest = ECNSubmitRequest(),
@@ -286,10 +354,21 @@ def submit_ecn(
     db.commit()
     db.refresh(ecn)
 
+    # 触达钉钉工作通知待办
+    notice_text = (
+        f"**单据编号**: {ecn.ecn_no}\n\n"
+        f"**变更主题**: {ecn.title}\n\n"
+        f"**产品型号**: {ecn.product_model or '未指定'}\n\n"
+        f"**申请人**: {current_user.name}\n\n"
+        f"**变更项数量**: {len(ecn.affected_items)} 项\n\n"
+        f"请技术部主管及时进入系统完成签审。"
+    )
+    _safe_send_dingtalk_notice(f"【ECN 待办审批】{ecn.ecn_no} {ecn.title}", notice_text)
+
     return success_response(data=ECNOut.model_validate(ecn).model_dump(), msg=f"工程变更单 [{ecn.ecn_no}] 已成功提交审核")
 
 
-@router.post("/{ecn_id}/review", summary="第二步: 主管/总工审批工程变更单 (IN_REVIEW -> EXECUTING / REJECTED)")
+@router.post("/{ecn_id}/review", summary="第二步: 技术部负责人审批 (IN_REVIEW -> EXECUTING / REJECTED)")
 def review_ecn(
     ecn_id: int,
     req: ECNReviewRequest,
@@ -305,15 +384,25 @@ def review_ecn(
 
     ecn.reviewer_id = current_user.id
     ecn.reviewer_name = current_user.name
+    ecn.audit_signer = current_user.name  # 记录审核栏签字
     ecn.review_opinion = req.review_opinion
     ecn.review_time = datetime.utcnow()
 
     if req.approved:
         ecn.status = ECNStatus.EXECUTING.value
         msg = f"变更单 [{ecn.ecn_no}] 审核通过！已授权进入改版执行阶段。"
+        # 推送钉钉批准通知
+        _safe_send_dingtalk_notice(
+            f"【ECN 审批通过】{ecn.ecn_no} 准予改版",
+            f"**单号**: {ecn.ecn_no}\n\n**审核人**: {current_user.name}\n\n**审核意见**: {req.review_opinion}\n\n请设计员立即执行改版派生新版本。"
+        )
     else:
         ecn.status = ECNStatus.REJECTED.value
         msg = f"变更单 [{ecn.ecn_no}] 已被驳回，请申请人修改后重新提交。"
+        _safe_send_dingtalk_notice(
+            f"【ECN 审批驳回】{ecn.ecn_no}",
+            f"**单号**: {ecn.ecn_no}\n\n**驳回意见**: {req.review_opinion}\n\n请核实后修改重新提交。"
+        )
 
     ecn.updated_by = current_user.name
     ecn.updated_at = datetime.utcnow()
@@ -323,7 +412,47 @@ def review_ecn(
     return success_response(data=ECNOut.model_validate(ecn).model_dump(), msg=msg)
 
 
-@router.post("/{ecn_id}/affected-items/{item_id}/auto-revise", summary="第三步辅助: 一键为受影响项派生新版实体 (Auto Revise)")
+class ECNSignRequest(BaseModel):
+    role: str  # craft(工艺), quota(定额), standard(标准化), audit(审核), approve(审定)
+    signer_name: str
+    opinion: Optional[str] = None
+
+
+@router.post("/{ecn_id}/sign", summary="跨部门协同会签电子签名认证与意见记录 (Digital Sign-off)")
+def sign_ecn(
+    ecn_id: int,
+    req: ECNSignRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:ecn:edit"))
+):
+    ecn = db.query(ECN).filter(ECN.id == ecn_id, ECN.is_deleted == False).first()
+    if not ecn:
+        raise PLMException(20002, "指定的工程变更单未找到")
+
+    signer = req.signer_name.strip() if req.signer_name and req.signer_name.strip() else current_user.name
+    if req.role == "craft":
+        ecn.craft_signer = signer
+    elif req.role == "quota":
+        ecn.quota_signer = signer
+    elif req.role == "standard":
+        ecn.standard_signer = signer
+    elif req.role == "audit":
+        ecn.audit_signer = signer
+    elif req.role == "approve":
+        ecn.approve_signer = signer
+
+    if req.opinion:
+        ecn.notes = (ecn.notes or "") + f"\n[{req.role}会签意见]: {req.opinion} ({signer})"
+
+    ecn.updated_by = current_user.name
+    ecn.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(ecn)
+
+    return success_response(data=ECNOut.model_validate(ecn).model_dump(), msg=f"已成功记录 [{req.role}] 岗位会签签字！")
+
+
+@router.post("/{ecn_id}/affected-items/{item_id}/auto-revise", summary="第三步: 一键为受影响项派生新版实体并回写 change_order_no")
 def auto_revise_affected_item(
     ecn_id: int,
     item_id: int,
@@ -369,8 +498,9 @@ def auto_revise_affected_item(
             safety_stock=base_rev.safety_stock if base_rev else 0.0,
             stock_qty=base_rev.stock_qty if base_rev else 0.0,
             weight=base_rev.weight if base_rev else None,
+            # 核心回写：回写 ECN 单号到 change_order_no
             change_order_no=ecn.ecn_no,
-            notes=f"基于 {ecn.ecn_no} ({ecn.title}) 改版派生",
+            notes=f"根据工程变更通知单 [{ecn.ecn_no}] 改版派生 (原为: {affected.before_content or '-'} -> 改为: {affected.after_content or '-'})",
             is_current=True,
             created_by=current_user.name
         )
@@ -397,21 +527,21 @@ def auto_revise_affected_item(
             version=target_rev_code,
             status="DRAFT",
             is_current_effective=False,
+            # 核心回写
             change_order_no=ecn.ecn_no,
-            notes=f"基于 {ecn.ecn_no} ({ecn.title}) 改版派生",
+            notes=f"根据工程变更通知单 [{ecn.ecn_no}] 改版派生",
             created_by=current_user.name
         )
         db.add(new_bom)
         db.flush()
 
-        # 克隆子项
-        from app.models.bom import BOMItem
         for old_item in base_bom.items:
             db.add(BOMItem(
                 bom_id=new_bom.id,
                 child_material_id=old_item.child_material_id,
                 child_revision_id=old_item.child_revision_id,
                 quantity=old_item.quantity,
+                spare_qty=old_item.spare_qty,
                 unit=old_item.unit,
                 position_no=old_item.position_no,
                 process_notes=old_item.process_notes,
@@ -438,8 +568,9 @@ def auto_revise_affected_item(
             file_size=base_rev.file_size if base_rev else 0,
             file_ext=base_rev.file_ext if base_rev else None,
             preview_url=base_rev.preview_url if base_rev else None,
+            # 核心回写：对应现行图框“更改文件号”栏
             change_order_no=ecn.ecn_no,
-            notes=f"基于 {ecn.ecn_no} ({ecn.title}) 改版派生",
+            notes=f"根据工程图样更改单 [{ecn.ecn_no}] 改版 (标记: {affected.change_mark}, 处数: {affected.change_places})",
             is_current=True,
             created_by=current_user.name
         )
@@ -457,7 +588,7 @@ def auto_revise_affected_item(
 
     return success_response(
         data=ECNOut.model_validate(ecn).model_dump(),
-        msg=f"已成功为 [{affected.object_name}] 派生新版本 [{target_rev_code}] 草稿，并绑定至本变更单！"
+        msg=f"已成功为 [{affected.object_name}] 派生新版本 [{target_rev_code}]，并自动回写更改单号 [{ecn.ecn_no}]！"
     )
 
 
@@ -501,7 +632,7 @@ def execute_affected_item(
     return success_response(data=ECNOut.model_validate(ecn).model_dump(), msg="受影响对象执行状态已更新")
 
 
-@router.post("/{ecn_id}/make-effective", summary="第四步: 终验生效 (EFFECTIVE) 批量激活并发布锁定所有新版本")
+@router.post("/{ecn_id}/make-effective", summary="第四步: 终验生效 (EFFECTIVE) 批量激活新版、作废旧版，并触达发放单位")
 def make_effective_ecn(
     ecn_id: int,
     req: ECNMakeEffectiveRequest = ECNMakeEffectiveRequest(),
@@ -517,7 +648,7 @@ def make_effective_ecn(
 
     effective_now = req.effective_time or datetime.utcnow()
 
-    # 遍历受影响对象，原子化批量激活并发布新版本
+    # 遍历受影响对象，原子化批量激活新版本并作废旧版本
     for affected in ecn.affected_items:
         if affected.after_revision_id:
             # 1. 物料发布生效
@@ -529,11 +660,11 @@ def make_effective_ecn(
                     rev.is_current = True
                     rev.updated_by = current_user.name
                     rev.updated_at = effective_now
-                    # 同物料其他版本 is_current = False
+                    # 旧版本置为 OBSOLETE (作废)
                     db.query(ItemRevision).filter(
                         ItemRevision.item_id == rev.item_id,
                         ItemRevision.id != rev.id
-                    ).update({"is_current": False})
+                    ).update({"is_current": False, "lifecycle_state": "OBSOLETE"})
                     db.query(Material).filter(Material.id == rev.item_id).update({
                         "current_revision_id": rev.id,
                         "updated_by": current_user.name,
@@ -546,9 +677,10 @@ def make_effective_ecn(
                 if bom:
                     bom.status = "RELEASED"
                     bom.is_current_effective = True
+                    bom.effective_from = effective_now
                     bom.updated_by = current_user.name
                     bom.updated_at = effective_now
-                    # 同家族 BOM 其他版本 is_current_effective = False
+                    # 同家族旧 BOM 切换为非当前生效
                     db.query(BOMHeader).filter(
                         BOMHeader.bom_family_id == bom.bom_family_id,
                         BOMHeader.id != bom.id
@@ -563,10 +695,11 @@ def make_effective_ecn(
                     doc_rev.is_current = True
                     doc_rev.updated_by = current_user.name
                     doc_rev.updated_at = effective_now
+                    # 旧版图纸置为 OBSOLETE (作废，对标用户单据“2021年4月底图作废，执行2026年6月底图”)
                     db.query(DocumentRevision).filter(
                         DocumentRevision.document_id == doc_rev.document_id,
                         DocumentRevision.id != doc_rev.id
-                    ).update({"is_current": False})
+                    ).update({"is_current": False, "lifecycle_state": "OBSOLETE"})
                     db.query(Document).filter(Document.id == doc_rev.document_id).update({
                         "current_revision_id": doc_rev.id,
                         "updated_by": current_user.name,
@@ -585,9 +718,21 @@ def make_effective_ecn(
     db.commit()
     db.refresh(ecn)
 
+    # 触达钉钉向各发放部门广播生效通知
+    broadcast_text = (
+        f"### 【工程图样更改生效公告】\n\n"
+        f"**单据编号**: {ecn.ecn_no} ({ecn.doc_form_no})\n\n"
+        f"**变更主题**: {ecn.title}\n\n"
+        f"**适用机型**: {ecn.product_model or '通用零件'}\n\n"
+        f"**发放部门**: {ecn.distribution_depts}\n\n"
+        f"**生效时间**: {effective_now.strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+        f"**重要提示**: 所有旧版底图已置为作废失效，车间在制品与库存品请按单据要求执行！"
+    )
+    _safe_send_dingtalk_notice(f"【更改单生效】{ecn.ecn_no} {ecn.title}", broadcast_text)
+
     return success_response(
         data=ECNOut.model_validate(ecn).model_dump(),
-        msg=f"工程变更单 [{ecn.ecn_no}] 终验生效成功！所有受影响新版物料、BOM 与图文档已批量发布锁定生效。"
+        msg=f"工程变更单 [{ecn.ecn_no}] 终验生效成功！新版物料/图纸已激活发布，旧版已批量作废归档。"
     )
 
 

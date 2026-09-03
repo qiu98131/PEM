@@ -306,72 +306,117 @@ def init_seed_data():
         doc_vb.current_revision_id = doc_rev_vb.id
         db.commit()
 
-        # 5.2 初始化物料主档与版本行
-        m_product = Material(code='PRD-PTE-70MPA', name='70MPa 气驱智能液压爆破试验台', category='PRODUCT', unit='台', notes='标准非标定制机型，含防护防爆箱体与高精度压力变送器')
-        m_valve_block = Material(code='MFG-VB-001', name='高压不锈钢集成阀块体', category='SELF_MADE', unit='件', notes='五轴加工中心精密镗孔加工，需打压预检测')
-        m_pump = Material(code='BUY-PUMP-MAXPRO', name='气动增压泵', category='PURCHASED', unit='台')
-        m_sensor = Material(code='BUY-PT-01', name='高频高精度压力变送器', category='PURCHASED', unit='支')
-        m_plc = Material(code='BUY-PLC-S7-1200', name='西门子 S7-1200 CPU 1214C + 模拟量输入模块', category='PURCHASED', unit='套')
-        m_heat_treat = Material(code='OUT-HT-01', name='阀体高频淬火与外协镀镍', category='OUTSOURCED', unit='件')
+        # 5.2 初始化符合规范的物料主档与版本行 (类别: CP, BJ, LJ, WG, BZ; 编码水力自洽)
+        m_product = Material(
+            code='JT75-120/35',
+            norm_code='JT75-120-35',
+            name='JT75型高压往复泵测试机组',
+            category='CP',
+            unit='台',
+            sort_code=10,
+            notes='标准往复泵机型，功率75kW，流量120L/min，额定压力35MPa'
+        )
+        m_valve_assy = Material(
+            code='ZF.0',
+            norm_code='ZF.0',
+            name='总阀集成装配体总成',
+            category='BJ',
+            unit='套',
+            sort_code=20,
+            notes='独立部件族总成，五轴加工精密阀体配高压密封'
+        )
+        m_valve_body = Material(
+            code='ZF.1-01',
+            norm_code='ZF.1-01',
+            name='高压不锈钢精密主阀体',
+            category='LJ',
+            unit='件',
+            sort_code=30,
+            notes='316L精密锻造镗孔，耐压100MPa'
+        )
+        m_plc = Material(
+            code='WG-00001',
+            norm_code='WG-00001',
+            name='西门子 S7-1200 CPU 1214C + 模拟量输入模块',
+            category='WG',
+            unit='套',
+            sort_code=40
+        )
+        m_sensor = Material(
+            code='WG-00002',
+            norm_code='WG-00002',
+            name='高频高精度数字压力变送器',
+            category='WG',
+            unit='支',
+            sort_code=50
+        )
+        m_bolt = Material(
+            code='GBT70.1-M10X50-8.8',
+            norm_code='GBT70.1-M10X50-8.8',
+            name='内六角圆柱头螺钉 M10X50 8.8级',
+            category='BZ',
+            unit='件',
+            sort_code=60
+        )
 
-        db.add_all([m_product, m_valve_block, m_pump, m_sensor, m_plc, m_heat_treat])
+        db.add_all([m_product, m_valve_assy, m_valve_body, m_plc, m_sensor, m_bolt])
         db.flush()
 
         # 为各物料创建初始工程设计版本 (ItemRevision A)，关联受控图文档对象
-        r_product = ItemRevision(item_id=m_product.id, revision='A', lifecycle_state='RELEASED', spec='Max 105MPa, 流量 4.2L/min, 计算机组态控制', pressure_rating='70MPa', document_id=doc_pte.id, doc_revision_id=doc_rev_pte.id, stock_qty=2, cost_price=128000.0, is_current=True)
-        r_vb = ItemRevision(item_id=m_valve_block.id, revision='A', lifecycle_state='RELEASED', spec='450x300x180mm, 7孔位, 接口G3/8', material_type='316L奥氏体不锈钢', pressure_rating='100MPa', document_id=doc_vb.id, doc_revision_id=doc_rev_vb.id, stock_qty=8, cost_price=3600.0, is_current=True)
-        r_pump = ItemRevision(item_id=m_pump.id, revision='A', lifecycle_state='RELEASED', spec='增压比 1:120, 进气压力 0.3-0.8MPa', material_type='进口/外购标准件', pressure_rating='140MPa', stock_qty=5, cost_price=18500.0, is_current=True)
-        r_sensor = ItemRevision(item_id=m_sensor.id, revision='A', lifecycle_state='RELEASED', spec='量程 0-100MPa, 精度 0.1%FS, 输出 4-20mA', pressure_rating='100MPa', stock_qty=12, cost_price=2400.0, is_current=True)
+        r_product = ItemRevision(item_id=m_product.id, revision='A', lifecycle_state='RELEASED', spec='120L/min, 35MPa, 75kW', pressure_rating='35MPa', document_id=doc_pte.id, doc_revision_id=doc_rev_pte.id, stock_qty=2, cost_price=128000.0, is_current=True)
+        r_va = ItemRevision(item_id=m_valve_assy.id, revision='A', lifecycle_state='RELEASED', spec='450x300x180mm, 7孔位, 接口G3/8', material_type='316L奥氏体不锈钢', pressure_rating='70MPa', document_id=doc_vb.id, doc_revision_id=doc_rev_vb.id, stock_qty=5, cost_price=8600.0, is_current=True)
+        r_vb = ItemRevision(item_id=m_valve_body.id, revision='A', lifecycle_state='RELEASED', spec='阀体毛坯与精镗加工', material_type='316L奥氏体不锈钢', pressure_rating='100MPa', stock_qty=8, cost_price=3600.0, is_current=True)
         r_plc = ItemRevision(item_id=m_plc.id, revision='A', lifecycle_state='RELEASED', spec='DC/DC/DC, 14DI/10DO, 2AI + SM1231 4AI', stock_qty=4, cost_price=4200.0, is_current=True)
-        r_ht = ItemRevision(item_id=m_heat_treat.id, revision='A', lifecycle_state='RELEASED', spec='硬度 HRC52-55, 表面防腐镍层 20um', stock_qty=20, cost_price=450.0, is_current=True)
+        r_sensor = ItemRevision(item_id=m_sensor.id, revision='A', lifecycle_state='RELEASED', spec='量程 0-100MPa, 精度 0.1%FS, 输出 4-20mA', pressure_rating='100MPa', stock_qty=12, cost_price=2400.0, is_current=True)
+        r_bolt = ItemRevision(item_id=m_bolt.id, revision='A', lifecycle_state='RELEASED', spec='M10X50', material_type='8.8级合金钢', stock_qty=200, cost_price=4.5, is_current=True)
 
-        db.add_all([r_product, r_vb, r_pump, r_sensor, r_plc, r_ht])
+        db.add_all([r_product, r_va, r_vb, r_plc, r_sensor, r_bolt])
         db.flush()
 
         m_product.current_revision_id = r_product.id
-        m_valve_block.current_revision_id = r_vb.id
-        m_pump.current_revision_id = r_pump.id
-        m_sensor.current_revision_id = r_sensor.id
+        m_valve_assy.current_revision_id = r_va.id
+        m_valve_body.current_revision_id = r_vb.id
         m_plc.current_revision_id = r_plc.id
-        m_heat_treat.current_revision_id = r_ht.id
+        m_sensor.current_revision_id = r_sensor.id
+        m_bolt.current_revision_id = r_bolt.id
         db.commit()
 
         bom_root = BOMHeader(
-            bom_family_id='BOM-FAM-PRD-PTE-70MPA',
-            bom_code='BOM-PTE-70MPA-V1.0',
+            bom_family_id='BOM-FAM-JT75-120-35',
+            bom_code='BOM-JT75-120-35-V1.0',
             material_id=m_product.id,
             item_revision_id=r_product.id,
             bom_type='MBOM',
             version='V1.0',
             status='RELEASED',
             is_current_effective=True,
-            notes='标准生产BOM，包含阀体、气驱泵、传感器及PLC控制单元'
+            notes='JT75往复泵标准生产BOM，包含阀总成、传感器及PLC控制单元'
         )
         db.add(bom_root)
         db.flush()
 
         bom_items = [
-            BOMItem(bom_id=bom_root.id, child_material_id=m_valve_block.id, child_revision_id=r_vb.id, quantity=1.0, unit='件', position_no='10', process_notes='主水路分配核心，需保证内部无毛刺'),
-            BOMItem(bom_id=bom_root.id, child_material_id=m_pump.id, child_revision_id=r_pump.id, quantity=1.0, unit='台', position_no='20', process_notes='安装于减震底板，气源入口加装油雾过滤器'),
-            BOMItem(bom_id=bom_root.id, child_material_id=m_sensor.id, child_revision_id=r_sensor.id, quantity=2.0, unit='支', position_no='30', process_notes='双通道冗余压力采集，螺纹密封需用厌氧胶'),
-            BOMItem(bom_id=bom_root.id, child_material_id=m_plc.id, child_revision_id=r_plc.id, quantity=1.0, unit='套', position_no='40', process_notes='安装于强电隔离电控箱，预装Modbus通信组态程序'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_valve_assy.id, child_revision_id=r_va.id, quantity=1.0, unit='套', position_no='10', process_notes='总阀核心分配单元'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_plc.id, child_revision_id=r_plc.id, quantity=1.0, unit='套', position_no='20', process_notes='安装于强电隔离电控箱，预装组态程序'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_sensor.id, child_revision_id=r_sensor.id, quantity=2.0, unit='支', position_no='30', process_notes='双通道冗余压力采集'),
+            BOMItem(bom_id=bom_root.id, child_material_id=m_bolt.id, child_revision_id=r_bolt.id, quantity=12.0, unit='件', position_no='40', process_notes='法兰连接紧固螺栓'),
         ]
         db.add_all(bom_items)
 
         bom_sub = BOMHeader(
-            bom_family_id='BOM-FAM-MFG-VB-001',
-            bom_code='BOM-VB-SUB-V1.0',
-            material_id=m_valve_block.id,
-            item_revision_id=r_vb.id,
+            bom_family_id='BOM-FAM-ZF-0',
+            bom_code='BOM-ZF-0-V1.0',
+            material_id=m_valve_assy.id,
+            item_revision_id=r_va.id,
             bom_type='MBOM',
             version='V1.0',
             status='RELEASED',
             is_current_effective=True,
-            notes='阀块半成品加工至成品所需工序物料'
+            notes='总阀集成装配体下级BOM'
         )
         db.add(bom_sub)
         db.flush()
-        db.add(BOMItem(bom_id=bom_sub.id, child_material_id=m_heat_treat.id, child_revision_id=r_ht.id, quantity=1.0, unit='件', position_no='A-01', process_notes='机加完成后送外协镀镍防腐'))
+        db.add(BOMItem(bom_id=bom_sub.id, child_material_id=m_valve_body.id, child_revision_id=r_vb.id, quantity=1.0, unit='件', position_no='01', process_notes='精密精镗主阀体'))
         db.commit()
 
         # 客户主数据
@@ -384,6 +429,8 @@ def init_seed_data():
             contact_phone='13800138001',
             email='casic_lab@space.cn',
             address='北京市海淀区航天城',
+            version='V1.0',
+            sort_code=10,
             status=1,
             notes='航天重点高压试验台项目定制'
         )
@@ -396,6 +443,8 @@ def init_seed_data():
             contact_phone='13900139002',
             email='avic_sys@avia.cn',
             address='陕西省西安市阎良区',
+            version='V1.0',
+            sort_code=20,
             status=1,
             notes='液压管路脉冲疲劳检测台'
         )
@@ -412,6 +461,8 @@ def init_seed_data():
             contact_phone='021-68888888',
             email='sales@maxpro.de',
             address='上海市浦东新区张江高科园区',
+            version='V1.0',
+            sort_code=10,
             status=1,
             notes='进口气驱液体高压增压泵'
         )
@@ -424,6 +475,8 @@ def init_seed_data():
             contact_phone='13700137003',
             email='steel_sales@baowu.com',
             address='上海市宝山区',
+            version='V1.0',
+            sort_code=20,
             status=1,
             notes='316L高压无缝锻件与厚壁管'
         )
@@ -438,6 +491,8 @@ def init_seed_data():
             is_default=True,
             manager_name='孙仓管',
             location_desc='1号厂房西区',
+            version='V1.0',
+            sort_code=10,
             status=1,
             notes='非标定制设备总装主仓'
         )
@@ -448,15 +503,17 @@ def init_seed_data():
             is_default=False,
             manager_name='赵保管',
             location_desc='2号厂房北区',
+            version='V1.0',
+            sort_code=20,
             status=1,
             notes='外协热处理/镀层暂存'
         )
         db.add_all([wh_main, wh_out])
         db.flush()
 
-        loc1 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-A01-01', location_name='高压标准件立体仓A区01架', is_default=True)
-        loc2 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-RAW-01', location_name='不锈钢棒材原材料区', is_default=False)
-        loc3 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-FIN-01', location_name='试验台成品整机就位区', is_default=False)
+        loc1 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-A01-01', location_name='高压标准件立体仓A区01架', is_default=True, sort_code=10)
+        loc2 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-RAW-01', location_name='不锈钢棒材原材料区', is_default=False, sort_code=20)
+        loc3 = StorageLocation(warehouse_id=wh_main.id, location_code='LOC-FIN-01', location_name='试验台成品整机就位区', is_default=False, sort_code=30)
         db.add_all([loc1, loc2, loc3])
         db.flush()
 
@@ -497,7 +554,7 @@ def init_seed_data():
         wo1 = WorkOrder(
             order_no='WO-2026-0818-01',
             project_id=proj.id,
-            material_id=m_valve_block.id,
+            material_id=m_valve_body.id,
             plan_qty=1.0,
             completed_qty=0.0,
             operation_id=op_cnc.id,
@@ -596,9 +653,9 @@ def init_seed_data():
         aff1 = ECNAffectedItem(
             ecn_id=ecn_demo.id,
             object_type='MATERIAL',
-            object_id=m_valve_block.id,
-            object_code=m_valve_block.code,
-            object_name=m_valve_block.name,
+            object_id=m_valve_body.id,
+            object_code=m_valve_body.code,
+            object_name=m_valve_body.name,
             before_revision='A',
             before_revision_id=r_vb.id,
             after_revision='B',

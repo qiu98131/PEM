@@ -9,15 +9,19 @@ from app.core.deps import require_permission
 from app.core.exceptions import PLMException
 from app.core.response import success_response
 from app.models.bom import BOMHeader, BOMItem
+from app.models.document import Document
 from app.models.material import ItemRevision, Material
 from app.models.user import User
 from app.schemas.bom import (
+    BOMAddItemRequest,
+    BOMApprovalRequest,
     BOMHeaderCreate,
     BOMHeaderOut,
     BOMHeaderUpdate,
     BOMReleaseRequest,
     BOMReviseRequest,
 )
+from app.services.bom_service import BOMService
 
 router = APIRouter(prefix="/boms", tags=["多级BOM与家族谱系(PLM)"])
 
@@ -35,7 +39,7 @@ def list_boms(
     is_current_effective: Optional[bool] = None,
     keyword: Optional[str] = None,
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    size: int = Query(20, ge=1, le=1000),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("plm:bom:view"))
 ):
@@ -269,6 +273,7 @@ def create_bom(
             child_material_id=child.child_material_id,
             child_revision_id=child.child_revision_id,
             quantity=child.quantity,
+            spare_qty=getattr(child, "spare_qty", 0.0) or 0.0,
             unit=child.unit or "件",
             position_no=child.position_no,
             process_notes=child.process_notes,
@@ -322,6 +327,7 @@ def update_bom(
                 child_material_id=child.child_material_id,
                 child_revision_id=child.child_revision_id,
                 quantity=child.quantity,
+                spare_qty=getattr(child, "spare_qty", 0.0) or 0.0,
                 unit=child.unit or "件",
                 position_no=child.position_no,
                 process_notes=child.process_notes,
@@ -337,6 +343,178 @@ def update_bom(
     db.refresh(bom)
 
     return success_response(data=_serialize_bom(bom), msg="BOM结构与明细更新成功")
+
+
+@router.post("/{bom_id}/items", summary="向BOM添加子项零部件 (支持指定当前BOM或树中任意子部件作为父装配)")
+def add_bom_item(
+    bom_id: int,
+    item_in: BOMAddItemRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:bom:edit"))
+):
+    current_bom = db.query(BOMHeader).filter(BOMHeader.id == bom_id, BOMHeader.is_deleted == False).first()
+    if not current_bom:
+        raise PLMException(20003, "指定的BOM单据不存在")
+
+    target_parent_mid = item_in.parent_material_id or current_bom.material_id
+
+    # 1. 查找或准备目标父装配 BOM
+    if target_parent_mid == current_bom.material_id:
+        target_bom = current_bom
+    else:
+        # 如果是在整机树下的子部件中添加子项
+        target_bom = db.query(BOMHeader).filter(
+            BOMHeader.material_id == target_parent_mid,
+            BOMHeader.status == "DRAFT",
+            BOMHeader.is_deleted == False
+        ).first()
+
+        if not target_bom:
+            # 查找该子部件是否有其他版本（如已发布的有效版本）
+            exist_eff = db.query(BOMHeader).filter(
+                BOMHeader.material_id == target_parent_mid,
+                BOMHeader.is_deleted == False
+            ).order_by(BOMHeader.id.desc()).first()
+
+            parent_mat = db.query(Material).filter(Material.id == target_parent_mid, Material.is_deleted == False).first()
+            if not parent_mat:
+                raise PLMException(20002, "指定的父装配物料不存在")
+
+            if exist_eff and exist_eff.status == "RELEASED":
+                # 如果已有发布的BOM，为该部件自动派生升版草稿
+                next_v = f"V{float(exist_eff.version.replace('V', '')) + 1.0:.1f}" if exist_eff.version.startswith("V") else "V2.0"
+                target_bom = BOMHeader(
+                    bom_family_id=exist_eff.bom_family_id,
+                    bom_code=f"BOM-{parent_mat.code}-{next_v}",
+                    material_id=parent_mat.id,
+                    item_revision_id=parent_mat.current_revision_id,
+                    bom_type=current_bom.bom_type or "MBOM",
+                    version=next_v,
+                    status="DRAFT",
+                    is_current_effective=False,
+                    notes=f"配合整机 [{current_bom.bom_code}] 自动升版派生子装配 BOM",
+                    created_by=current_user.name
+                )
+                db.add(target_bom)
+                db.flush()
+                # 克隆旧项
+                for old_it in exist_eff.items:
+                    if not old_it.is_deleted:
+                        new_bi = BOMItem(
+                            bom_id=target_bom.id,
+                            child_material_id=old_it.child_material_id,
+                            child_revision_id=old_it.child_revision_id,
+                            quantity=old_it.quantity,
+                            spare_qty=old_it.spare_qty,
+                            unit=old_it.unit,
+                            position_no=old_it.position_no,
+                            process_notes=old_it.process_notes,
+                            created_by=current_user.name
+                        )
+                        db.add(new_bi)
+            else:
+                # 全新为该部件创建初始草稿 BOM
+                target_bom = BOMHeader(
+                    bom_family_id=f"BOM-FAM-{parent_mat.code}",
+                    bom_code=f"BOM-{parent_mat.code}-V1.0",
+                    material_id=parent_mat.id,
+                    item_revision_id=parent_mat.current_revision_id,
+                    bom_type=current_bom.bom_type or "MBOM",
+                    version="V1.0",
+                    status="DRAFT",
+                    is_current_effective=False,
+                    notes=f"配合整机 [{current_bom.bom_code}] 自动创建子部件装配 BOM",
+                    created_by=current_user.name
+                )
+                db.add(target_bom)
+                db.flush()
+
+    if target_bom.status == "RELEASED":
+        raise PLMException(
+            20005,
+            f"目标父装配 [{target_bom.bom_code}] 处于已发布(RELEASED)锁定状态，禁止直接修改！请先对其进行升版。"
+        )
+
+    # 2. 检查循环依赖拦截 (自引用与间接祖先闭环)
+    check_bom_circular_dependency(
+        db,
+        target_bom.material_id,
+        [{"child_material_id": item_in.child_material_id}],
+        exclude_bom_id=target_bom.id
+    )
+
+    # 3. 插入子项明细
+    bi = BOMItem(
+        bom_id=target_bom.id,
+        child_material_id=item_in.child_material_id,
+        child_revision_id=item_in.child_revision_id,
+        quantity=item_in.quantity,
+        spare_qty=item_in.spare_qty or 0.0,
+        unit=item_in.unit or "件",
+        position_no=item_in.position_no,
+        process_notes=item_in.process_notes,
+        created_by=current_user.name
+    )
+    db.add(bi)
+    target_bom.updated_by = current_user.name
+    target_bom.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(bi)
+
+    return success_response(
+        data={"item_id": bi.id, "target_bom_id": target_bom.id, "target_bom_code": target_bom.bom_code},
+        msg="子项零部件已成功装配至指定父装配节点！"
+    )
+
+
+@router.delete("/{bom_id}/items", summary="从指定父装配中移除子项零部件")
+def remove_bom_item(
+    bom_id: int,
+    child_material_id: int = Query(..., description="子项物料ID"),
+    parent_material_id: Optional[int] = Query(None, description="所属父装配物料ID"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:bom:edit"))
+):
+    current_bom = db.query(BOMHeader).filter(BOMHeader.id == bom_id, BOMHeader.is_deleted == False).first()
+    if not current_bom:
+        raise PLMException(20003, "指定的BOM单据不存在")
+
+    target_parent_mid = parent_material_id or current_bom.material_id
+
+    # 如果是当前整机母件，直接操作当前单据；如果是下级部件，查找该部件的草稿BOM
+    if target_parent_mid == current_bom.material_id:
+        target_bom = current_bom
+    else:
+        target_bom = db.query(BOMHeader).filter(
+            BOMHeader.material_id == target_parent_mid,
+            BOMHeader.status == "DRAFT",
+            BOMHeader.is_deleted == False
+        ).first()
+
+        if not target_bom:
+            target_bom = db.query(BOMHeader).filter(
+                BOMHeader.material_id == target_parent_mid,
+                BOMHeader.is_deleted == False
+            ).order_by(BOMHeader.id.desc()).first()
+
+    if not target_bom:
+        raise PLMException(20003, "未找到目标父装配BOM单据")
+
+    if target_bom.status == "RELEASED":
+        raise PLMException(20005, f"父装配 [{target_bom.bom_code}] 已处于已发布锁定状态，禁止移除零部件！请使用升版功能派生新版本。")
+
+    del_count = db.query(BOMItem).filter(
+        BOMItem.bom_id == target_bom.id,
+        BOMItem.child_material_id == child_material_id
+    ).delete()
+
+    target_bom.updated_by = current_user.name
+    target_bom.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(target_bom)
+
+    return success_response(data={"deleted": True, "count": del_count, "bom_id": target_bom.id}, msg="已成功从父装配中移除该零部件")
+
 
 
 @router.post("/{bom_id}/revise", summary="对标 Teamcenter Revise: BOM升版派生新版本")
@@ -392,6 +570,7 @@ def revise_bom(
                 child_material_id=item.child_material_id,
                 child_revision_id=item.child_revision_id,
                 quantity=item.quantity,
+                spare_qty=item.spare_qty or 0.0,
                 unit=item.unit,
                 position_no=item.position_no,
                 process_notes=item.process_notes,
@@ -567,21 +746,42 @@ def get_bom_tree(
     def build_tree_node(
         material: Material,
         qty: float = 1.0,
+        spare_qty: float = 0.0,
         pos: str = "",
         notes: str = "",
         child_rev: Optional[ItemRevision] = None,
         visited_path: Optional[set] = None,
-        depth: int = 0
+        depth: int = 0,
+        parent_material_id: Optional[int] = None
     ):
         if visited_path is None:
             visited_path = set()
 
         rev = child_rev or material.current_revision
         is_cycle = material.id in visited_path
+
+        # 关联图文档检测 (doc_code == material.code)
+        doc = db.query(Document).filter(
+            Document.doc_code == material.code,
+            Document.is_deleted == False
+        ).first()
+        doc_rev = doc.current_revision if doc else None
+        drawing_info = {
+            "doc_id": doc.id,
+            "doc_code": doc.doc_code,
+            "doc_name": doc.doc_name,
+            "revision": doc_rev.revision if doc_rev else "A",
+            "preview_url": doc_rev.preview_url if doc_rev else None,
+            "file_path": doc_rev.file_path if doc_rev else None,
+            "is_previewable": bool(doc_rev.preview_url or (doc_rev.file_ext in [".pdf", ".png", ".jpg"])) if doc_rev else False
+        } if doc else None
+
         node = {
             "key": f"mat_{material.id}_{pos}_{depth}",
             "material_id": material.id,
+            "parent_material_id": parent_material_id,
             "code": material.code,
+            "norm_code": material.norm_code,
             "name": material.name,
             "spec": rev.spec if rev else None,
             "category": material.category,
@@ -591,9 +791,13 @@ def get_bom_tree(
             "revision": rev.revision if rev else "A",
             "lifecycle_state": rev.lifecycle_state if rev else "DRAFT",
             "quantity": qty,
+            "spare_qty": spare_qty,
+            "total_qty": round(qty + spare_qty, 3),
             "position_no": pos,
             "process_notes": (notes or "") + (" [循环引用已截断]" if is_cycle else ""),
             "is_cycle": is_cycle,
+            "has_drawing": drawing_info is not None,
+            "drawing_info": drawing_info,
             "children": []
         }
 
@@ -604,19 +808,30 @@ def get_bom_tree(
         current_path = visited_path.copy()
         current_path.add(material.id)
 
-        # 智能查找子物料当前生效的已发布 BOM（优先 RELEASED + is_current_effective）
-        child_bom = db.query(BOMHeader).filter(
-            BOMHeader.material_id == material.id,
-            BOMHeader.status == "RELEASED",
-            BOMHeader.is_current_effective == True,
-            BOMHeader.is_deleted == False
-        ).first()
-
-        if not child_bom:
+        # 确定装配子项来源于哪张 BOM 单据：顶层必须严格采用当前请求的 root_bom (支持准确展示草稿与升版版本)
+        if depth == 0:
+            child_bom = root_bom
+        else:
+            # 优先匹配下级部件的草稿版本（支持整机协同编辑草稿部件）
             child_bom = db.query(BOMHeader).filter(
                 BOMHeader.material_id == material.id,
+                BOMHeader.status == "DRAFT",
                 BOMHeader.is_deleted == False
-            ).order_by(BOMHeader.id.desc()).first()
+            ).first()
+
+            if not child_bom:
+                child_bom = db.query(BOMHeader).filter(
+                    BOMHeader.material_id == material.id,
+                    BOMHeader.status == "RELEASED",
+                    BOMHeader.is_current_effective == True,
+                    BOMHeader.is_deleted == False
+                ).first()
+
+            if not child_bom:
+                child_bom = db.query(BOMHeader).filter(
+                    BOMHeader.material_id == material.id,
+                    BOMHeader.is_deleted == False
+                ).order_by(BOMHeader.id.desc()).first()
 
         if child_bom:
             for item in child_bom.items:
@@ -630,11 +845,13 @@ def get_bom_tree(
                             build_tree_node(
                                 child_mat,
                                 item.quantity,
+                                getattr(item, "spare_qty", 0.0) or 0.0,
                                 item.position_no or "",
                                 item.process_notes or "",
                                 item.child_revision,
                                 visited_path=current_path,
-                                depth=depth + 1
+                                depth=depth + 1,
+                                parent_material_id=material.id
                             )
                         )
         return node
@@ -651,6 +868,50 @@ def get_bom_tree(
         "version": root_bom.version,
         "status": root_bom.status,
         "is_current_effective": root_bom.is_current_effective,
-        "tree": build_tree_node(root_material, 1.0, "0", "顶层整机", root_bom.item_revision) if root_material else None
+        "tree": build_tree_node(root_material, 1.0, 0.0, "0", "顶层整机", root_bom.item_revision) if root_material else None
     }
     return success_response(data=tree_data)
+
+
+@router.get("/{bom_id}/aggregate", summary="多级卷积平铺汇总清单 (生产与采购总清单，支持备件方案一与图纸关联)")
+def get_aggregated_bom(
+    bom_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:bom:view"))
+):
+    agg_data = BOMService.calculate_aggregated_bom(db, bom_id)
+    return success_response(data=agg_data)
+
+
+@router.post("/{bom_id}/submit-approval", summary="发起 BOM 会签审批流 (FLOW_PLM_BOM_RELEASE)")
+def submit_bom_approval(
+    bom_id: int,
+    req: BOMApprovalRequest = BOMApprovalRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:bom:edit"))
+):
+    result = BOMService.submit_for_approval(db, bom_id, current_user, req.notes)
+    return success_response(data=result, msg="成功发起《PLM 工程 BOM 会签与发布审批流》")
+
+
+@router.get("/{bom_id}/approval-status", summary="查询/同步 BOM 会签审批流状态")
+def get_bom_approval_status(
+    bom_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:bom:view"))
+):
+    result = BOMService.sync_workflow_status(db, bom_id)
+    return success_response(data=result)
+
+
+@router.post("/{bom_id}/approve-flow", summary="会签审批节点推进 (PASS / REJECT)")
+def approve_bom_flow(
+    bom_id: int,
+    action: str = Query(..., description="动作: PASS (同意推进) 或 REJECT (驳回草稿)"),
+    comment: Optional[str] = Query(None, description="审查签署意见"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:bom:edit"))
+):
+    result = BOMService.approve_node(db, bom_id, current_user, action, comment or "")
+    return success_response(data=result, msg=result.get("msg", "审批操作成功"))
+

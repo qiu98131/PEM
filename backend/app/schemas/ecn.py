@@ -11,6 +11,13 @@ class ECNAffectedItemBase(BaseModel):
     object_id: int
     object_code: str
     object_name: str
+    sort_order: Optional[int] = 1
+    before_content: Optional[str] = None
+    change_mark: Optional[str] = "——"
+    change_places: Optional[str] = "1"
+    after_content: Optional[str] = None
+    change_item_reason: Optional[str] = "设计调整"
+    disposition_req: Optional[str] = "用完为止"
     before_revision: Optional[str] = None
     before_revision_id: Optional[int] = None
     after_revision: Optional[str] = None
@@ -25,6 +32,13 @@ class ECNAffectedItemCreate(ECNAffectedItemBase):
 
 
 class ECNAffectedItemUpdate(BaseModel):
+    sort_order: Optional[int] = None
+    before_content: Optional[str] = None
+    change_mark: Optional[str] = None
+    change_places: Optional[str] = None
+    after_content: Optional[str] = None
+    change_item_reason: Optional[str] = None
+    disposition_req: Optional[str] = None
     after_revision: Optional[str] = None
     after_revision_id: Optional[int] = None
     change_action: Optional[str] = None
@@ -51,6 +65,19 @@ class ECNBase(BaseModel):
     change_reason: str
     urgency_level: Optional[str] = "NORMAL"
     notes: Optional[str] = None
+
+    # 四川杰特现行纸质表单规范字段 (JT/QR（7.5）-J05)
+    doc_form_no: Optional[str] = "JT/QR（7.5）-J05"
+    initiator_dept: Optional[str] = "技术部"
+    distribution_depts: Optional[str] = "质保部、物保部、生计部、总装、综合、金工、技术部、资料室"
+    product_model: Optional[str] = None
+    change_finish_time: Optional[datetime] = None
+    craft_signer: Optional[str] = None
+    quota_signer: Optional[str] = None
+    standard_signer: Optional[str] = None
+    audit_signer: Optional[str] = None
+    approve_signer: Optional[str] = None
+    flow_instance_id: Optional[int] = None
 
 
 class ECNCreate(ECNBase):

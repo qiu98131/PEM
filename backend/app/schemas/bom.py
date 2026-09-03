@@ -10,6 +10,7 @@ class BOMItemBase(BaseModel):
     child_material_id: int
     child_revision_id: Optional[int] = None
     quantity: float = 1.0
+    spare_qty: Optional[float] = 0.0
     unit: Optional[str] = "件"
     position_no: Optional[str] = None
     process_notes: Optional[str] = None
@@ -19,6 +20,19 @@ class BOMItemBase(BaseModel):
 
 class BOMItemCreate(BOMItemBase):
     pass
+
+
+class BOMAddItemRequest(BaseModel):
+    """添加子项请求，支持指定所属父装配节点 (可指定当前顶层整机或整机树下的任意子部件)"""
+    parent_material_id: Optional[int] = None
+    child_material_id: int
+    child_revision_id: Optional[int] = None
+    quantity: float = 1.0
+    spare_qty: Optional[float] = 0.0
+    unit: Optional[str] = "件"
+    position_no: Optional[str] = None
+    process_notes: Optional[str] = None
+
 
 
 class BOMItemOut(BOMItemBase):
@@ -35,14 +49,20 @@ class BOMHeaderBase(BaseModel):
     bom_code: Optional[str] = None
     material_id: int
     item_revision_id: Optional[int] = None
-    bom_type: Optional[str] = "MBOM"
+    bom_type: Optional[str] = "MBOM"  # EBOM, MBOM, PBOM, TYPICAL(典型结构BOM)
     version: Optional[str] = "V1.0"
     status: Optional[str] = "DRAFT"
     is_current_effective: Optional[bool] = False
     effective_from: Optional[datetime] = None
     effective_to: Optional[datetime] = None
     change_order_no: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     notes: Optional[str] = None
+
+
+class BOMApprovalRequest(BaseModel):
+    """BOM 流程审批送审请求"""
+    notes: Optional[str] = ""
 
 
 class BOMHeaderCreate(BOMHeaderBase):

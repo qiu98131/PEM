@@ -18,10 +18,17 @@ from app.models.base import BaseModel
 
 
 class MaterialCategory(str, enum.Enum):
-    PRODUCT = "PRODUCT"        # 压力试验机整机 / 成品
-    SELF_MADE = "SELF_MADE"    # 自制机加件 / 焊接件 / 阀块
-    PURCHASED = "PURCHASED"    # 标准件 / 传感器 / PLC / 电磁阀 / 管接头
-    OUTSOURCED = "OUTSOURCED"  # 外协热处理 / 电镀 / 精密磨加工
+    CP = "CP"                  # 成品 (铭牌型号 / 订单定制整机，如 JT75-300/70, T26039-01)
+    BJ = "BJ"                  # 部件 (装配总成 / 独立部件族，如 JT75.1, ZF.0)
+    LJ = "LJ"                  # 自制件 (按自有图样自制/外协加工零件 / 组焊件，如 JT75.1-1)
+    WG = "WG"                  # 外购件 (直接采购件 / 5位流水，如 SPL16-04, WG-00001)
+    BZ = "BZ"                  # 标准件 (国标/行标通用件，如 GBT70.1-M6X10-8.8)
+
+    # 历史兼容映射
+    PRODUCT = "CP"
+    SELF_MADE = "LJ"
+    PURCHASED = "WG"
+    OUTSOURCED = "LJ"
 
 
 class Material(BaseModel):
@@ -32,11 +39,13 @@ class Material(BaseModel):
     __tablename__ = "mm_plm_item"
 
     code = Column(String(50), unique=True, index=True, nullable=False, comment="物料编码 (Item ID)")
+    norm_code = Column(String(64), index=True, nullable=True, comment="规范化编码 (去斜杠/空格/统一大写，用于快速检索与查重)")
+    sort_code = Column(Integer, default=100, index=True, nullable=False, comment="主数据排序码 (步进10，默认100)")
     name = Column(String(100), index=True, nullable=False, comment="物料名称")
-    category = Column(String(50), default=MaterialCategory.SELF_MADE, comment="类别")
+    category = Column(String(50), default=MaterialCategory.LJ.value, comment="类别 (CP/BJ/LJ/WG/BZ)")
     unit = Column(String(20), default="件", comment="基本计量单位")
     status = Column(Integer, default=1, comment="状态: 1有效 0停用")
-    current_revision_id = Column(Integer, ForeignKey("mm_plm_item_revision.id", use_alter=True, name="fk_item_current_revision"), nullable=True, comment="当前生效的Revision ID")
+    current_revision_id = Column(BigInteger, ForeignKey("mm_plm_item_revision.id", use_alter=True, name="fk_item_current_revision"), nullable=True, comment="当前生效的Revision ID")
     notes = Column(Text, nullable=True, comment="技术说明与备注")
 
     # 关联版本集合
@@ -121,7 +130,7 @@ class ItemRevision(BaseModel):
         UniqueConstraint("item_id", "revision", "is_deleted", name="uq_item_revision"),
     )
 
-    item_id = Column(Integer, ForeignKey("mm_plm_item.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属物料ID")
+    item_id = Column(BigInteger, ForeignKey("mm_plm_item.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属物料ID")
     revision = Column(String(20), default="A", nullable=False, comment="版本标识 (A, B, C, V1.0)")
     lifecycle_state = Column(String(30), default="DRAFT", nullable=False, comment="生命周期: DRAFT, IN_REVIEW, RELEASED, OBSOLETE")
     spec = Column(String(100), nullable=True, comment="规格型号 (如 70MPa DN6 G1/4)")
@@ -129,8 +138,8 @@ class ItemRevision(BaseModel):
     pressure_rating = Column(String(50), nullable=True, comment="耐压等级 (如 70MPa, 100MPa)")
     drawing_no = Column(String(50), nullable=True, comment="图纸编号")
     drawing_url = Column(String(255), nullable=True, comment="图纸存储路径/预览URL")
-    document_id = Column(Integer, ForeignKey("mm_plm_document.id", ondelete="SET NULL"), nullable=True, comment="关联受控图文档ID")
-    doc_revision_id = Column(Integer, ForeignKey("mm_plm_document_revision.id", ondelete="SET NULL"), nullable=True, comment="关联具体图纸版本ID")
+    document_id = Column(BigInteger, ForeignKey("mm_plm_document.id", ondelete="SET NULL"), nullable=True, comment="关联受控图文档ID")
+    doc_revision_id = Column(BigInteger, ForeignKey("mm_plm_document_revision.id", ondelete="SET NULL"), nullable=True, comment="关联具体图纸版本ID")
     supplier_id = Column(BigInteger, ForeignKey("mm_erp_supplier.id", ondelete="SET NULL"), nullable=True, comment="默认优选供应商ID")
     cost_price = Column(Float, default=0.0, comment="标准成本单价")
     safety_stock = Column(Float, default=0.0, comment="安全库存")

@@ -1,10 +1,10 @@
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     Column,
     DateTime,
     Float,
     ForeignKey,
-    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -30,15 +30,16 @@ class BOMHeader(BaseModel):
 
     bom_family_id = Column(String(64), index=True, nullable=False, comment="BOM家族谱系标识 (如 BOM-FAM-VALVE-001)")
     bom_code = Column(String(50), unique=True, index=True, nullable=False, comment="BOM单据编号 (如 BOM-VALVE-001-V1.0)")
-    material_id = Column(Integer, ForeignKey("mm_plm_item.id"), nullable=False, index=True, comment="母件物料ID")
-    item_revision_id = Column(Integer, ForeignKey("mm_plm_item_revision.id"), nullable=True, comment="母件版本ID")
-    bom_type = Column(String(20), default="MBOM", comment="BOM类型: EBOM(工程), MBOM(制造), PBOM(工艺)")
+    material_id = Column(BigInteger, ForeignKey("mm_plm_item.id"), nullable=False, index=True, comment="母件物料ID")
+    item_revision_id = Column(BigInteger, ForeignKey("mm_plm_item_revision.id"), nullable=True, comment="母件版本ID")
+    bom_type = Column(String(20), default="MBOM", comment="BOM类型: EBOM(工程), MBOM(制造), PBOM(工艺), TYPICAL(典型结构)")
     version = Column(String(20), default="V1.0", nullable=False, comment="BOM版本号 (如 V1.0, V2.0)")
     status = Column(String(20), default="DRAFT", comment="状态: DRAFT, IN_REVIEW, RELEASED, OBSOLETE")
     is_current_effective = Column(Boolean, default=False, index=True, comment="是否为家族当前生效版本")
     effective_from = Column(DateTime, nullable=True, comment="生效起始时间")
     effective_to = Column(DateTime, nullable=True, comment="生效截止时间")
     change_order_no = Column(String(50), nullable=True, comment="关联变更单号 (ECO/ECN)")
+    flow_instance_id = Column(BigInteger, index=True, nullable=True, comment="关联工作流审批实例ID")
     notes = Column(Text, nullable=True, comment="改版履历与备注说明")
 
     # 关联
@@ -54,10 +55,11 @@ class BOMItem(BaseModel):
     """
     __tablename__ = "mm_plm_bom_item"
 
-    bom_id = Column(Integer, ForeignKey("mm_plm_bom_header.id"), nullable=False, index=True, comment="所属BOM主表ID")
-    child_material_id = Column(Integer, ForeignKey("mm_plm_item.id"), nullable=False, index=True, comment="子项物料ID")
-    child_revision_id = Column(Integer, ForeignKey("mm_plm_item_revision.id"), nullable=True, comment="子项版本ID")
-    quantity = Column(Float, default=1.0, nullable=False, comment="单机用量定额")
+    bom_id = Column(BigInteger, ForeignKey("mm_plm_bom_header.id"), nullable=False, index=True, comment="所属BOM主表ID")
+    child_material_id = Column(BigInteger, ForeignKey("mm_plm_item.id"), nullable=False, index=True, comment="子项物料ID")
+    child_revision_id = Column(BigInteger, ForeignKey("mm_plm_item_revision.id"), nullable=True, comment="子项版本ID")
+    quantity = Column(Float, default=1.0, nullable=False, comment="单机主用定额 (装配主用数量)")
+    spare_qty = Column(Float, default=0.0, nullable=False, comment="备件数量 (附录B方案一同行登记)")
     unit = Column(String(20), default="件", comment="单位")
     position_no = Column(String(50), nullable=True, comment="工位号/位号/SAP行项目号 (如 0010, A-01)")
     process_notes = Column(String(255), nullable=True, comment="装配工艺注意事项")

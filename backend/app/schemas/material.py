@@ -1,5 +1,5 @@
-from datetime import datetime
-from typing import List, Optional
+﻿from datetime import datetime
+from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -63,8 +63,10 @@ class ItemRevisionOut(ItemRevisionBase):
 
 class MaterialBase(BaseModel):
     code: str
+    norm_code: Optional[str] = None
+    sort_code: Optional[int] = 100
     name: str
-    category: Optional[str] = "SELF_MADE"
+    category: Optional[str] = "LJ"
     unit: Optional[str] = "件"
     status: Optional[int] = 1
     notes: Optional[str] = None
@@ -91,6 +93,8 @@ class MaterialCreate(MaterialBase):
 
 class MaterialUpdate(BaseModel):
     name: Optional[str] = None
+    norm_code: Optional[str] = None
+    sort_code: Optional[int] = None
     category: Optional[str] = None
     unit: Optional[str] = None
     status: Optional[int] = None
@@ -161,9 +165,42 @@ class MaterialOut(MaterialBase):
     model_config = ConfigDict(from_attributes=True)
 
 
-class MaterialDetailOut(MaterialOut):
-    revisions: List[ItemRevisionOut] = []
-
-
 class MaterialPageResult(PageResult[MaterialOut]):
     pass
+
+
+class MaterialCodeValidateRequest(BaseModel):
+    code: str
+    category: str
+    item_id: Optional[int] = None
+
+
+class MaterialCodeValidateResponse(BaseModel):
+    is_valid: bool
+    msg: str
+    norm_code: str
+    meta: Optional[Dict[str, Any]] = None
+
+
+class StandardCodeFormatRequest(BaseModel):
+    standard_no: str
+    spec: str
+    grade_or_material: str
+
+
+class WhereUsedItemOut(BaseModel):
+    """BOM使用清单反查行 (Where-Used)"""
+    bom_id: int
+    bom_code: str
+    bom_family_id: str
+    parent_material_id: int
+    parent_code: str
+    parent_name: str
+    parent_category: str
+    parent_revision: str
+    position_no: Optional[str] = None
+    quantity: float
+    spare_qty: float
+    unit: str
+    process_notes: Optional[str] = None
+    is_substitute: bool

@@ -52,3 +52,8 @@ Desktop.ini
 # Uploads
 backend/app/uploads/*
 !backend/app/uploads/.gitkeep
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Reference Materials (Local only)
+参考资料/

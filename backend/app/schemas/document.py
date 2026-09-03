@@ -13,7 +13,11 @@ class DocumentRevisionBase(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    cad_drawing_type: Optional[str] = "PART_DRAWING"
     preview_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
     notes: Optional[str] = None
@@ -29,7 +33,11 @@ class DocumentRevisionUpdate(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = None
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = None
+    cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     notes: Optional[str] = None
 
@@ -63,7 +71,11 @@ class DocumentCreate(DocumentBase):
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    cad_drawing_type: Optional[str] = "PART_DRAWING"
     preview_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
 
@@ -79,7 +91,11 @@ class DocumentUpdate(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = None
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = None
+    cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
 
 
@@ -92,6 +108,9 @@ class DocumentReviseRequest(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = None
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = None
+    cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
 
 
@@ -99,6 +118,11 @@ class DocumentReleaseRequest(BaseModel):
     """图文档发布请求"""
     effective_date: Optional[datetime] = None
     change_order_no: Optional[str] = None
+
+
+class DocumentApprovalRequest(BaseModel):
+    """发起图文档会签与发布审批流请求"""
+    notes: Optional[str] = None
 
 
 class DocumentOut(DocumentBase):
@@ -112,7 +136,11 @@ class DocumentOut(DocumentBase):
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    cad_drawing_type: Optional[str] = "PART_DRAWING"
     preview_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
     created_at: datetime
