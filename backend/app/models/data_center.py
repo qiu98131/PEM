@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.models.base import BaseModel
@@ -78,7 +78,7 @@ class Dataset(BaseModel):
 
     name = Column(String(100), nullable=False, comment="数据集名称")
     code = Column(String(50), unique=True, index=True, nullable=False, comment="数据集唯一编码")
-    data_source_id = Column(Integer, ForeignKey("mm_base_data_source.id", ondelete="CASCADE"), nullable=False, index=True, comment="关联数据源ID")
+    data_source_id = Column(BigInteger, ForeignKey("mm_base_data_source.id", ondelete="CASCADE"), nullable=False, index=True, comment="关联数据源ID")
     sql_script = Column(Text, nullable=False, comment="SQL 查询语句")
     params_config = Column(JSON, nullable=True, comment="动态参数配置: [{name, type, default, desc}]")
     fields_config = Column(JSON, nullable=True, comment="抽取字段元数据配置: [{field, title, type}]")
@@ -98,7 +98,7 @@ class DataServiceApi(BaseModel):
     code = Column(String(50), unique=True, index=True, nullable=False, comment="接口编码")
     path = Column(String(200), unique=True, index=True, nullable=False, comment="API 访问路径，如 /api/v1/data-service/pressure-stats")
     method = Column(String(10), default="GET", comment="HTTP 方法: GET, POST")
-    dataset_id = Column(Integer, ForeignKey("mm_base_dataset.id", ondelete="CASCADE"), nullable=False, index=True, comment="关联数据集ID")
+    dataset_id = Column(BigInteger, ForeignKey("mm_base_dataset.id", ondelete="CASCADE"), nullable=False, index=True, comment="关联数据集ID")
     auth_type = Column(String(20), default="JWT", comment="鉴权类型: JWT, PUBLIC, APP_KEY")
     rate_limit = Column(Integer, default=100, comment="每分钟限流次数")
     status = Column(Integer, default=1, comment="状态: 1已发布 0已停用")
