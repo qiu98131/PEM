@@ -9,7 +9,7 @@ from alembic import context
 # 将后端目录加入路径
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-# 导入全部业务模型以供 autogenerate 检测
+import app.models  # noqa: F401
 from app.core.config import settings
 from app.core.database import Base
 
