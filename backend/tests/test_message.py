@@ -13,7 +13,7 @@ def test_message_center_full_workflow(client, admin_headers):
     }
     res_pub = client.post("/api/v1/messages/publish", json=msg_payload, headers=admin_headers)
     assert res_pub.status_code == 200
-    pub_data = res_pub.json()
+    pub_data = res_pub.json()["data"]
     assert pub_data["id"] is not None
     assert pub_data["title"] == msg_payload["title"]
     message_id = pub_data["id"]
@@ -21,14 +21,14 @@ def test_message_center_full_workflow(client, admin_headers):
     # 2. 查询当前用户未读消息数量
     res_unread = client.get("/api/v1/messages/my/unread-count", headers=admin_headers)
     assert res_unread.status_code == 200
-    unread_data = res_unread.json()
+    unread_data = res_unread.json()["data"]
     assert "unread_count" in unread_data
     assert unread_data["unread_count"] >= 1
 
     # 3. 分页查询个人收件箱
     res_inbox = client.get("/api/v1/messages/my?page=1&size=20", headers=admin_headers)
     assert res_inbox.status_code == 200
-    inbox_data = res_inbox.json()
+    inbox_data = res_inbox.json()["data"]
     assert isinstance(inbox_data["items"], list)
     assert inbox_data["total"] >= 1
     user_msg = inbox_data["items"][0]
@@ -47,7 +47,7 @@ def test_message_center_full_workflow(client, admin_headers):
     # 6. 管理员查看发布历史
     res_admin_page = client.get("/api/v1/messages/admin/page?page=1&size=20", headers=admin_headers)
     assert res_admin_page.status_code == 200
-    admin_page_data = res_admin_page.json()
+    admin_page_data = res_admin_page.json()["data"]
     assert admin_page_data["total"] >= 1
     assert any(m["id"] == message_id for m in admin_page_data["items"])
 

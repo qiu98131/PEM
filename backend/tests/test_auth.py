@@ -34,7 +34,8 @@ def test_admin_access_management_routes(client, admin_headers):
     """测试管理员持有最高权限可正常访问所有管理路由"""
     res_users = client.get("/api/v1/users?page=1&size=5", headers=admin_headers)
     assert res_users.status_code == 200
-    assert "items" in res_users.json()
+    assert res_users.json()["code"] == 0
+    assert "items" in res_users.json()["data"]
 
     res_org = client.get("/api/v1/organizes/tree", headers=admin_headers)
     assert res_org.status_code == 200
@@ -152,4 +153,49 @@ def test_non_admin_roles_module_access_matrix(client):
     assert client.get("/api/v1/documents", headers=h_qc).status_code == 200
     assert client.get("/api/v1/ecn", headers=h_qc).status_code == 200
     assert client.get("/api/v1/pressure-tests", headers=h_qc).status_code == 200
+
+
+def test_settings_fail_fast_and_postgresql_enforcement(monkeypatch):
+    """
+    配置安全性与 Fail-fast 规则自动化断言：
+    1. 缺少 SECRET_KEY 或长度小于 32 字符时，拒绝启动并抛出 ValidationError
+    2. 缺少 DATABASE_URL 或使用 SQLite 时，坚决拒绝启动
+    3. 缺少钉钉应用凭证时，拒绝启动
+    杜绝可运行硬编码默认值回潮。
+    """
+    import pytest
+    from pydantic import ValidationError
+
+    from app.core.config import Settings
+
+    # 1. 模拟 SECRET_KEY 长度不足 32 字符被拦截
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(
+            _env_file=None,
+            SECRET_KEY="short_insecure_key",
+            DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+            DINGTALK_APP_KEY="key",
+            DINGTALK_APP_SECRET="secret",
+            DINGTALK_AGENT_ID="123",
+            DINGTALK_CORP_ID="corp"
+        )
+    assert "SECRET_KEY 长度至少为 32 个字符" in str(exc_info.value)
+
+    # 2. 模拟使用 SQLite 连接串被强制拦截
+    with pytest.raises(ValidationError) as exc_info_sqlite:
+        Settings(
+            _env_file=None,
+            SECRET_KEY="a" * 32,
+            DATABASE_URL="sqlite:///./test.db",
+            DINGTALK_APP_KEY="key",
+            DINGTALK_APP_SECRET="secret",
+            DINGTALK_AGENT_ID="123",
+            DINGTALK_CORP_ID="corp"
+        )
+    assert "严禁使用 SQLite" in str(exc_info_sqlite.value)
+
+    # 3. 模拟缺少必填项抛出 ValidationError
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
 
