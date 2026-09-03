@@ -8,11 +8,7 @@ from app.core.deps import get_current_user, require_permission
 from app.core.response import success_response
 from app.models.user import User
 from app.schemas.message import (
-    AdminMessagePageResult,
     MessageCreate,
-    MessageOut,
-    UnreadCountOut,
-    UserMessagePageResult,
 )
 from app.services.message_service import message_service
 
@@ -20,7 +16,7 @@ router = APIRouter(prefix="/messages", tags=["系统底座-消息通知中心"])
 
 
 # ==================== 1. 员工个人收件箱端点 ====================
-@router.get("/my", response_model=UserMessagePageResult, summary="分页获取个人收件箱消息")
+@router.get("/my", summary="分页获取个人收件箱消息")
 def get_my_messages(
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(20, ge=1, le=100, description="每页条数"),
@@ -31,7 +27,7 @@ def get_my_messages(
     current_user: User = Depends(get_current_user)
 ):
     """获取当前登录用户的站内消息列表"""
-    return message_service.get_user_messages_page(
+    data = message_service.get_user_messages_page(
         db=db,
         user_id=current_user.id,
         page=page,
@@ -40,16 +36,17 @@ def get_my_messages(
         msg_type=msg_type,
         keyword=keyword
     )
+    return success_response(data=data)
 
 
-@router.get("/my/unread-count", response_model=UnreadCountOut, summary="获取当前用户未读消息总数")
+@router.get("/my/unread-count", summary="获取当前用户未读消息总数")
 def get_unread_count(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     """获取未读消息总数（供顶部导航栏铃铛未读数展示）"""
     cnt = message_service.get_user_unread_count(db, current_user.id)
-    return {"unread_count": cnt}
+    return success_response(data={"unread_count": cnt})
 
 
 @router.put("/my/{user_message_id}/read", summary="标记单条消息为已读")
@@ -85,7 +82,7 @@ def delete_my_message(
 
 
 # ==================== 2. 管理员消息发布与监控端点 ====================
-@router.get("/admin/page", response_model=AdminMessagePageResult, summary="管理员查看全站消息发送历史")
+@router.get("/admin/page", summary="管理员查看全站消息发送历史")
 def get_admin_messages(
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(20, ge=1, le=100, description="每页条数"),
@@ -95,16 +92,17 @@ def get_admin_messages(
     current_user: User = Depends(require_permission("system:message:view"))
 ):
     """管理员查看消息发布记录与已读率统计"""
-    return message_service.get_admin_messages_page(
+    data = message_service.get_admin_messages_page(
         db=db,
         page=page,
         size=size,
         msg_type=msg_type,
         keyword=keyword
     )
+    return success_response(data=data)
 
 
-@router.post("/publish", response_model=MessageOut, summary="发布新消息/全员公告/定向通知")
+@router.post("/publish", summary="发布新消息/全员公告/定向通知")
 async def publish_message(
     data: MessageCreate,
     db: Session = Depends(get_db),
@@ -117,7 +115,7 @@ async def publish_message(
         sender_id=current_user.id,
         sender_name=current_user.name or current_user.username
     )
-    return msg
+    return success_response(data=msg, msg="消息发布成功")
 
 
 @router.delete("/admin/{message_id}", summary="管理员撤回/删除消息")

@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.models.base import BaseModel
@@ -8,12 +8,12 @@ class Organize(BaseModel):
     """组织架构（支持多级公司、分公司、部门、车间）"""
     __tablename__ = "mm_base_organize"
 
-    parent_id = Column(Integer, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), nullable=True, index=True)
+    parent_id = Column(BigInteger, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), nullable=True, index=True)
     name = Column(String(100), nullable=False, comment="组织名称")
     code = Column(String(50), unique=True, index=True, nullable=False, comment="组织编码")
     category = Column(String(30), default="DEPARTMENT", comment="类型: COMPANY(公司), DEPARTMENT(部门), WORKSHOP(车间)")
     manager_name = Column(String(50), nullable=True, comment="负责人姓名")
-    manager_id = Column(Integer, nullable=True, comment="负责人用户ID")
+    manager_id = Column(BigInteger, nullable=True, comment="负责人用户ID")
     sort_order = Column(Integer, default=0, comment="排序号")
     dingtalk_dept_id = Column(String(50), nullable=True, index=True, comment="关联钉钉部门ID")
     dingtalk_parent_id = Column(String(50), nullable=True, comment="关联钉钉父部门ID")
@@ -33,7 +33,7 @@ class Position(BaseModel):
     """岗位管理"""
     __tablename__ = "mm_base_position"
 
-    organize_id = Column(Integer, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), nullable=True, index=True, comment="所属组织/部门")
+    organize_id = Column(BigInteger, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), nullable=True, index=True, comment="所属组织/部门")
     name = Column(String(100), nullable=False, comment="岗位名称")
     code = Column(String(50), unique=True, index=True, nullable=False, comment="岗位编码")
     category = Column(String(50), default="技术类", comment="岗位分类: 高管类, 技术类, 生产类, 质检类, 销售类, 职能类")
@@ -73,8 +73,8 @@ class UserRole(BaseModel):
     """用户与角色多对多关联"""
     __tablename__ = "mm_base_user_role"
 
-    user_id = Column(Integer, ForeignKey("mm_base_user.id", ondelete="CASCADE"), nullable=False, index=True)
-    role_id = Column(Integer, ForeignKey("mm_base_role.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(BigInteger, ForeignKey("mm_base_user.id", ondelete="CASCADE"), nullable=False, index=True)
+    role_id = Column(BigInteger, ForeignKey("mm_base_role.id", ondelete="CASCADE"), nullable=False, index=True)
 
     role = relationship("Role", back_populates="user_roles")
     user = relationship("User", back_populates="user_roles")

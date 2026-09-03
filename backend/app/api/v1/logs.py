@@ -9,19 +9,13 @@ from app.core.deps import require_permission
 from app.core.exceptions import BasePlatformException
 from app.core.response import success_response
 from app.models.user import User
-from app.schemas.log import (
-    LoginLogPageResult,
-    LogStatsOut,
-    OperationLogOut,
-    OperationLogPageResult,
-)
 from app.services.log_service import log_service
 
 router = APIRouter(prefix="/logs", tags=["系统底座-日志与审计"])
 
 
 # ==================== 1. 业务操作日志接口 ====================
-@router.get("/operations", response_model=OperationLogPageResult, summary="多维分页查询操作日志")
+@router.get("/operations", summary="多维分页查询操作日志")
 def get_operations(
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(20, ge=1, le=200, description="每页条数"),
@@ -36,7 +30,7 @@ def get_operations(
     current_user: User = Depends(require_permission("system:log:view"))
 ):
     """多维分页查询业务操作日志"""
-    return log_service.get_operations_page(
+    data = log_service.get_operations_page(
         db=db,
         page=page,
         size=size,
@@ -48,9 +42,10 @@ def get_operations(
         start_time=start_time,
         end_time=end_time
     )
+    return success_response(data=data)
 
 
-@router.get("/operations/{log_id}", response_model=OperationLogOut, summary="获取操作日志详情")
+@router.get("/operations/{log_id}", summary="获取操作日志详情")
 def get_operation_by_id(
     log_id: int,
     db: Session = Depends(get_db),
@@ -59,7 +54,7 @@ def get_operation_by_id(
     """获取指定操作日志详情（查看完整请求与响应内容）"""
     try:
         data = log_service.get_operation_by_id(db, log_id)
-        return data
+        return success_response(data=data)
     except ValueError as e:
         raise BasePlatformException(10030, str(e))
 
@@ -86,7 +81,7 @@ def clear_operations(
 
 
 # ==================== 2. 登录与安全日志接口 ====================
-@router.get("/logins", response_model=LoginLogPageResult, summary="分页查询系统登录日志")
+@router.get("/logins", summary="分页查询系统登录日志")
 def get_logins(
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(20, ge=1, le=200, description="每页条数"),
@@ -99,7 +94,7 @@ def get_logins(
     current_user: User = Depends(require_permission("system:log:view"))
 ):
     """分页查询系统登录与免登审计日志"""
-    return log_service.get_logins_page(
+    data = log_service.get_logins_page(
         db=db,
         page=page,
         size=size,
@@ -109,6 +104,7 @@ def get_logins(
         start_time=start_time,
         end_time=end_time
     )
+    return success_response(data=data)
 
 
 @router.post("/logins/batch-delete", summary="批量删除登录日志")
@@ -133,11 +129,11 @@ def clear_logins(
 
 
 # ==================== 3. 统计看板汇总 ====================
-@router.get("/stats", response_model=LogStatsOut, summary="获取今日日志统计指标")
+@router.get("/stats", summary="获取今日日志统计指标")
 def get_log_stats(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:log:view"))
 ):
     """获取今日操作与登录指标统计"""
     data = log_service.get_log_stats(db)
-    return data
+    return success_response(data=data)

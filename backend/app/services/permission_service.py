@@ -377,7 +377,7 @@ class PermissionService:
         db.add_all([b_msg_view, b_msg_add, b_msg_del])
 
         # 2.8 数据中心管理
-        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=28)
+        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/datacenter", component="DataCenterView", icon="Coin", sort_order=28)
         db.add(m_datacenter)
         db.flush()
         b_dt_view = Permission(parent_id=m_datacenter.id, name="查看数据建模与表结构", code="system:datacenter:view", type="BUTTON", sort_order=1)
