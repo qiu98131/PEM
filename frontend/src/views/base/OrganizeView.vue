@@ -3,34 +3,58 @@
     <!-- 顶部概览指标统计卡片 -->
     <div class="stat-grid">
       <div class="stat-card">
-        <div class="stat-icon org-bg"><el-icon><OfficeBuilding /></el-icon></div>
+        <div class="stat-icon org-bg">
+          <el-icon><OfficeBuilding /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">组织与部门数</div>
-          <div class="stat-val">{{ syncStats.total_orgs || 0 }} <span class="stat-sub">个层级</span></div>
+          <div class="stat-label">
+            组织与部门数
+          </div>
+          <div class="stat-val">
+            {{ syncStats.total_orgs || 0 }} <span class="stat-sub">个层级</span>
+          </div>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon user-bg"><el-icon><User /></el-icon></div>
+        <div class="stat-icon user-bg">
+          <el-icon><User /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">企业员工总数</div>
-          <div class="stat-val">{{ syncStats.total_users || 0 }} <span class="stat-sub">人</span></div>
+          <div class="stat-label">
+            企业员工总数
+          </div>
+          <div class="stat-val">
+            {{ syncStats.total_users || 0 }} <span class="stat-sub">人</span>
+          </div>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon pos-bg"><el-icon><Suitcase /></el-icon></div>
+        <div class="stat-icon pos-bg">
+          <el-icon><Suitcase /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">岗位字典数</div>
-          <div class="stat-val">{{ syncStats.total_positions || 0 }} <span class="stat-sub">类</span></div>
+          <div class="stat-label">
+            岗位字典数
+          </div>
+          <div class="stat-val">
+            {{ syncStats.total_positions || 0 }} <span class="stat-sub">类</span>
+          </div>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon dd-bg"><el-icon><Connection /></el-icon></div>
+        <div class="stat-icon dd-bg">
+          <el-icon><Connection /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">钉钉通讯录绑定率</div>
-          <div class="stat-val dd-val">{{ syncStats.user_sync_rate || 0 }}% <span class="stat-sub">({{ syncStats.dd_synced_users || 0 }}/{{ syncStats.total_users || 0 }}人)</span></div>
+          <div class="stat-label">
+            钉钉通讯录绑定率
+          </div>
+          <div class="stat-val dd-val">
+            {{ syncStats.user_sync_rate || 0 }}% <span class="stat-sub">({{ syncStats.dd_synced_users || 0 }}/{{ syncStats.total_users || 0 }}人)</span>
+          </div>
         </div>
       </div>
     </div>
@@ -45,13 +69,29 @@
             <span>组织机构</span>
           </div>
           <div class="tree-actions">
-            <el-tooltip content="新增根组织/公司" placement="top">
-              <el-button type="primary" link size="small" @click="handleCreateOrg(null)">
+            <el-tooltip
+              content="新增根组织/公司"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                link
+                size="small"
+                @click="handleCreateOrg(null)"
+              >
                 <el-icon><Plus /></el-icon>
               </el-button>
             </el-tooltip>
-            <el-tooltip content="刷新树" placement="top">
-              <el-button type="primary" link size="small" @click="fetchOrgTree">
+            <el-tooltip
+              content="刷新树"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                link
+                size="small"
+                @click="fetchOrgTree"
+              >
                 <el-icon><Refresh /></el-icon>
               </el-button>
             </el-tooltip>
@@ -78,8 +118,8 @@
               default-expand-all
               highlight-current
               :filter-node-method="filterNode"
-              @node-click="handleOrgNodeClick"
               class="jnpf-org-tree"
+              @node-click="handleOrgNodeClick"
             >
               <template #default="{ node, data }">
                 <div class="custom-tree-node">
@@ -89,15 +129,31 @@
                       <el-icon v-else-if="data.category === 'WORKSHOP'"><Box /></el-icon>
                       <el-icon v-else><Folder /></el-icon>
                     </span>
-                    <span class="node-label" :class="{ 'is-company': data.category === 'COMPANY' }">
+                    <span
+                      class="node-label"
+                      :class="{ 'is-company': data.category === 'COMPANY' }"
+                    >
                       {{ data.name }}
                     </span>
-                    <span v-if="data.user_count > 0" class="node-badge">{{ data.user_count }}</span>
+                    <span
+                      v-if="data.user_count > 0"
+                      class="node-badge"
+                    >{{ data.user_count }}</span>
                   </div>
 
-                  <div class="node-hover-tools" @click.stop>
-                    <el-dropdown trigger="click" @command="(cmd: string) => handleOrgAction(cmd, data)">
-                      <el-button link size="small" class="more-btn">
+                  <div
+                    class="node-hover-tools"
+                    @click.stop
+                  >
+                    <el-dropdown
+                      trigger="click"
+                      @command="(cmd: string) => handleOrgAction(cmd, data)"
+                    >
+                      <el-button
+                        link
+                        size="small"
+                        class="more-btn"
+                      >
                         <el-icon><MoreFilled /></el-icon>
                       </el-button>
                       <template #dropdown>
@@ -108,7 +164,10 @@
                           <el-dropdown-item command="edit">
                             <el-icon><Edit /></el-icon>编辑部门
                           </el-dropdown-item>
-                          <el-dropdown-item command="delete" style="color: #f56c6c;">
+                          <el-dropdown-item
+                            command="delete"
+                            style="color: #f56c6c;"
+                          >
                             <el-icon><Delete /></el-icon>删除部门
                           </el-dropdown-item>
                         </el-dropdown-menu>
@@ -121,7 +180,10 @@
           </el-scrollbar>
         </div>
 
-        <div class="tree-footer" @click="clearOrgFilter">
+        <div
+          class="tree-footer"
+          @click="clearOrgFilter"
+        >
           <el-icon><Compass /></el-icon>
           <span>查看全部组织员工 ({{ syncStats.total_users || 0 }})</span>
         </div>
@@ -129,9 +191,15 @@
 
       <!-- 右侧：多功能业务选项卡 Tabs -->
       <div class="tabs-main">
-        <el-tabs v-model="activeTab" class="jnpf-tabs">
+        <el-tabs
+          v-model="activeTab"
+          class="jnpf-tabs"
+        >
           <!-- Tab 1: 员工与用户管理 -->
-          <el-tab-pane label="👥 员工与用户管理" name="users">
+          <el-tab-pane
+            label="👥 员工与用户管理"
+            name="users"
+          >
             <!-- 筛选与搜索工具条 -->
             <div class="toolbar-box">
               <div class="filter-row">
@@ -184,11 +252,20 @@
                   style="width: 110px;"
                   @change="fetchUsers"
                 >
-                  <el-option label="启用" :value="true" />
-                  <el-option label="停用" :value="false" />
+                  <el-option
+                    label="启用"
+                    :value="true"
+                  />
+                  <el-option
+                    label="停用"
+                    :value="false"
+                  />
                 </el-select>
 
-                <el-button type="primary" @click="fetchUsers">
+                <el-button
+                  type="primary"
+                  @click="fetchUsers"
+                >
                   <el-icon><Search /></el-icon> 查询
                 </el-button>
                 <el-button @click="resetUserQuery">
@@ -197,13 +274,28 @@
               </div>
 
               <div class="action-row">
-                <el-button type="primary" @click="handleCreateUser">
+                <el-button
+                  v-permission="['system:user:add']"
+                  type="primary"
+                  @click="handleCreateUser"
+                >
                   <el-icon><Plus /></el-icon> 新增员工
                 </el-button>
-                <el-button type="success" :loading="syncing" @click="triggerDingTalkSync(false)">
+                <el-button
+                  v-permission="['system:user:add']"
+                  type="success"
+                  :loading="syncing"
+                  @click="triggerDingTalkSync(false)"
+                >
                   <el-icon><Connection /></el-icon> 从钉钉同步通讯录
                 </el-button>
-                <el-tag v-if="selectedOrg" type="info" closable @close="clearOrgFilter" class="current-org-tag">
+                <el-tag
+                  v-if="selectedOrg"
+                  type="info"
+                  closable
+                  class="current-org-tag"
+                  @close="clearOrgFilter"
+                >
                   当前组织: <b>{{ selectedOrg.name }}</b>
                 </el-tag>
               </div>
@@ -211,17 +303,24 @@
 
             <!-- 员工表格 -->
             <el-table
-              :data="usersList"
               v-loading="loadingUsers"
+              :data="usersList"
               border
               stripe
               style="width: 100%;"
               class="jnpf-table"
             >
-              <el-table-column label="员工姓名" min-width="160">
+              <el-table-column
+                label="员工姓名"
+                min-width="160"
+              >
                 <template #default="{ row }">
                   <div class="user-cell">
-                    <el-avatar :size="32" :src="row.avatar" class="user-avatar">
+                    <el-avatar
+                      :size="32"
+                      :src="row.avatar"
+                      class="user-avatar"
+                    >
                       {{ row.name ? row.name.charAt(0) : 'U' }}
                     </el-avatar>
                     <div class="user-info-text">
@@ -232,22 +331,39 @@
                 </template>
               </el-table-column>
 
-              <el-table-column prop="organize_name" label="所属部门 / 组织" min-width="170">
+              <el-table-column
+                prop="organize_name"
+                label="所属部门 / 组织"
+                min-width="170"
+              >
                 <template #default="{ row }">
-                  <el-tag size="small" effect="plain" type="primary">
-                    <el-icon style="margin-right: 3px;"><Folder /></el-icon>
+                  <el-tag
+                    size="small"
+                    effect="plain"
+                    type="primary"
+                  >
+                    <el-icon style="margin-right: 3px;">
+                      <Folder />
+                    </el-icon>
                     {{ row.organize_name || '未分配' }}
                   </el-tag>
                 </template>
               </el-table-column>
 
-              <el-table-column prop="position_name" label="岗位职级" min-width="150">
+              <el-table-column
+                prop="position_name"
+                label="岗位职级"
+                min-width="150"
+              >
                 <template #default="{ row }">
                   <span style="font-weight: 500; color: #606266;">{{ row.position_name || '-' }}</span>
                 </template>
               </el-table-column>
 
-              <el-table-column label="系统角色" min-width="140">
+              <el-table-column
+                label="系统角色"
+                min-width="140"
+              >
                 <template #default="{ row }">
                   <el-tag
                     v-for="r in row.role_names"
@@ -261,26 +377,47 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="联系方式" min-width="160">
+              <el-table-column
+                label="联系方式"
+                min-width="160"
+              >
                 <template #default="{ row }">
                   <div style="font-size: 12px; line-height: 1.4;">
                     <div><el-icon><Phone /></el-icon> {{ row.mobile || '-' }}</div>
-                    <div v-if="row.email" style="color: #909399;"><el-icon><Message /></el-icon> {{ row.email }}</div>
+                    <div
+                      v-if="row.email"
+                      style="color: #909399;"
+                    >
+                      <el-icon><Message /></el-icon> {{ row.email }}
+                    </div>
                   </div>
                 </template>
               </el-table-column>
 
-              <el-table-column label="钉钉关联" min-width="150">
+              <el-table-column
+                label="钉钉关联"
+                min-width="150"
+              >
                 <template #default="{ row }">
-                  <div v-if="row.dingtalk_userid" class="dd-bound-badge">
-                    <span class="dd-dot"></span>
+                  <div
+                    v-if="row.dingtalk_userid"
+                    class="dd-bound-badge"
+                  >
+                    <span class="dd-dot" />
                     <span class="dd-uid">{{ row.dingtalk_userid }}</span>
                   </div>
-                  <span v-else style="color: #c0c4cc; font-size: 12px;">未关联</span>
+                  <span
+                    v-else
+                    style="color: #c0c4cc; font-size: 12px;"
+                  >未关联</span>
                 </template>
               </el-table-column>
 
-              <el-table-column label="账号状态" width="100" align="center">
+              <el-table-column
+                label="账号状态"
+                width="100"
+                align="center"
+              >
                 <template #default="{ row }">
                   <el-switch
                     v-model="row.is_active"
@@ -291,15 +428,38 @@
                 </template>
               </el-table-column>
 
-              <el-table-column label="操作" width="180" fixed="right" align="center">
+              <el-table-column
+                label="操作"
+                width="180"
+                fixed="right"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="handleEditUser(row)">
+                  <el-button
+                    v-permission="['system:user:edit']"
+                    type="primary"
+                    link
+                    size="small"
+                    @click="handleEditUser(row)"
+                  >
                     <el-icon><Edit /></el-icon> 编辑
                   </el-button>
-                  <el-button type="warning" link size="small" @click="handleResetPassword(row)">
+                  <el-button
+                    v-permission="['system:user:edit']"
+                    type="warning"
+                    link
+                    size="small"
+                    @click="handleResetPassword(row)"
+                  >
                     <el-icon><Key /></el-icon> 重置密码
                   </el-button>
-                  <el-button type="danger" link size="small" @click="handleDeleteUser(row)">
+                  <el-button
+                    v-permission="['system:user:delete']"
+                    type="danger"
+                    link
+                    size="small"
+                    @click="handleDeleteUser(row)"
+                  >
                     <el-icon><Delete /></el-icon> 删除
                   </el-button>
                 </template>
@@ -321,9 +481,15 @@
           </el-tab-pane>
 
           <!-- Tab 2: 部门与组织架构 -->
-          <el-tab-pane label="🏢 部门架构管理" name="departments">
+          <el-tab-pane
+            label="🏢 部门架构管理"
+            name="departments"
+          >
             <div class="tab-toolbar">
-              <el-button type="primary" @click="handleCreateOrg(null)">
+              <el-button
+                type="primary"
+                @click="handleCreateOrg(null)"
+              >
                 <el-icon><Plus /></el-icon> 新增顶级公司/部门
               </el-button>
               <el-button @click="fetchOrgTree">
@@ -338,35 +504,84 @@
               default-expand-all
               style="width: 100%;"
             >
-              <el-table-column prop="name" label="组织/部门名称" min-width="220" />
-              <el-table-column prop="code" label="组织编码" width="160" />
-              <el-table-column prop="category" label="类型" width="120" align="center">
+              <el-table-column
+                prop="name"
+                label="组织/部门名称"
+                min-width="220"
+              />
+              <el-table-column
+                prop="code"
+                label="组织编码"
+                width="160"
+              />
+              <el-table-column
+                prop="category"
+                label="类型"
+                width="120"
+                align="center"
+              >
                 <template #default="{ row }">
                   <el-tag :type="row.category === 'COMPANY' ? 'danger' : (row.category === 'WORKSHOP' ? 'warning' : 'primary')">
                     {{ row.category === 'COMPANY' ? '公司/总部' : (row.category === 'WORKSHOP' ? '车间班组' : '职能部门') }}
                   </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="manager_name" label="负责人" width="130" />
-              <el-table-column prop="dingtalk_dept_id" label="钉钉部门ID" width="140">
+              <el-table-column
+                prop="manager_name"
+                label="负责人"
+                width="130"
+              />
+              <el-table-column
+                prop="dingtalk_dept_id"
+                label="钉钉部门ID"
+                width="140"
+              >
                 <template #default="{ row }">
                   <span style="font-family: monospace; color: #67c23a;">{{ row.dingtalk_dept_id || '-' }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="user_count" label="员工人数" width="100" align="center">
+              <el-table-column
+                prop="user_count"
+                label="员工人数"
+                width="100"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-badge :value="row.user_count" class="item-badge" type="primary" />
+                  <el-badge
+                    :value="row.user_count"
+                    class="item-badge"
+                    type="primary"
+                  />
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="220" align="center">
+              <el-table-column
+                label="操作"
+                width="220"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="handleCreateOrg(row.id)">
+                  <el-button
+                    type="primary"
+                    link
+                    size="small"
+                    @click="handleCreateOrg(row.id)"
+                  >
                     <el-icon><Plus /></el-icon> 添加子级
                   </el-button>
-                  <el-button type="warning" link size="small" @click="handleEditOrg(row)">
+                  <el-button
+                    type="warning"
+                    link
+                    size="small"
+                    @click="handleEditOrg(row)"
+                  >
                     <el-icon><Edit /></el-icon> 编辑
                   </el-button>
-                  <el-button type="danger" link size="small" @click="handleDeleteOrg(row)">
+                  <el-button
+                    type="danger"
+                    link
+                    size="small"
+                    @click="handleDeleteOrg(row)"
+                  >
                     <el-icon><Delete /></el-icon> 删除
                   </el-button>
                 </template>
@@ -375,9 +590,15 @@
           </el-tab-pane>
 
           <!-- Tab 3: 岗位职级管理 -->
-          <el-tab-pane label="💼 岗位字典管理" name="positions">
+          <el-tab-pane
+            label="💼 岗位字典管理"
+            name="positions"
+          >
             <div class="tab-toolbar">
-              <el-button type="primary" @click="handleCreatePos">
+              <el-button
+                type="primary"
+                @click="handleCreatePos"
+              >
                 <el-icon><Plus /></el-icon> 新增岗位
               </el-button>
               <el-button @click="fetchPositions">
@@ -385,27 +606,75 @@
               </el-button>
             </div>
 
-            <el-table :data="positionsList" border stripe style="width: 100%;">
-              <el-table-column prop="id" label="ID" width="70" align="center" />
-              <el-table-column prop="name" label="岗位名称" min-width="180">
+            <el-table
+              :data="positionsList"
+              border
+              stripe
+              style="width: 100%;"
+            >
+              <el-table-column
+                prop="id"
+                label="ID"
+                width="70"
+                align="center"
+              />
+              <el-table-column
+                prop="name"
+                label="岗位名称"
+                min-width="180"
+              >
                 <template #default="{ row }">
                   <span style="font-weight: 600;">{{ row.name }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="code" label="岗位编码" width="160" />
-              <el-table-column prop="organize_name" label="所属组织" min-width="160" />
-              <el-table-column prop="category" label="分类" width="120" align="center">
+              <el-table-column
+                prop="code"
+                label="岗位编码"
+                width="160"
+              />
+              <el-table-column
+                prop="organize_name"
+                label="所属组织"
+                min-width="160"
+              />
+              <el-table-column
+                prop="category"
+                label="分类"
+                width="120"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-tag effect="plain">{{ row.category || '技术类' }}</el-tag>
+                  <el-tag effect="plain">
+                    {{ row.category || '技术类' }}
+                  </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="user_count" label="任职人数" width="100" align="center" />
-              <el-table-column label="操作" width="160" align="center">
+              <el-table-column
+                prop="user_count"
+                label="任职人数"
+                width="100"
+                align="center"
+              />
+              <el-table-column
+                label="操作"
+                width="160"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="handleEditPos(row)">
+                  <el-button
+                    type="primary"
+                    link
+                    size="small"
+                    @click="handleEditPos(row)"
+                  >
                     <el-icon><Edit /></el-icon> 编辑
                   </el-button>
-                  <el-button type="danger" link size="small" @click="handleDeletePos(row)">
+                  <el-button
+                    type="danger"
+                    link
+                    size="small"
+                    @click="handleDeletePos(row)"
+                  >
                     <el-icon><Delete /></el-icon> 删除
                   </el-button>
                 </template>
@@ -414,9 +683,15 @@
           </el-tab-pane>
 
           <!-- Tab 4: 角色与权限 -->
-          <el-tab-pane label="🛡️ 系统角色体系" name="roles">
+          <el-tab-pane
+            label="🛡️ 系统角色体系"
+            name="roles"
+          >
             <div class="tab-toolbar">
-              <el-button type="primary" @click="handleCreateRole">
+              <el-button
+                type="primary"
+                @click="handleCreateRole"
+              >
                 <el-icon><Plus /></el-icon> 新增角色
               </el-button>
               <el-button @click="fetchRoles">
@@ -424,22 +699,68 @@
               </el-button>
             </div>
 
-            <el-table :data="rolesList" border stripe style="width: 100%;">
-              <el-table-column prop="id" label="ID" width="70" align="center" />
-              <el-table-column prop="name" label="角色名称" width="160">
+            <el-table
+              :data="rolesList"
+              border
+              stripe
+              style="width: 100%;"
+            >
+              <el-table-column
+                prop="id"
+                label="ID"
+                width="70"
+                align="center"
+              />
+              <el-table-column
+                prop="name"
+                label="角色名称"
+                width="160"
+              >
                 <template #default="{ row }">
-                  <el-tag :type="getRoleTagType(row.code)" effect="dark">{{ row.name }}</el-tag>
+                  <el-tag
+                    :type="getRoleTagType(row.code)"
+                    effect="dark"
+                  >
+                    {{ row.name }}
+                  </el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="code" label="角色代码" width="140" />
-              <el-table-column prop="description" label="角色权限描述" min-width="260" />
-              <el-table-column prop="user_count" label="关联用户数" width="110" align="center" />
-              <el-table-column label="操作" width="160" align="center">
+              <el-table-column
+                prop="code"
+                label="角色代码"
+                width="140"
+              />
+              <el-table-column
+                prop="description"
+                label="角色权限描述"
+                min-width="260"
+              />
+              <el-table-column
+                prop="user_count"
+                label="关联用户数"
+                width="110"
+                align="center"
+              />
+              <el-table-column
+                label="操作"
+                width="160"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="handleEditRole(row)">
+                  <el-button
+                    type="primary"
+                    link
+                    size="small"
+                    @click="handleEditRole(row)"
+                  >
                     <el-icon><Edit /></el-icon> 编辑
                   </el-button>
-                  <el-button type="danger" link size="small" @click="handleDeleteRole(row)">
+                  <el-button
+                    type="danger"
+                    link
+                    size="small"
+                    @click="handleDeleteRole(row)"
+                  >
                     <el-icon><Delete /></el-icon> 删除
                   </el-button>
                 </template>
@@ -448,13 +769,21 @@
           </el-tab-pane>
 
           <!-- Tab 5: 钉钉通讯录同步中心 -->
-          <el-tab-pane label="📱 钉钉通讯录同步中心" name="dingtalk_sync">
+          <el-tab-pane
+            label="📱 钉钉通讯录同步中心"
+            name="dingtalk_sync"
+          >
             <div class="dd-sync-container">
-              <el-card shadow="never" class="sync-card">
+              <el-card
+                shadow="never"
+                class="sync-card"
+              >
                 <template #header>
                   <div class="card-header">
                     <span>⚡ 钉钉企业通讯录全量/增量双向同步</span>
-                    <el-tag type="success">官方 TopAPI v2</el-tag>
+                    <el-tag type="success">
+                      官方 TopAPI v2
+                    </el-tag>
                   </div>
                 </template>
 
@@ -490,7 +819,12 @@
               </el-card>
 
               <!-- 同步历史结果卡片 -->
-              <el-card v-if="lastSyncResult" shadow="never" class="sync-card" style="margin-top: 16px;">
+              <el-card
+                v-if="lastSyncResult"
+                shadow="never"
+                class="sync-card"
+                style="margin-top: 16px;"
+              >
                 <template #header>
                   <div class="card-header">
                     <span>📋 最近一次同步明细与诊断</span>
@@ -500,18 +834,42 @@
                   </div>
                 </template>
 
-                <el-descriptions :column="3" border>
-                  <el-descriptions-item label="拉取部门总数">{{ lastSyncResult.dept_total }} 个</el-descriptions-item>
-                  <el-descriptions-item label="新增部门">{{ lastSyncResult.dept_added }} 个</el-descriptions-item>
-                  <el-descriptions-item label="更新部门">{{ lastSyncResult.dept_updated }} 个</el-descriptions-item>
-                  <el-descriptions-item label="拉取员工总数">{{ lastSyncResult.user_total }} 人</el-descriptions-item>
-                  <el-descriptions-item label="新增员工">{{ lastSyncResult.user_added }} 人</el-descriptions-item>
-                  <el-descriptions-item label="更新员工">{{ lastSyncResult.user_updated }} 人</el-descriptions-item>
+                <el-descriptions
+                  :column="3"
+                  border
+                >
+                  <el-descriptions-item label="拉取部门总数">
+                    {{ lastSyncResult.dept_total }} 个
+                  </el-descriptions-item>
+                  <el-descriptions-item label="新增部门">
+                    {{ lastSyncResult.dept_added }} 个
+                  </el-descriptions-item>
+                  <el-descriptions-item label="更新部门">
+                    {{ lastSyncResult.dept_updated }} 个
+                  </el-descriptions-item>
+                  <el-descriptions-item label="拉取员工总数">
+                    {{ lastSyncResult.user_total }} 人
+                  </el-descriptions-item>
+                  <el-descriptions-item label="新增员工">
+                    {{ lastSyncResult.user_added }} 人
+                  </el-descriptions-item>
+                  <el-descriptions-item label="更新员工">
+                    {{ lastSyncResult.user_updated }} 人
+                  </el-descriptions-item>
                 </el-descriptions>
 
-                <div v-if="lastSyncResult.details && lastSyncResult.details.length > 0" class="sync-logs">
-                  <div class="log-title">详细日志:</div>
-                  <div v-for="(log, idx) in lastSyncResult.details" :key="idx" class="log-item">
+                <div
+                  v-if="lastSyncResult.details && lastSyncResult.details.length > 0"
+                  class="sync-logs"
+                >
+                  <div class="log-title">
+                    详细日志:
+                  </div>
+                  <div
+                    v-for="(log, idx) in lastSyncResult.details"
+                    :key="idx"
+                    class="log-item"
+                  >
                     • {{ log }}
                   </div>
                 </div>
@@ -529,16 +887,37 @@
       size="560px"
       direction="rtl"
     >
-      <el-form :model="userForm" label-width="110px" :rules="userFormRules" ref="userFormRef">
-        <el-form-item label="工号 / 登录名" prop="username">
-          <el-input v-model="userForm.username" :disabled="isEditUser" placeholder="如 admin, E001" />
+      <el-form
+        ref="userFormRef"
+        :model="userForm"
+        label-width="110px"
+        :rules="userFormRules"
+      >
+        <el-form-item
+          label="工号 / 登录名"
+          prop="username"
+        >
+          <el-input
+            v-model="userForm.username"
+            :disabled="isEditUser"
+            placeholder="如 admin, E001"
+          />
         </el-form-item>
 
-        <el-form-item label="真实姓名" prop="name">
-          <el-input v-model="userForm.name" placeholder="请输入员工姓名" />
+        <el-form-item
+          label="真实姓名"
+          prop="name"
+        >
+          <el-input
+            v-model="userForm.name"
+            placeholder="请输入员工姓名"
+          />
         </el-form-item>
 
-        <el-form-item label="所属组织/部门" prop="organize_id">
+        <el-form-item
+          label="所属组织/部门"
+          prop="organize_id"
+        >
           <el-tree-select
             v-model="userForm.organize_id"
             :data="orgTreeData"
@@ -549,8 +928,16 @@
           />
         </el-form-item>
 
-        <el-form-item label="所属岗位" prop="position_id">
-          <el-select v-model="userForm.position_id" placeholder="请选择岗位" clearable style="width: 100%;">
+        <el-form-item
+          label="所属岗位"
+          prop="position_id"
+        >
+          <el-select
+            v-model="userForm.position_id"
+            placeholder="请选择岗位"
+            clearable
+            style="width: 100%;"
+          >
             <el-option
               v-for="p in positionsList"
               :key="p.id"
@@ -560,8 +947,16 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="系统角色" prop="role_ids">
-          <el-select v-model="userForm.role_ids" multiple placeholder="请选择角色" style="width: 100%;">
+        <el-form-item
+          label="系统角色"
+          prop="role_ids"
+        >
+          <el-select
+            v-model="userForm.role_ids"
+            multiple
+            placeholder="请选择角色"
+            style="width: 100%;"
+          >
             <el-option
               v-for="r in rolesList"
               :key="r.id"
@@ -571,42 +966,90 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item label="手机号码" prop="mobile">
-          <el-input v-model="userForm.mobile" placeholder="用于钉钉通讯录匹配与验证" />
+        <el-form-item
+          label="手机号码"
+          prop="mobile"
+        >
+          <el-input
+            v-model="userForm.mobile"
+            placeholder="用于钉钉通讯录匹配与验证"
+          />
         </el-form-item>
 
-        <el-form-item label="电子邮箱" prop="email">
-          <el-input v-model="userForm.email" placeholder="如 user@company.com" />
+        <el-form-item
+          label="电子邮箱"
+          prop="email"
+        >
+          <el-input
+            v-model="userForm.email"
+            placeholder="如 user@company.com"
+          />
         </el-form-item>
 
         <el-form-item label="性别">
           <el-radio-group v-model="userForm.gender">
-            <el-radio :label="1">男</el-radio>
-            <el-radio :label="2">女</el-radio>
+            <el-radio :label="1">
+              男
+            </el-radio>
+            <el-radio :label="2">
+              女
+            </el-radio>
           </el-radio-group>
         </el-form-item>
 
-        <el-form-item label="钉钉 UserID" prop="dingtalk_userid">
-          <el-input v-model="userForm.dingtalk_userid" placeholder="钉钉员工唯一标识 (免登必填)" />
+        <el-form-item
+          label="钉钉 UserID"
+          prop="dingtalk_userid"
+        >
+          <el-input
+            v-model="userForm.dingtalk_userid"
+            placeholder="钉钉员工唯一标识 (免登必填)"
+          />
         </el-form-item>
 
-        <el-form-item v-if="!isEditUser" label="初始登录密码" prop="password">
-          <el-input v-model="userForm.password" placeholder="留空默认为 123456" type="password" show-password />
+        <el-form-item
+          v-if="!isEditUser"
+          label="初始登录密码"
+          prop="password"
+        >
+          <el-input
+            v-model="userForm.password"
+            placeholder="留空默认为 123456"
+            type="password"
+            show-password
+          />
         </el-form-item>
 
         <el-form-item label="账号状态">
-          <el-switch v-model="userForm.is_active" active-text="启用" inactive-text="停用" />
+          <el-switch
+            v-model="userForm.is_active"
+            active-text="启用"
+            inactive-text="停用"
+          />
         </el-form-item>
 
         <el-form-item label="备注说明">
-          <el-input v-model="userForm.notes" type="textarea" :rows="2" placeholder="工作职责或说明" />
+          <el-input
+            v-model="userForm.notes"
+            type="textarea"
+            :rows="2"
+            placeholder="工作职责或说明"
+          />
         </el-form-item>
       </el-form>
 
       <template #footer>
         <div style="flex: auto">
-          <el-button @click="userDrawerVisible = false">取消</el-button>
-          <el-button type="primary" :loading="savingUser" @click="submitUserForm">保存员工</el-button>
+          <el-button @click="userDrawerVisible = false">
+            取消
+          </el-button>
+          <el-button
+            type="primary"
+            :loading="savingUser"
+            @click="submitUserForm"
+          >
+            保存员工
+          </el-button>
         </div>
       </template>
     </el-drawer>
@@ -617,7 +1060,12 @@
       :title="isEditOrg ? '编辑组织/部门' : '新增组织/部门'"
       width="520px"
     >
-      <el-form :model="orgForm" label-width="110px" :rules="orgFormRules" ref="orgFormRef">
+      <el-form
+        ref="orgFormRef"
+        :model="orgForm"
+        label-width="110px"
+        :rules="orgFormRules"
+      >
         <el-form-item label="上级组织">
           <el-tree-select
             v-model="orgForm.parent_id"
@@ -630,42 +1078,91 @@
           />
         </el-form-item>
 
-        <el-form-item label="组织名称" prop="name">
-          <el-input v-model="orgForm.name" placeholder="如 技术研发中心" />
+        <el-form-item
+          label="组织名称"
+          prop="name"
+        >
+          <el-input
+            v-model="orgForm.name"
+            placeholder="如 技术研发中心"
+          />
         </el-form-item>
 
-        <el-form-item label="组织编码" prop="code">
-          <el-input v-model="orgForm.code" placeholder="如 DEPT_RD" />
+        <el-form-item
+          label="组织编码"
+          prop="code"
+        >
+          <el-input
+            v-model="orgForm.code"
+            placeholder="如 DEPT_RD"
+          />
         </el-form-item>
 
-        <el-form-item label="组织类型" prop="category">
-          <el-select v-model="orgForm.category" style="width: 100%;">
-            <el-option label="公司 / 集团总部" value="COMPANY" />
-            <el-option label="职能部门" value="DEPARTMENT" />
-            <el-option label="生产车间 / 班组" value="WORKSHOP" />
+        <el-form-item
+          label="组织类型"
+          prop="category"
+        >
+          <el-select
+            v-model="orgForm.category"
+            style="width: 100%;"
+          >
+            <el-option
+              label="公司 / 集团总部"
+              value="COMPANY"
+            />
+            <el-option
+              label="职能部门"
+              value="DEPARTMENT"
+            />
+            <el-option
+              label="生产车间 / 班组"
+              value="WORKSHOP"
+            />
           </el-select>
         </el-form-item>
 
         <el-form-item label="负责人姓名">
-          <el-input v-model="orgForm.manager_name" placeholder="如 张工" />
+          <el-input
+            v-model="orgForm.manager_name"
+            placeholder="如 张工"
+          />
         </el-form-item>
 
         <el-form-item label="钉钉部门ID">
-          <el-input v-model="orgForm.dingtalk_dept_id" placeholder="钉钉后台对应部门ID" />
+          <el-input
+            v-model="orgForm.dingtalk_dept_id"
+            placeholder="钉钉后台对应部门ID"
+          />
         </el-form-item>
 
         <el-form-item label="排序号">
-          <el-input-number v-model="orgForm.sort_order" :min="0" :max="999" />
+          <el-input-number
+            v-model="orgForm.sort_order"
+            :min="0"
+            :max="999"
+          />
         </el-form-item>
 
         <el-form-item label="备注说明">
-          <el-input v-model="orgForm.notes" type="textarea" :rows="2" />
+          <el-input
+            v-model="orgForm.notes"
+            type="textarea"
+            :rows="2"
+          />
         </el-form-item>
       </el-form>
 
       <template #footer>
-        <el-button @click="orgDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingOrg" @click="submitOrgForm">确定保存</el-button>
+        <el-button @click="orgDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="savingOrg"
+          @click="submitOrgForm"
+        >
+          确定保存
+        </el-button>
       </template>
     </el-dialog>
 
@@ -675,12 +1172,27 @@
       :title="isEditPos ? '编辑岗位' : '新增岗位'"
       width="480px"
     >
-      <el-form :model="posForm" label-width="100px">
-        <el-form-item label="岗位名称" required>
-          <el-input v-model="posForm.name" placeholder="如 PLC电气工程师" />
+      <el-form
+        :model="posForm"
+        label-width="100px"
+      >
+        <el-form-item
+          label="岗位名称"
+          required
+        >
+          <el-input
+            v-model="posForm.name"
+            placeholder="如 PLC电气工程师"
+          />
         </el-form-item>
-        <el-form-item label="岗位编码" required>
-          <el-input v-model="posForm.code" placeholder="如 POS_PLC_ENG" />
+        <el-form-item
+          label="岗位编码"
+          required
+        >
+          <el-input
+            v-model="posForm.code"
+            placeholder="如 POS_PLC_ENG"
+          />
         </el-form-item>
         <el-form-item label="所属部门">
           <el-tree-select
@@ -693,22 +1205,54 @@
           />
         </el-form-item>
         <el-form-item label="岗位分类">
-          <el-select v-model="posForm.category" style="width: 100%;">
-            <el-option label="高管类" value="高管类" />
-            <el-option label="技术类" value="技术类" />
-            <el-option label="生产类" value="生产类" />
-            <el-option label="质检类" value="质检类" />
-            <el-option label="销售类" value="销售类" />
-            <el-option label="职能类" value="职能类" />
+          <el-select
+            v-model="posForm.category"
+            style="width: 100%;"
+          >
+            <el-option
+              label="高管类"
+              value="高管类"
+            />
+            <el-option
+              label="技术类"
+              value="技术类"
+            />
+            <el-option
+              label="生产类"
+              value="生产类"
+            />
+            <el-option
+              label="质检类"
+              value="质检类"
+            />
+            <el-option
+              label="销售类"
+              value="销售类"
+            />
+            <el-option
+              label="职能类"
+              value="职能类"
+            />
           </el-select>
         </el-form-item>
         <el-form-item label="排序号">
-          <el-input-number v-model="posForm.sort_order" :min="0" />
+          <el-input-number
+            v-model="posForm.sort_order"
+            :min="0"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="posDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingPos" @click="submitPosForm">保存岗位</el-button>
+        <el-button @click="posDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="savingPos"
+          @click="submitPosForm"
+        >
+          保存岗位
+        </el-button>
       </template>
     </el-dialog>
 
@@ -718,23 +1262,55 @@
       :title="isEditRole ? '编辑角色' : '新增角色'"
       width="480px"
     >
-      <el-form :model="roleForm" label-width="100px" ref="roleFormRef">
-        <el-form-item label="角色名称" required>
-          <el-input v-model="roleForm.name" placeholder="如 车间操作工" />
+      <el-form
+        ref="roleFormRef"
+        :model="roleForm"
+        label-width="100px"
+      >
+        <el-form-item
+          label="角色名称"
+          required
+        >
+          <el-input
+            v-model="roleForm.name"
+            placeholder="如 车间操作工"
+          />
         </el-form-item>
-        <el-form-item label="角色代码" required>
-          <el-input v-model="roleForm.code" placeholder="如 OPERATOR" />
+        <el-form-item
+          label="角色代码"
+          required
+        >
+          <el-input
+            v-model="roleForm.code"
+            placeholder="如 OPERATOR"
+          />
         </el-form-item>
         <el-form-item label="权限描述">
-          <el-input v-model="roleForm.description" type="textarea" :rows="3" placeholder="描述该角色所具备的菜单与业务权限" />
+          <el-input
+            v-model="roleForm.description"
+            type="textarea"
+            :rows="3"
+            placeholder="描述该角色所具备的菜单与业务权限"
+          />
         </el-form-item>
         <el-form-item label="排序号">
-          <el-input-number v-model="roleForm.sort_order" :min="0" />
+          <el-input-number
+            v-model="roleForm.sort_order"
+            :min="0"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="roleDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingRole" @click="submitRoleForm">保存角色</el-button>
+        <el-button @click="roleDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="savingRole"
+          @click="submitRoleForm"
+        >
+          保存角色
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -849,6 +1425,8 @@ const roleForm = reactive({
   id: 0,
   name: '',
   code: '',
+  description: '',
+  sort_order: 0
 })
 
 // ==================== 数据获取逻辑 ====================

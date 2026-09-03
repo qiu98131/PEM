@@ -2,12 +2,21 @@
   <div class="jnpf-layout">
     <el-container class="layout-container">
       <!-- 1. 左侧经典工业导航侧边栏 -->
-      <el-aside :width="isCollapse ? '64px' : '230px'" class="layout-aside">
-        <div class="brand-logo" :class="{ 'collapsed': isCollapse }">
+      <el-aside
+        :width="isCollapse ? '64px' : '230px'"
+        class="layout-aside"
+      >
+        <div
+          class="brand-logo"
+          :class="{ 'collapsed': isCollapse }"
+        >
           <div class="logo-icon">
             <el-icon><Operation /></el-icon>
           </div>
-          <span v-show="!isCollapse" class="logo-text">制造管理系统</span>
+          <span
+            v-show="!isCollapse"
+            class="logo-text"
+          >制造管理系统</span>
         </div>
 
         <el-scrollbar class="menu-scrollbar">
@@ -21,137 +30,81 @@
             text-color="#c0c4cc"
             active-text-color="#409eff"
           >
-            <el-menu-item index="/">
-              <el-icon><DataBoard /></el-icon>
-              <template #title>生产控制工作台</template>
-            </el-menu-item>
+            <template
+              v-for="item in displayMenus"
+              :key="item.path || item.id"
+            >
+              <!-- 目录节点 (含子菜单) -->
+              <el-sub-menu
+                v-if="item.children && item.children.length > 0"
+                :index="item.path || String(item.id)"
+              >
+                <template #title>
+                  <el-icon><component :is="resolveIcon(item.icon)" /></el-icon>
+                  <span>{{ item.name }}</span>
+                </template>
+                <el-menu-item
+                  v-for="sub in item.children"
+                  :key="sub.path || sub.id"
+                  :index="sub.path"
+                >
+                  <el-icon><component :is="resolveIcon(sub.icon)" /></el-icon>
+                  <template #title>
+                    {{ sub.name }}
+                  </template>
+                </el-menu-item>
+              </el-sub-menu>
 
-            <el-sub-menu index="base">
-              <template #title>
-                <el-icon><Management /></el-icon>
-                <span>系统底座管理</span>
-              </template>
-              <el-menu-item index="/organize">
-                <el-icon><OfficeBuilding /></el-icon>
-                <span>组织与用户管理</span>
+              <!-- 单级菜单节点 -->
+              <el-menu-item
+                v-else
+                :index="item.path || '/'"
+              >
+                <el-icon><component :is="resolveIcon(item.icon)" /></el-icon>
+                <template #title>
+                  {{ item.name }}
+                </template>
               </el-menu-item>
-              <el-menu-item index="/role-permission">
-                <el-icon><Lock /></el-icon>
-                <span>角色与权限管理</span>
-              </el-menu-item>
-              <el-menu-item index="/dictionaries">
-                <el-icon><Notebook /></el-icon>
-                <span>数据字典管理</span>
-              </el-menu-item>
-              <el-menu-item index="/codegen">
-                <el-icon><Cpu /></el-icon>
-                <span>代码生成器</span>
-              </el-menu-item>
-              <el-menu-item index="/form-designer">
-                <el-icon><DocumentChecked /></el-icon>
-                <span>动态表单设计器</span>
-              </el-menu-item>
-              <el-menu-item index="/workflow">
-                <el-icon><Operation /></el-icon>
-                <span>工作流引擎 (流程设计)</span>
-              </el-menu-item>
-              <el-menu-item index="/workflow/tasks">
-                <el-icon><List /></el-icon>
-                <span>流程审批工作台</span>
-              </el-menu-item>
-              <el-menu-item index="/logs">
-                <el-icon><DocumentCopy /></el-icon>
-                <span>系统操作日志</span>
-              </el-menu-item>
-              <el-menu-item index="/messages">
-                <el-icon><Bell /></el-icon>
-                <span>消息通知中心</span>
-              </el-menu-item>
-              <el-menu-item index="/datacenter">
-                <el-icon><Coin /></el-icon>
-                <span>数据中心 (PostgreSQL)</span>
-              </el-menu-item>
-              <el-menu-item index="/settings">
-                <el-icon><Setting /></el-icon>
-                <span>平台与钉钉设置</span>
-              </el-menu-item>
-            </el-sub-menu>
-
-            <el-sub-menu index="plm">
-              <template #title>
-                <el-icon><Box /></el-icon>
-                <span>PLM 研发工程</span>
-              </template>
-              <el-menu-item index="/materials">
-                <el-icon><Document /></el-icon>
-                <span>主物料与版本字典</span>
-              </el-menu-item>
-              <el-menu-item index="/documents">
-                <el-icon><Files /></el-icon>
-                <span>图文档一等对象管理</span>
-              </el-menu-item>
-              <el-menu-item index="/bom-designer">
-                <el-icon><Share /></el-icon>
-                <span>多级 BOM 树与谱系</span>
-              </el-menu-item>
-              <el-menu-item index="/ecn">
-                <el-icon><Tickets /></el-icon>
-                <span>工程变更管理 (ECN)</span>
-              </el-menu-item>
-            </el-sub-menu>
-
-            <el-sub-menu index="erp">
-              <template #title>
-                <el-icon><Tickets /></el-icon>
-                <span>ERP 计划与销售</span>
-              </template>
-              <el-menu-item index="/projects">
-                <el-icon><Folder /></el-icon>
-                <span>项目立项与销售订单</span>
-              </el-menu-item>
-              <el-menu-item index="/partners">
-                <el-icon><OfficeBuilding /></el-icon>
-                <span>业务伙伴与仓库主档</span>
-              </el-menu-item>
-              <el-menu-item index="/work-orders">
-                <el-icon><List /></el-icon>
-                <span>生产工单管理</span>
-              </el-menu-item>
-            </el-sub-menu>
-
-            <el-sub-menu index="mes">
-              <template #title>
-                <el-icon><TrendCharts /></el-icon>
-                <span>MES 车间与质检</span>
-              </template>
-              <el-menu-item index="/mobile-report">
-                <el-icon><Cellphone /></el-icon>
-                <span>工位移动扫码报工</span>
-              </el-menu-item>
-              <el-menu-item index="/pressure-test">
-                <el-icon><Compass /></el-icon>
-                <span>PLC 打压曲线与测试</span>
-              </el-menu-item>
-            </el-sub-menu>
+            </template>
           </el-menu>
         </el-scrollbar>
 
-        <div class="aside-footer" @click="toggleCollapse">
+        <div
+          class="aside-footer"
+          @click="toggleCollapse"
+        >
           <el-icon><component :is="isCollapse ? 'Expand' : 'Fold'" /></el-icon>
-          <span v-show="!isCollapse" class="collapse-text">收起侧边栏</span>
+          <span
+            v-show="!isCollapse"
+            class="collapse-text"
+          >收起侧边栏</span>
         </div>
       </el-aside>
 
       <!-- 2. 右侧主体容器 -->
       <el-container class="main-container">
         <!-- 顶栏 Header -->
-        <el-header height="52px" class="layout-header">
+        <el-header
+          height="52px"
+          class="layout-header"
+        >
           <div class="header-left">
-            <el-button link class="collapse-btn" @click="toggleCollapse">
-              <el-icon :size="18"><component :is="isCollapse ? 'Expand' : 'Fold'" /></el-icon>
+            <el-button
+              link
+              class="collapse-btn"
+              @click="toggleCollapse"
+            >
+              <el-icon :size="18">
+                <component :is="isCollapse ? 'Expand' : 'Fold'" />
+              </el-icon>
             </el-button>
-            <el-breadcrumb separator="/" class="header-breadcrumb">
-              <el-breadcrumb-item :to="{ path: '/' }">平台底座</el-breadcrumb-item>
+            <el-breadcrumb
+              separator="/"
+              class="header-breadcrumb"
+            >
+              <el-breadcrumb-item :to="{ path: '/' }">
+                平台底座
+              </el-breadcrumb-item>
               <el-breadcrumb-item>{{ currentRouteTitle }}</el-breadcrumb-item>
             </el-breadcrumb>
           </div>
@@ -164,33 +117,61 @@
               class="dingtalk-badge"
               round
             >
-              <span class="status-dot" :class="{ 'online': authStore.isDingTalk }"></span>
+              <span
+                class="status-dot"
+                :class="{ 'online': authStore.isDingTalk }"
+              />
               {{ authStore.isDingTalk ? '钉钉免登在线' : '外部浏览器访问' }}
             </el-tag>
 
             <!-- 消息通知中心快捷入口与未读红点 -->
-            <el-badge :value="unreadMsgCount" :max="99" :hidden="unreadMsgCount === 0" class="msg-bell-badge">
-              <el-button circle class="msg-bell-btn" title="消息通知中心" @click="router.push('/messages')">
-                <el-icon :size="16"><Bell /></el-icon>
+            <el-badge
+              :value="unreadMsgCount"
+              :max="99"
+              :hidden="unreadMsgCount === 0"
+              class="msg-bell-badge"
+            >
+              <el-button
+                circle
+                class="msg-bell-btn"
+                title="消息通知中心"
+                @click="router.push('/messages')"
+              >
+                <el-icon :size="16">
+                  <Bell />
+                </el-icon>
               </el-button>
             </el-badge>
 
             <!-- 数据库标识 -->
-            <el-tag type="warning" effect="plain" class="db-badge" round>
+            <el-tag
+              type="warning"
+              effect="plain"
+              class="db-badge"
+              round
+            >
               🐘 PostgreSQL 16
             </el-tag>
 
             <!-- 用户信息下拉菜单 -->
-            <el-dropdown trigger="click" @command="handleUserCommand">
+            <el-dropdown
+              trigger="click"
+              @command="handleUserCommand"
+            >
               <div class="user-profile">
-                <el-avatar :size="30" :src="authStore.user?.avatar">
+                <el-avatar
+                  :size="30"
+                  :src="authStore.user?.avatar"
+                >
                   {{ authStore.user?.name ? authStore.user.name.charAt(0) : 'U' }}
                 </el-avatar>
                 <div class="user-meta">
                   <span class="user-name">{{ authStore.user?.name || '工程师' }}</span>
                   <span class="user-dept">{{ authStore.user?.department || '技术研发中心' }}</span>
                 </div>
-                <el-icon class="dropdown-icon"><ArrowDown /></el-icon>
+                <el-icon class="dropdown-icon">
+                  <ArrowDown />
+                </el-icon>
               </div>
 
               <template #dropdown>
@@ -201,7 +182,10 @@
                   <el-dropdown-item disabled>
                     <el-icon><OfficeBuilding /></el-icon>角色: {{ authStore.user?.role || 'ADMIN' }}
                   </el-dropdown-item>
-                  <el-dropdown-item divided command="organize">
+                  <el-dropdown-item
+                    divided
+                    command="organize"
+                  >
                     <el-icon><OfficeBuilding /></el-icon>组织与用户管理
                   </el-dropdown-item>
                   <el-dropdown-item command="role-permission">
@@ -210,7 +194,10 @@
                   <el-dropdown-item command="settings">
                     <el-icon><Setting /></el-icon>系统设置
                   </el-dropdown-item>
-                  <el-dropdown-item command="logout" style="color: #f56c6c;">
+                  <el-dropdown-item
+                    command="logout"
+                    style="color: #f56c6c;"
+                  >
                     <el-icon><SwitchButton /></el-icon>退出登录
                   </el-dropdown-item>
                 </el-dropdown-menu>
@@ -242,7 +229,10 @@
         <!-- 4. 主内容视口 Main Content -->
         <el-main class="layout-main">
           <router-view v-slot="{ Component }">
-            <transition name="fade-transform" mode="out-in">
+            <transition
+              name="fade-transform"
+              mode="out-in"
+            >
               <component :is="Component" />
             </transition>
           </router-view>
@@ -253,15 +243,105 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+
+const resolveIcon = (iconName?: string) => {
+  if (iconName && (ElementPlusIconsVue as any)[iconName]) {
+    return (ElementPlusIconsVue as any)[iconName]
+  }
+  return ElementPlusIconsVue.Menu
+}
+
+// 静态兜底菜单（当用户尚未加载权限或离线缓存缺失时安全兜底）
+const defaultMenuTree = [
+  {
+    id: 'dash',
+    name: '生产控制工作台',
+    type: 'MENU',
+    path: '/',
+    icon: 'DataBoard',
+    children: []
+  },
+  {
+    id: 'base',
+    name: '系统底座管理',
+    type: 'DIR',
+    path: 'base',
+    icon: 'Management',
+    children: [
+      { id: 'org', name: '组织与用户管理', type: 'MENU', path: '/organize', icon: 'OfficeBuilding' },
+      { id: 'role', name: '角色与权限管理', type: 'MENU', path: '/role-permission', icon: 'Lock' },
+      { id: 'dict', name: '数据字典管理', type: 'MENU', path: '/dictionaries', icon: 'Notebook' },
+      { id: 'gen', name: '代码生成器', type: 'MENU', path: '/codegen', icon: 'Cpu' },
+      { id: 'form', name: '动态表单设计器', type: 'MENU', path: '/form-designer', icon: 'DocumentChecked' },
+      { id: 'flow', name: '工作流引擎', type: 'MENU', path: '/workflow', icon: 'Operation' },
+      { id: 'flow-tasks', name: '流程审批工作台', type: 'MENU', path: '/workflow/tasks', icon: 'List' },
+      { id: 'log', name: '系统操作日志', type: 'MENU', path: '/logs', icon: 'DocumentCopy' },
+      { id: 'msg', name: '消息通知中心', type: 'MENU', path: '/messages', icon: 'Bell' },
+      { id: 'dc', name: '数据中心', type: 'MENU', path: '/datacenter', icon: 'Coin' },
+      { id: 'set', name: '平台与钉钉设置', type: 'MENU', path: '/settings', icon: 'Setting' }
+    ]
+  },
+  {
+    id: 'plm',
+    name: 'PLM 研发工程',
+    type: 'DIR',
+    path: 'plm',
+    icon: 'Box',
+    children: [
+      { id: 'mat', name: '主物料与版本字典', type: 'MENU', path: '/materials', icon: 'Document' },
+      { id: 'doc', name: '图文档一等对象管理', type: 'MENU', path: '/documents', icon: 'Files' },
+      { id: 'bom', name: '多级 BOM 树与谱系', type: 'MENU', path: '/bom-designer', icon: 'Share' },
+      { id: 'ecn', name: '工程变更管理', type: 'MENU', path: '/ecn', icon: 'Tickets' }
+    ]
+  },
+  {
+    id: 'erp',
+    name: 'ERP 计划与销售',
+    type: 'DIR',
+    path: 'erp',
+    icon: 'Tickets',
+    children: [
+      { id: 'proj', name: '项目立项与销售订单', type: 'MENU', path: '/projects', icon: 'Folder' },
+      { id: 'partner', name: '业务伙伴与仓库主档', type: 'MENU', path: '/partners', icon: 'OfficeBuilding' },
+      { id: 'wo', name: '生产工单管理', type: 'MENU', path: '/work-orders', icon: 'List' }
+    ]
+  },
+  {
+    id: 'mes',
+    name: 'MES 车间与质检',
+    type: 'DIR',
+    path: 'mes',
+    icon: 'TrendCharts',
+    children: [
+      { id: 'scan', name: '工位移动扫码报工', type: 'MENU', path: '/mobile-report', icon: 'Cellphone' },
+      { id: 'ptest', name: 'PLC 打压曲线与测试', type: 'MENU', path: '/pressure-test', icon: 'Compass' }
+    ]
+  }
+]
+
+const displayMenus = computed(() => {
+  if (authStore.menus && authStore.menus.length > 0) {
+    return authStore.menus
+  }
+  return defaultMenuTree
+})
+
+onMounted(() => {
+  if (authStore.user?.id) {
+    authStore.fetchUserPermissions(authStore.user.id)
+  }
+  fetchUnreadCount()
+})
 
 const isCollapse = ref(false)
 const unreadMsgCount = ref(0)

@@ -337,5 +337,70 @@ export const PRESET_FLOW_TEMPLATES = [
         { id: 'l4', from: 'node_workshop_lead', fromPort: 'right', to: 'node_end', toPort: 'left', label: '执行完毕' }
       ]
     }
+  },
+  {
+    process_code: 'FLOW_PLM_DOC_RELEASE',
+    process_name: 'PLM 图文档会签与发布审批流',
+    category: 'PLM',
+    form_code: 'FORM_PLM_DOC_RELEASE',
+    form_name: 'PLM 图文档发布审批单',
+    description: '规范 SolidWorks 与 CAXA 图纸入库发行，经设计编制、工艺与标准化审查、技术部主管批准后自动解锁发布并物理归档',
+    version: 'V1.0',
+    icon: 'Files',
+    status: 'PUBLISHED',
+    flow_schema: {
+      type: 'GRAPH',
+      nodes: [
+        {
+          id: 'node_start',
+          name: '设计员编制送审',
+          type: 'START',
+          x: 120,
+          y: 240,
+          properties: { initiatorType: 'ALL' }
+        },
+        {
+          id: 'node_review_craft',
+          name: '工艺与标准化审查',
+          type: 'APPROVER',
+          x: 420,
+          y: 240,
+          properties: {
+            approverType: 'ROLE',
+            roleCode: 'ENGINEER',
+            approvalMode: 'ANY',
+            enableComment: true,
+            commentRequired: false
+          }
+        },
+        {
+          id: 'node_approve_lead',
+          name: '技术部主管批准发布',
+          type: 'APPROVER',
+          x: 760,
+          y: 240,
+          properties: {
+            approverType: 'ROLE',
+            roleCode: 'ADMIN',
+            approvalMode: 'ANY',
+            enableComment: true,
+            commentRequired: false
+          }
+        },
+        {
+          id: 'node_end',
+          name: '发布归档生效',
+          type: 'END',
+          x: 1080,
+          y: 240,
+          properties: {}
+        }
+      ],
+      lines: [
+        { id: 'l_doc_1', from: 'node_start', fromPort: 'right', to: 'node_review_craft', toPort: 'left', label: '送审' },
+        { id: 'l_doc_2', from: 'node_review_craft', fromPort: 'right', to: 'node_approve_lead', toPort: 'left', label: '会签合格' },
+        { id: 'l_doc_3', from: 'node_approve_lead', fromPort: 'right', to: 'node_end', toPort: 'left', label: '准予发布' }
+      ]
+    }
   }
 ]

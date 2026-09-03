@@ -3,10 +3,21 @@
     <!-- 顶部主操作栏 -->
     <div class="designer-header">
       <div class="header-left">
-        <el-button link icon="Back" @click="handleBack">返回</el-button>
+        <el-button
+          link
+          icon="Back"
+          @click="handleBack"
+        >
+          返回
+        </el-button>
         <el-divider direction="vertical" />
-        <div class="title-container" :title="currentForm.form_name || '未命名表单'">
-          <el-icon class="title-icon"><EditPen /></el-icon>
+        <div
+          class="title-container"
+          :title="currentForm.form_name || '未命名表单'"
+        >
+          <el-icon class="title-icon">
+            <EditPen />
+          </el-icon>
           <span class="form-title-text">{{ currentForm.form_name || '新建表单设计' }}</span>
           <el-tag
             size="small"
@@ -22,8 +33,14 @@
       <div class="header-actions">
         <!-- 载入预置制造模板下拉 -->
         <el-dropdown @command="handleLoadPreset">
-          <el-button type="info" plain icon="FolderOpened">
-            载入模板 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+          <el-button
+            type="info"
+            plain
+            icon="FolderOpened"
+          >
+            载入模板 <el-icon class="el-icon--right">
+              <ArrowDown />
+            </el-icon>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
@@ -39,13 +56,27 @@
           </template>
         </el-dropdown>
 
-        <el-button icon="Delete" @click="handleClearCanvas">清空</el-button>
-        <el-button icon="View" type="primary" plain @click="openPreview">实时预览</el-button>
+        <el-button
+          icon="Delete"
+          @click="handleClearCanvas"
+        >
+          清空
+        </el-button>
+        <el-button
+          icon="View"
+          type="primary"
+          plain
+          @click="openPreview"
+        >
+          实时预览
+        </el-button>
 
         <!-- 工具与代码导出下拉 -->
         <el-dropdown @command="handleToolCommand">
           <el-button icon="Tools">
-            代码与Schema <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+            代码与Schema <el-icon class="el-icon--right">
+              <ArrowDown />
+            </el-icon>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
@@ -63,8 +94,22 @@
 
         <el-divider direction="vertical" />
 
-        <el-button icon="Check" type="primary" :loading="saving" @click="handleSaveForm(false)">保存设计</el-button>
-        <el-button icon="Promotion" type="warning" :loading="saving" @click="handleSaveForm(true)">发布表单</el-button>
+        <el-button
+          icon="Check"
+          type="primary"
+          :loading="saving"
+          @click="handleSaveForm(false)"
+        >
+          保存设计
+        </el-button>
+        <el-button
+          icon="Promotion"
+          type="warning"
+          :loading="saving"
+          @click="handleSaveForm(true)"
+        >
+          发布表单
+        </el-button>
       </div>
     </div>
 
@@ -155,13 +200,24 @@
               @drop.prevent="handleCanvasDrop"
             >
               <!-- 空画布状态提示 -->
-              <div v-if="!currentForm.form_schema?.fields || currentForm.form_schema.fields.length === 0" class="empty-canvas">
+              <div
+                v-if="!currentForm.form_schema?.fields || currentForm.form_schema.fields.length === 0"
+                class="empty-canvas"
+              >
                 <el-empty description="当前画布暂无组件，请从左侧拖拽或点击添加，也可一键载入预置模板">
                   <div class="empty-actions">
-                    <el-button type="primary" icon="FolderOpened" @click="handleLoadPreset(presetTemplates[0])">
+                    <el-button
+                      type="primary"
+                      icon="FolderOpened"
+                      @click="handleLoadPreset(presetTemplates[0])"
+                    >
                       一键载入《PLM 非标研发申请单》
                     </el-button>
-                    <el-button type="success" icon="FolderOpened" @click="handleLoadPreset(presetTemplates[2])">
+                    <el-button
+                      type="success"
+                      icon="FolderOpened"
+                      @click="handleLoadPreset(presetTemplates[2])"
+                    >
                       一键载入《70MPa 打压质检单》
                     </el-button>
                   </div>
@@ -177,7 +233,10 @@
                 class="canvas-form"
               >
                 <el-row :gutter="currentForm.form_schema?.formConfig?.gutter || 20">
-                  <template v-for="(field, index) in currentForm.form_schema.fields" :key="field.id || index">
+                  <template
+                    v-for="(field, index) in currentForm.form_schema.fields"
+                    :key="field.id || index"
+                  >
                     <el-col
                       :span="field.span || (field.type === 'divider' || field.type === 'sub_table' || field.type === 'file_upload' ? 24 : 12)"
                       class="canvas-field-col"
@@ -196,17 +255,29 @@
                       @click.stop="handleSelectField(field)"
                     >
                       <!-- 顶部插入指示线 -->
-                      <div v-if="dropTargetIndex === index && dropPosition === 'before'" class="drop-indicator-line top"></div>
+                      <div
+                        v-if="dropTargetIndex === index && dropPosition === 'before'"
+                        class="drop-indicator-line top"
+                      />
 
                       <!-- 左上角组件类型/栅格徽标 -->
-                      <div class="field-type-badge" v-if="activeField?.id === field.id">
+                      <div
+                        v-if="activeField?.id === field.id"
+                        class="field-type-badge"
+                      >
                         {{ getFieldBadgeLabel(field) }}
                       </div>
 
                       <!-- 组件卡片内容（设计态直接可编辑/录入交互） -->
-                      <div class="field-cover" :class="{ 'subtable-box': field.type === 'sub_table' }">
+                      <div
+                        class="field-cover"
+                        :class="{ 'subtable-box': field.type === 'sub_table' }"
+                      >
                         <!-- 1) 分区标题/分割线 -->
-                        <el-divider v-if="field.type === 'divider'" content-position="left">
+                        <el-divider
+                          v-if="field.type === 'divider'"
+                          content-position="left"
+                        >
                           <span style="font-weight: 600; color: #303133;">{{ field.label }}</span>
                         </el-divider>
 
@@ -216,10 +287,25 @@
                             <span style="font-weight: 600; color: #409eff;">
                               <el-icon><Tickets /></el-icon> {{ field.label }} (动态明细表)
                             </span>
-                            <el-tag size="small" type="info">{{ (field.columns || []).length }} 列</el-tag>
+                            <el-tag
+                              size="small"
+                              type="info"
+                            >
+                              {{ (field.columns || []).length }} 列
+                            </el-tag>
                           </div>
-                          <el-table :data="[{}]" border size="small" style="width: 100%;">
-                            <el-table-column type="index" label="序号" width="55" align="center" />
+                          <el-table
+                            :data="[{}]"
+                            border
+                            size="small"
+                            style="width: 100%;"
+                          >
+                            <el-table-column
+                              type="index"
+                              label="序号"
+                              width="55"
+                              align="center"
+                            />
                             <el-table-column
                               v-for="col in field.columns || []"
                               :key="col.field"
@@ -227,14 +313,22 @@
                               :min-width="col.width || '120px'"
                             >
                               <template #default>
-                                <el-input size="small" :placeholder="'录入 ' + col.title" @focus="handleSelectField(field)" />
+                                <el-input
+                                  size="small"
+                                  :placeholder="'录入 ' + col.title"
+                                  @focus="handleSelectField(field)"
+                                />
                               </template>
                             </el-table-column>
                           </el-table>
                         </div>
 
                         <!-- 3) 常规表单控件（设计态可直接输入体验） -->
-                        <el-form-item v-else :label="field.label" :required="field.required">
+                        <el-form-item
+                          v-else
+                          :label="field.label"
+                          :required="field.required"
+                        >
                           <!-- 单行文本 -->
                           <el-input
                             v-if="field.type === 'input'"
@@ -247,9 +341,9 @@
                           <!-- 多行文本 -->
                           <el-input
                             v-else-if="field.type === 'textarea'"
+                            v-model="field.defaultValue"
                             type="textarea"
                             :rows="field.rows || 2"
-                            v-model="field.defaultValue"
                             :placeholder="field.placeholder || '请输入' + field.label"
                             @focus="handleSelectField(field)"
                           />
@@ -288,7 +382,13 @@
                             v-model="field.defaultValue"
                             @change="handleSelectField(field)"
                           >
-                            <el-radio v-for="opt in field.options || []" :key="opt.value" :label="opt.value">{{ opt.label }}</el-radio>
+                            <el-radio
+                              v-for="opt in field.options || []"
+                              :key="opt.value"
+                              :label="opt.value"
+                            >
+                              {{ opt.label }}
+                            </el-radio>
                           </el-radio-group>
 
                           <!-- 复选框组 -->
@@ -297,7 +397,13 @@
                             v-model="field.defaultValue"
                             @change="handleSelectField(field)"
                           >
-                            <el-checkbox v-for="opt in field.options || []" :key="opt.value" :label="opt.value">{{ opt.label }}</el-checkbox>
+                            <el-checkbox
+                              v-for="opt in field.options || []"
+                              :key="opt.value"
+                              :label="opt.value"
+                            >
+                              {{ opt.label }}
+                            </el-checkbox>
                           </el-checkbox-group>
 
                           <!-- 日期选择 -->
@@ -345,14 +451,22 @@
                           />
 
                           <!-- 企业员工选择 -->
-                          <div v-else-if="field.type === 'user_select'" class="user-select-input-group">
+                          <div
+                            v-else-if="field.type === 'user_select'"
+                            class="user-select-input-group"
+                          >
                             <el-input
                               v-model="field.defaultValue"
                               :placeholder="field.placeholder || '点击右侧按钮选择员工'"
                               @focus="handleSelectField(field)"
                             >
                               <template #append>
-                                <el-button icon="User" @click.stop="handleSelectField(field)">选员工</el-button>
+                                <el-button
+                                  icon="User"
+                                  @click.stop="handleSelectField(field)"
+                                >
+                                  选员工
+                                </el-button>
                               </template>
                             </el-input>
                           </div>
@@ -365,7 +479,12 @@
                               @focus="handleSelectField(field)"
                             >
                               <template #append>
-                                <el-button icon="OfficeBuilding" @click.stop="handleSelectField(field)">选部门</el-button>
+                                <el-button
+                                  icon="OfficeBuilding"
+                                  @click.stop="handleSelectField(field)"
+                                >
+                                  选部门
+                                </el-button>
                               </template>
                             </el-input>
                           </div>
@@ -378,14 +497,28 @@
                               @focus="handleSelectField(field)"
                             >
                               <template #append>
-                                <el-button icon="Box" @click.stop="handleSelectField(field)">选物料</el-button>
+                                <el-button
+                                  icon="Box"
+                                  @click.stop="handleSelectField(field)"
+                                >
+                                  选物料
+                                </el-button>
                               </template>
                             </el-input>
                           </div>
 
                           <!-- 图纸附件上传 -->
-                          <div v-else-if="field.type === 'file_upload'" class="file-upload-preview">
-                            <el-button size="small" icon="Upload" type="primary" plain @click.stop="handleSelectField(field)">
+                          <div
+                            v-else-if="field.type === 'file_upload'"
+                            class="file-upload-preview"
+                          >
+                            <el-button
+                              size="small"
+                              icon="Upload"
+                              type="primary"
+                              plain
+                              @click.stop="handleSelectField(field)"
+                            >
                               上传图纸/附件
                             </el-button>
                             <span style="margin-left: 8px; color: #909399; font-size: 12px;">
@@ -393,22 +526,63 @@
                             </span>
                           </div>
 
-                          <el-input v-else v-model="field.defaultValue" placeholder="自定义输入组件" @focus="handleSelectField(field)" />
+                          <el-input
+                            v-else
+                            v-model="field.defaultValue"
+                            placeholder="自定义输入组件"
+                            @focus="handleSelectField(field)"
+                          />
                         </el-form-item>
                       </div>
 
                       <!-- 底部插入指示线 -->
-                      <div v-if="dropTargetIndex === index && dropPosition === 'after'" class="drop-indicator-line bottom"></div>
+                      <div
+                        v-if="dropTargetIndex === index && dropPosition === 'after'"
+                        class="drop-indicator-line bottom"
+                      />
 
                       <!-- 选中操作悬浮框（JNPF 风格：拖动手柄 + 复制 + 删除 + 上下移） -->
-                      <div class="field-actions" v-if="activeField?.id === field.id">
-                        <div class="drag-handle-btn" title="按住拖拽调整位置">
+                      <div
+                        v-if="activeField?.id === field.id"
+                        class="field-actions"
+                      >
+                        <div
+                          class="drag-handle-btn"
+                          title="按住拖拽调整位置"
+                        >
                           <el-icon><Rank /></el-icon>
                         </div>
-                        <el-button circle size="small" icon="Top" :disabled="index === 0" title="上移" @click.stop="moveField(index, -1)" />
-                        <el-button circle size="small" icon="Bottom" :disabled="index === currentForm.form_schema.fields.length - 1" title="下移" @click.stop="moveField(index, 1)" />
-                        <el-button circle size="small" icon="CopyDocument" title="复制" @click.stop="copyField(field, index)" />
-                        <el-button circle size="small" type="danger" icon="Delete" title="删除" @click.stop="deleteField(index)" />
+                        <el-button
+                          circle
+                          size="small"
+                          icon="Top"
+                          :disabled="index === 0"
+                          title="上移"
+                          @click.stop="moveField(index, -1)"
+                        />
+                        <el-button
+                          circle
+                          size="small"
+                          icon="Bottom"
+                          :disabled="index === currentForm.form_schema.fields.length - 1"
+                          title="下移"
+                          @click.stop="moveField(index, 1)"
+                        />
+                        <el-button
+                          circle
+                          size="small"
+                          icon="CopyDocument"
+                          title="复制"
+                          @click.stop="copyField(field, index)"
+                        />
+                        <el-button
+                          circle
+                          size="small"
+                          type="danger"
+                          icon="Delete"
+                          title="删除"
+                          @click.stop="deleteField(index)"
+                        />
                       </div>
                     </el-col>
                   </template>
@@ -421,52 +595,126 @@
 
       <!-- 3. 右侧属性配置面板 -->
       <div class="property-aside">
-        <el-tabs v-model="propertyTab" class="property-tabs" stretch>
+        <el-tabs
+          v-model="propertyTab"
+          class="property-tabs"
+          stretch
+        >
           <!-- Tab 1: 组件属性 -->
-          <el-tab-pane label="组件属性" name="field">
+          <el-tab-pane
+            label="组件属性"
+            name="field"
+          >
             <el-scrollbar>
-              <div v-if="!activeField" class="no-field-tip">
-                <el-empty description="请在画布中选中一个组件以配置属性" :image-size="80" />
+              <div
+                v-if="!activeField"
+                class="no-field-tip"
+              >
+                <el-empty
+                  description="请在画布中选中一个组件以配置属性"
+                  :image-size="80"
+                />
               </div>
-              <div v-else class="property-form-wrapper">
-                <el-form label-position="top" size="small" class="prop-form">
+              <div
+                v-else
+                class="property-form-wrapper"
+              >
+                <el-form
+                  label-position="top"
+                  size="small"
+                  class="prop-form"
+                >
                   <el-form-item label="组件类型">
-                    <el-tag type="info">{{ activeField.type }}</el-tag>
+                    <el-tag type="info">
+                      {{ activeField.type }}
+                    </el-tag>
                   </el-form-item>
 
-                  <el-form-item label="字段名称 (Field Key)" required v-if="activeField.type !== 'divider'">
-                    <el-input v-model="activeField.field" placeholder="英文驼峰或蛇形，如 maxPressure" />
+                  <el-form-item
+                    v-if="activeField.type !== 'divider'"
+                    label="字段名称 (Field Key)"
+                    required
+                  >
+                    <el-input
+                      v-model="activeField.field"
+                      placeholder="英文驼峰或蛇形，如 maxPressure"
+                    />
                   </el-form-item>
 
-                  <el-form-item label="显示标签 (Label)" required>
-                    <el-input v-model="activeField.label" placeholder="如：最高试验压力(MPa)" />
+                  <el-form-item
+                    label="显示标签 (Label)"
+                    required
+                  >
+                    <el-input
+                      v-model="activeField.label"
+                      placeholder="如：最高试验压力(MPa)"
+                    />
                   </el-form-item>
 
-                  <el-form-item label="占位提示 (Placeholder)" v-if="['input', 'textarea', 'select', 'date_picker', 'dictionary_select'].includes(activeField.type)">
-                    <el-input v-model="activeField.placeholder" placeholder="请输入占位提示文本" />
+                  <el-form-item
+                    v-if="['input', 'textarea', 'select', 'date_picker', 'dictionary_select'].includes(activeField.type)"
+                    label="占位提示 (Placeholder)"
+                  >
+                    <el-input
+                      v-model="activeField.placeholder"
+                      placeholder="请输入占位提示文本"
+                    />
                   </el-form-item>
 
-                  <el-form-item label="默认值 (Default Value)" v-if="activeField.type !== 'divider' && activeField.type !== 'sub_table'">
-                    <el-input v-if="activeField.type === 'input' || activeField.type === 'textarea'" v-model="activeField.defaultValue" />
-                    <el-input-number v-else-if="activeField.type === 'number'" v-model="activeField.defaultValue" style="width: 100%" />
-                    <el-switch v-else-if="activeField.type === 'switch'" v-model="activeField.defaultValue" />
-                    <el-input v-else v-model="activeField.defaultValue" />
+                  <el-form-item
+                    v-if="activeField.type !== 'divider' && activeField.type !== 'sub_table'"
+                    label="默认值 (Default Value)"
+                  >
+                    <el-input
+                      v-if="activeField.type === 'input' || activeField.type === 'textarea'"
+                      v-model="activeField.defaultValue"
+                    />
+                    <el-input-number
+                      v-else-if="activeField.type === 'number'"
+                      v-model="activeField.defaultValue"
+                      style="width: 100%"
+                    />
+                    <el-switch
+                      v-else-if="activeField.type === 'switch'"
+                      v-model="activeField.defaultValue"
+                    />
+                    <el-input
+                      v-else
+                      v-model="activeField.defaultValue"
+                    />
                   </el-form-item>
 
                   <el-form-item label="栅格跨度占比 (Span: 1-24)">
-                    <el-slider v-model="activeField.span" :min="4" :max="24" :step="2" :marks="{ 8: '8', 12: '1/2', 16: '16', 24: '整行' }" />
+                    <el-slider
+                      v-model="activeField.span"
+                      :min="4"
+                      :max="24"
+                      :step="2"
+                      :marks="{ 8: '8', 12: '1/2', 16: '16', 24: '整行' }"
+                    />
                   </el-form-item>
 
                   <el-divider />
 
                   <!-- 校验规则 -->
-                  <div class="prop-section-title">校验与状态</div>
-                  <el-form-item label="是否必填 (Required)" v-if="activeField.type !== 'divider'">
+                  <div class="prop-section-title">
+                    校验与状态
+                  </div>
+                  <el-form-item
+                    v-if="activeField.type !== 'divider'"
+                    label="是否必填 (Required)"
+                  >
                     <el-switch v-model="activeField.required" />
                   </el-form-item>
 
-                  <el-form-item label="正则表达式校验" v-if="activeField.type === 'input'">
-                    <el-input v-model="activeField.regex" placeholder="如：^1[3-9]\d{9}$ (手机号)" />
+                  <el-form-item
+                    v-if="activeField.type === 'input'"
+                    label="正则表达式校验"
+                  >
+                    <el-input
+                      v-model="activeField.regex"
+                      placeholder="如：^1[3-9]\d{9}$ (手机号)"
+                    />
                   </el-form-item>
 
                   <!-- 专有属性：下拉/单选/多选选项 -->
@@ -474,7 +722,14 @@
                     <el-divider />
                     <div class="prop-section-title">
                       选项数据配置
-                      <el-button type="primary" link size="small" @click="addOptionItem(activeField)">+ 添加选项</el-button>
+                      <el-button
+                        type="primary"
+                        link
+                        size="small"
+                        @click="addOptionItem(activeField)"
+                      >
+                        + 添加选项
+                      </el-button>
                     </div>
                     <div class="options-list">
                       <div
@@ -482,9 +737,22 @@
                         :key="oIdx"
                         class="option-item-row"
                       >
-                        <el-input v-model="opt.label" placeholder="标签(中文)" style="width: 48%;" />
-                        <el-input v-model="opt.value" placeholder="值(编码)" style="width: 44%;" />
-                        <el-button type="danger" link icon="Delete" @click="removeOptionItem(activeField, oIdx)" />
+                        <el-input
+                          v-model="opt.label"
+                          placeholder="标签(中文)"
+                          style="width: 48%;"
+                        />
+                        <el-input
+                          v-model="opt.value"
+                          placeholder="值(编码)"
+                          style="width: 44%;"
+                        />
+                        <el-button
+                          type="danger"
+                          link
+                          icon="Delete"
+                          @click="removeOptionItem(activeField, oIdx)"
+                        />
                       </div>
                     </div>
                   </template>
@@ -492,14 +760,35 @@
                   <!-- 专有属性：数据字典绑定 -->
                   <template v-if="activeField.type === 'dictionary_select'">
                     <el-divider />
-                    <div class="prop-section-title">数据字典绑定</div>
+                    <div class="prop-section-title">
+                      数据字典绑定
+                    </div>
                     <el-form-item label="绑定字典类型编码">
-                      <el-select v-model="activeField.dictCode" placeholder="请选择系统预置字典" style="width: 100%">
-                        <el-option label="物料分类属性 (plm_material_category)" value="plm_material_category" />
-                        <el-option label="计量单位字典 (sys_unit)" value="sys_unit" />
-                        <el-option label="工单优先级 (erp_work_order_priority)" value="erp_work_order_priority" />
-                        <el-option label="打压质检判定 (mes_qc_result)" value="mes_qc_result" />
-                        <el-option label="性别字典 (sys_user_gender)" value="sys_user_gender" />
+                      <el-select
+                        v-model="activeField.dictCode"
+                        placeholder="请选择系统预置字典"
+                        style="width: 100%"
+                      >
+                        <el-option
+                          label="物料分类属性 (plm_material_category)"
+                          value="plm_material_category"
+                        />
+                        <el-option
+                          label="计量单位字典 (sys_unit)"
+                          value="sys_unit"
+                        />
+                        <el-option
+                          label="工单优先级 (erp_work_order_priority)"
+                          value="erp_work_order_priority"
+                        />
+                        <el-option
+                          label="打压质检判定 (mes_qc_result)"
+                          value="mes_qc_result"
+                        />
+                        <el-option
+                          label="性别字典 (sys_user_gender)"
+                          value="sys_user_gender"
+                        />
                       </el-select>
                     </el-form-item>
                   </template>
@@ -507,26 +796,43 @@
                   <!-- 专有属性：数字输入框 -->
                   <template v-if="activeField.type === 'number'">
                     <el-divider />
-                    <div class="prop-section-title">数值范围与精度</div>
+                    <div class="prop-section-title">
+                      数值范围与精度
+                    </div>
                     <el-row :gutter="10">
                       <el-col :span="12">
                         <el-form-item label="最小值 (Min)">
-                          <el-input-number v-model="activeField.min" style="width: 100%" />
+                          <el-input-number
+                            v-model="activeField.min"
+                            style="width: 100%"
+                          />
                         </el-form-item>
                       </el-col>
                       <el-col :span="12">
                         <el-form-item label="最大值 (Max)">
-                          <el-input-number v-model="activeField.max" style="width: 100%" />
+                          <el-input-number
+                            v-model="activeField.max"
+                            style="width: 100%"
+                          />
                         </el-form-item>
                       </el-col>
                       <el-col :span="12">
                         <el-form-item label="步长 (Step)">
-                          <el-input-number v-model="activeField.step" :min="0.01" style="width: 100%" />
+                          <el-input-number
+                            v-model="activeField.step"
+                            :min="0.01"
+                            style="width: 100%"
+                          />
                         </el-form-item>
                       </el-col>
                       <el-col :span="12">
                         <el-form-item label="小数位数 (Precision)">
-                          <el-input-number v-model="activeField.precision" :min="0" :max="4" style="width: 100%" />
+                          <el-input-number
+                            v-model="activeField.precision"
+                            :min="0"
+                            :max="4"
+                            style="width: 100%"
+                          />
                         </el-form-item>
                       </el-col>
                     </el-row>
@@ -537,7 +843,14 @@
                     <el-divider />
                     <div class="prop-section-title">
                       明细子表列管理
-                      <el-button type="primary" link size="small" @click="addSubTableCol(activeField)">+ 添加列</el-button>
+                      <el-button
+                        type="primary"
+                        link
+                        size="small"
+                        @click="addSubTableCol(activeField)"
+                      >
+                        + 添加列
+                      </el-button>
                     </div>
                     <div class="subtable-cols-list">
                       <div
@@ -547,25 +860,62 @@
                       >
                         <div class="col-item-header">
                           <span style="font-weight: 600;">列 {{ cIdx + 1 }}: {{ col.title || '未命名' }}</span>
-                          <el-button type="danger" link icon="Delete" size="small" @click="removeSubTableCol(activeField, cIdx)" />
+                          <el-button
+                            type="danger"
+                            link
+                            icon="Delete"
+                            size="small"
+                            @click="removeSubTableCol(activeField, cIdx)"
+                          />
                         </div>
                         <el-row :gutter="8">
                           <el-col :span="12">
-                            <el-input v-model="col.title" placeholder="列标题 (如: 零件名称)" />
+                            <el-input
+                              v-model="col.title"
+                              placeholder="列标题 (如: 零件名称)"
+                            />
                           </el-col>
                           <el-col :span="12">
-                            <el-input v-model="col.field" placeholder="字段标识 (如: partName)" />
+                            <el-input
+                              v-model="col.field"
+                              placeholder="字段标识 (如: partName)"
+                            />
                           </el-col>
-                          <el-col :span="12" style="margin-top: 6px;">
-                            <el-select v-model="col.type" placeholder="控件类型" style="width: 100%">
-                              <el-option label="单行输入" value="input" />
-                              <el-option label="数字输入" value="number" />
-                              <el-option label="下拉选择" value="select" />
-                              <el-option label="日期选择" value="date" />
+                          <el-col
+                            :span="12"
+                            style="margin-top: 6px;"
+                          >
+                            <el-select
+                              v-model="col.type"
+                              placeholder="控件类型"
+                              style="width: 100%"
+                            >
+                              <el-option
+                                label="单行输入"
+                                value="input"
+                              />
+                              <el-option
+                                label="数字输入"
+                                value="number"
+                              />
+                              <el-option
+                                label="下拉选择"
+                                value="select"
+                              />
+                              <el-option
+                                label="日期选择"
+                                value="date"
+                              />
                             </el-select>
                           </el-col>
-                          <el-col :span="12" style="margin-top: 6px;">
-                            <el-input v-model="col.width" placeholder="列宽 (如 160px)" />
+                          <el-col
+                            :span="12"
+                            style="margin-top: 6px;"
+                          >
+                            <el-input
+                              v-model="col.width"
+                              placeholder="列宽 (如 160px)"
+                            />
                           </el-col>
                         </el-row>
                       </div>
@@ -577,60 +927,129 @@
           </el-tab-pane>
 
           <!-- Tab 2: 表单全局属性 -->
-          <el-tab-pane label="表单属性" name="form">
+          <el-tab-pane
+            label="表单属性"
+            name="form"
+          >
             <el-scrollbar>
               <div class="property-form-wrapper">
-                <el-form label-position="top" size="small" class="prop-form">
-                  <el-form-item label="表单名称 (Form Name)" required>
-                    <el-input v-model="currentForm.form_name" placeholder="如：PLM 研发非标设计申请单" />
+                <el-form
+                  label-position="top"
+                  size="small"
+                  class="prop-form"
+                >
+                  <el-form-item
+                    label="表单名称 (Form Name)"
+                    required
+                  >
+                    <el-input
+                      v-model="currentForm.form_name"
+                      placeholder="如：PLM 研发非标设计申请单"
+                    />
                   </el-form-item>
 
-                  <el-form-item label="表单唯一编码 (Form Code)" required>
-                    <el-input v-model="currentForm.form_code" placeholder="如：FORM_PLM_RD_APPLY" />
+                  <el-form-item
+                    label="表单唯一编码 (Form Code)"
+                    required
+                  >
+                    <el-input
+                      v-model="currentForm.form_code"
+                      placeholder="如：FORM_PLM_RD_APPLY"
+                    />
                   </el-form-item>
 
-                  <el-form-item label="所属子系统/分类" required>
-                    <el-select v-model="currentForm.category" style="width: 100%">
-                      <el-option label="PLM 研发工程" value="PLM" />
-                      <el-option label="ERP 计划采购" value="ERP" />
-                      <el-option label="MES 车间质检" value="MES" />
-                      <el-option label="BASE 平台底座" value="BASE" />
+                  <el-form-item
+                    label="所属子系统/分类"
+                    required
+                  >
+                    <el-select
+                      v-model="currentForm.category"
+                      style="width: 100%"
+                    >
+                      <el-option
+                        label="PLM 研发工程"
+                        value="PLM"
+                      />
+                      <el-option
+                        label="ERP 计划采购"
+                        value="ERP"
+                      />
+                      <el-option
+                        label="MES 车间质检"
+                        value="MES"
+                      />
+                      <el-option
+                        label="BASE 平台底座"
+                        value="BASE"
+                      />
                     </el-select>
                   </el-form-item>
 
                   <el-form-item label="版本号">
-                    <el-input v-model="currentForm.version" placeholder="如：V1.0" />
+                    <el-input
+                      v-model="currentForm.version"
+                      placeholder="如：V1.0"
+                    />
                   </el-form-item>
 
                   <el-form-item label="表单描述与填报说明">
-                    <el-input v-model="currentForm.description" type="textarea" :rows="3" placeholder="详细说明表单业务用途..." />
+                    <el-input
+                      v-model="currentForm.description"
+                      type="textarea"
+                      :rows="3"
+                      placeholder="详细说明表单业务用途..."
+                    />
                   </el-form-item>
 
                   <el-divider />
-                  <div class="prop-section-title">排版与显示风格</div>
+                  <div class="prop-section-title">
+                    排版与显示风格
+                  </div>
 
                   <el-form-item label="标签对齐方式">
                     <el-radio-group v-model="currentForm.form_schema.formConfig.labelPosition">
-                      <el-radio-button label="right">靠右对齐</el-radio-button>
-                      <el-radio-button label="left">靠左对齐</el-radio-button>
-                      <el-radio-button label="top">顶部对齐</el-radio-button>
+                      <el-radio-button label="right">
+                        靠右对齐
+                      </el-radio-button>
+                      <el-radio-button label="left">
+                        靠左对齐
+                      </el-radio-button>
+                      <el-radio-button label="top">
+                        顶部对齐
+                      </el-radio-button>
                     </el-radio-group>
                   </el-form-item>
 
                   <el-form-item label="标签宽度 (px)">
-                    <el-input-number v-model="currentForm.form_schema.formConfig.labelWidth" :min="80" :max="240" :step="10" />
+                    <el-input-number
+                      v-model="currentForm.form_schema.formConfig.labelWidth"
+                      :min="80"
+                      :max="240"
+                      :step="10"
+                    />
                   </el-form-item>
 
                   <el-form-item label="组件尺寸 (Size)">
                     <el-radio-group v-model="currentForm.form_schema.formConfig.size">
-                      <el-radio-button label="small">紧凑</el-radio-button>
-                      <el-radio-button label="default">标准</el-radio-button>
-                      <el-radio-button label="large">大号</el-radio-button>
+                      <el-radio-button label="small">
+                        紧凑
+                      </el-radio-button>
+                      <el-radio-button label="default">
+                        标准
+                      </el-radio-button>
+                      <el-radio-button label="large">
+                        大号
+                      </el-radio-button>
                     </el-radio-group>
                   </el-form-item>
 
                   <el-form-item label="栅格列间距 (Gutter)">
-                    <el-input-number v-model="currentForm.form_schema.formConfig.gutter" :min="0" :max="40" :step="4" />
+                    <el-input-number
+                      v-model="currentForm.form_schema.formConfig.gutter"
+                      :min="0"
+                      :max="40"
+                      :step="4"
+                    />
                   </el-form-item>
                 </el-form>
               </div>
@@ -652,19 +1071,33 @@
       <div class="preview-dialog-body">
         <DynamicForm
           ref="previewFormRef"
-          :schema="currentForm.form_schema"
           v-model="previewData"
+          :schema="currentForm.form_schema"
         />
 
-        <el-divider content-position="left">实时绑定的 JSON 数据</el-divider>
+        <el-divider content-position="left">
+          实时绑定的 JSON 数据
+        </el-divider>
         <div class="json-code-box">
           <pre><code>{{ JSON.stringify(previewData, null, 2) }}</code></pre>
         </div>
       </div>
       <template #footer>
-        <el-button @click="previewVisible = false">关闭预览</el-button>
-        <el-button type="info" @click="handleResetPreview">重置表单</el-button>
-        <el-button type="primary" @click="handleTestSubmit">校验并提交测试</el-button>
+        <el-button @click="previewVisible = false">
+          关闭预览
+        </el-button>
+        <el-button
+          type="info"
+          @click="handleResetPreview"
+        >
+          重置表单
+        </el-button>
+        <el-button
+          type="primary"
+          @click="handleTestSubmit"
+        >
+          校验并提交测试
+        </el-button>
       </template>
     </el-dialog>
 
@@ -683,9 +1116,21 @@
         style="font-family: monospace;"
       />
       <template #footer>
-        <el-button @click="jsonModalVisible = false">取消</el-button>
-        <el-button type="info" @click="copyJsonSchema">复制 JSON</el-button>
-        <el-button type="primary" @click="applyJsonSchema">应用并载入画布</el-button>
+        <el-button @click="jsonModalVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="info"
+          @click="copyJsonSchema"
+        >
+          复制 JSON
+        </el-button>
+        <el-button
+          type="primary"
+          @click="applyJsonSchema"
+        >
+          应用并载入画布
+        </el-button>
       </template>
     </el-dialog>
 
@@ -708,9 +1153,23 @@
         style="font-family: monospace;"
       />
       <template #footer>
-        <el-button @click="codeExportVisible = false">关闭</el-button>
-        <el-button type="info" icon="DocumentCopy" @click="copyVueCode">复制代码</el-button>
-        <el-button type="primary" icon="Download" @click="downloadVueCode">下载 .vue 文件</el-button>
+        <el-button @click="codeExportVisible = false">
+          关闭
+        </el-button>
+        <el-button
+          type="info"
+          icon="DocumentCopy"
+          @click="copyVueCode"
+        >
+          复制代码
+        </el-button>
+        <el-button
+          type="primary"
+          icon="Download"
+          @click="downloadVueCode"
+        >
+          下载 .vue 文件
+        </el-button>
       </template>
     </el-dialog>
   </div>

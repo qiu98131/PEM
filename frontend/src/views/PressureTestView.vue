@@ -1,7 +1,10 @@
 <template>
   <div class="pressure-test-page">
     <!-- 测试控制台与参数区 -->
-    <el-card shadow="never" class="control-card">
+    <el-card
+      shadow="never"
+      class="control-card"
+    >
       <template #header>
         <div class="card-header">
           <div class="title">
@@ -9,25 +12,53 @@
             <span>70MPa 气动液体超高压打压试验台 · 自动化测试控制中心</span>
           </div>
           <div class="actions">
-            <el-tag :type="testState.status === 'RUNNING' ? 'danger' : 'success'" size="large" effect="dark">
+            <el-tag
+              :type="testState.status === 'RUNNING' ? 'danger' : 'success'"
+              size="large"
+              effect="dark"
+            >
               {{ testState.status === 'RUNNING' ? '● 正在加压保压测试中...' : '○ 待机就绪' }}
             </el-tag>
           </div>
         </div>
       </template>
 
-      <el-form :inline="true" :model="testForm" class="test-form">
+      <el-form
+        :inline="true"
+        :model="testForm"
+        class="test-form"
+      >
         <el-form-item label="测试工件序列号">
-          <el-input v-model="testForm.sn" placeholder="如: SN-2026-70M-008" style="width: 200px;" />
+          <el-input
+            v-model="testForm.sn"
+            placeholder="如: SN-2026-70M-008"
+            style="width: 200px;"
+          />
         </el-form-item>
         <el-form-item label="目标试验压力 (MPa)">
-          <el-input-number v-model="testForm.targetPressure" :min="10" :max="120" :step="5" />
+          <el-input-number
+            v-model="testForm.targetPressure"
+            :min="10"
+            :max="120"
+            :step="5"
+          />
         </el-form-item>
         <el-form-item label="保压时长 (秒)">
-          <el-input-number v-model="testForm.holdTime" :min="10" :max="3600" :step="10" />
+          <el-input-number
+            v-model="testForm.holdTime"
+            :min="10"
+            :max="3600"
+            :step="10"
+          />
         </el-form-item>
         <el-form-item label="允许最大压降 (MPa)">
-          <el-input-number v-model="testForm.maxDrop" :min="0.1" :max="5.0" :step="0.1" :precision="1" />
+          <el-input-number
+            v-model="testForm.maxDrop"
+            :min="0.1"
+            :max="5.0"
+            :step="0.1"
+            :precision="1"
+          />
         </el-form-item>
         <el-form-item>
           <el-button
@@ -57,20 +88,35 @@
 
     <!-- 实时曲线与参数监控 -->
     <el-row :gutter="16">
-      <el-col :xs="24" :lg="17">
-        <el-card shadow="never" class="chart-card">
+      <el-col
+        :xs="24"
+        :lg="17"
+      >
+        <el-card
+          shadow="never"
+          class="chart-card"
+        >
           <template #header>
             <div class="card-header">
               <span style="font-weight: 600;">PLC 毫秒级时序压力曲线 (实时归档 PostgreSQL JSONB)</span>
               <span style="font-size: 12px; color: #909399;">当前瞬时压力: <b style="color: #f56c6c; font-size: 16px;">{{ currentPressure.toFixed(1) }}</b> MPa</span>
             </div>
           </template>
-          <div ref="chartRef" style="height: 380px; width: 100%;"></div>
+          <div
+            ref="chartRef"
+            style="height: 380px; width: 100%;"
+          />
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :lg="7">
-        <el-card shadow="never" class="status-card">
+      <el-col
+        :xs="24"
+        :lg="7"
+      >
+        <el-card
+          shadow="never"
+          class="status-card"
+        >
           <template #header>
             <span style="font-weight: 600;">测试状态与判定</span>
           </template>
@@ -78,7 +124,10 @@
           <div class="diag-list">
             <div class="diag-item">
               <span class="diag-label">加压泵站:</span>
-              <el-tag :type="testState.status === 'RUNNING' ? 'success' : 'info'" size="small">
+              <el-tag
+                :type="testState.status === 'RUNNING' ? 'success' : 'info'"
+                size="small"
+              >
                 {{ testState.status === 'RUNNING' ? '高压泵运转' : '停止' }}
               </el-tag>
             </div>
@@ -102,35 +151,76 @@
             </div>
           </div>
 
-          <div v-if="testResult" class="result-banner" :class="testResult.passed ? 'pass' : 'fail'">
-            <div class="res-title">{{ testResult.passed ? '✅ 检验合格 (PASS)' : '❌ 检验不合格 (FAIL)' }}</div>
-            <div class="res-desc">{{ testResult.reason }}</div>
+          <div
+            v-if="testResult"
+            class="result-banner"
+            :class="testResult.passed ? 'pass' : 'fail'"
+          >
+            <div class="res-title">
+              {{ testResult.passed ? '✅ 检验合格 (PASS)' : '❌ 检验不合格 (FAIL)' }}
+            </div>
+            <div class="res-desc">
+              {{ testResult.reason }}
+            </div>
           </div>
         </el-card>
       </el-col>
     </el-row>
 
     <!-- 合格证书对话框 -->
-    <el-dialog v-model="certDialogVisible" title="压力检测合格证书预览" width="580px">
+    <el-dialog
+      v-model="certDialogVisible"
+      title="压力检测合格证书预览"
+      width="580px"
+    >
       <div class="cert-box">
-        <div class="cert-title">压力容器/阀门出厂打压检验合格证明</div>
+        <div class="cert-title">
+          压力容器/阀门出厂打压检验合格证明
+        </div>
         <el-divider />
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="工件编号">{{ testForm.sn }}</el-descriptions-item>
-          <el-descriptions-item label="试验介质">清水 / 液压油</el-descriptions-item>
-          <el-descriptions-item label="试验压力">{{ testForm.targetPressure }} MPa</el-descriptions-item>
-          <el-descriptions-item label="保压时间">{{ testForm.holdTime }} 秒</el-descriptions-item>
-          <el-descriptions-item label="实测压降">{{ testState.pressureDrop.toFixed(2) }} MPa</el-descriptions-item>
-          <el-descriptions-item label="判定结论">
-            <el-tag type="success" effect="dark">合格 (PASS)</el-tag>
+        <el-descriptions
+          :column="2"
+          border
+        >
+          <el-descriptions-item label="工件编号">
+            {{ testForm.sn }}
           </el-descriptions-item>
-          <el-descriptions-item label="质检工程师">{{ authStore.user?.name || '张工' }}</el-descriptions-item>
-          <el-descriptions-item label="检测日期">{{ new Date().toLocaleDateString() }}</el-descriptions-item>
+          <el-descriptions-item label="试验介质">
+            清水 / 液压油
+          </el-descriptions-item>
+          <el-descriptions-item label="试验压力">
+            {{ testForm.targetPressure }} MPa
+          </el-descriptions-item>
+          <el-descriptions-item label="保压时间">
+            {{ testForm.holdTime }} 秒
+          </el-descriptions-item>
+          <el-descriptions-item label="实测压降">
+            {{ testState.pressureDrop.toFixed(2) }} MPa
+          </el-descriptions-item>
+          <el-descriptions-item label="判定结论">
+            <el-tag
+              type="success"
+              effect="dark"
+            >
+              合格 (PASS)
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="质检工程师">
+            {{ authStore.user?.name || '张工' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="检测日期">
+            {{ new Date().toLocaleDateString() }}
+          </el-descriptions-item>
         </el-descriptions>
       </div>
       <template #footer>
-        <el-button @click="certDialogVisible = false">关闭</el-button>
-        <el-button type="primary" @click="handlePrint">
+        <el-button @click="certDialogVisible = false">
+          关闭
+        </el-button>
+        <el-button
+          type="primary"
+          @click="handlePrint"
+        >
           <el-icon><Printer /></el-icon> 打印合格证书
         </el-button>
       </template>

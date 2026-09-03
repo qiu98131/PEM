@@ -1,6 +1,9 @@
 <template>
   <div class="work-order-page">
-    <el-card shadow="never" class="table-card">
+    <el-card
+      shadow="never"
+      class="table-card"
+    >
       <template #header>
         <div class="card-header">
           <div class="title">
@@ -8,7 +11,10 @@
             <span>MES 车间生产排产工单与工艺工序台账</span>
           </div>
           <div class="header-actions">
-            <el-button type="primary" @click="openCreateDialog">
+            <el-button
+              type="primary"
+              @click="openCreateDialog"
+            >
               <el-icon><Plus /></el-icon> 创建新工单
             </el-button>
           </div>
@@ -17,12 +23,25 @@
 
       <!-- 检索区 -->
       <div class="search-bar">
-        <el-form :inline="true" :model="searchForm">
+        <el-form
+          :inline="true"
+          :model="searchForm"
+        >
           <el-form-item label="工单编号/负责人">
-            <el-input v-model="searchForm.keyword" placeholder="搜索单号、工序或负责人" clearable @keyup.enter="fetchOrders" />
+            <el-input
+              v-model="searchForm.keyword"
+              placeholder="搜索单号、工序或负责人"
+              clearable
+              @keyup.enter="fetchOrders"
+            />
           </el-form-item>
           <el-form-item label="当前工序">
-            <el-select v-model="searchForm.operation_id" placeholder="全部工序" clearable style="width: 180px;">
+            <el-select
+              v-model="searchForm.operation_id"
+              placeholder="全部工序"
+              clearable
+              style="width: 180px;"
+            >
               <el-option
                 v-for="op in operationOptions"
                 :key="op.id"
@@ -32,71 +51,172 @@
             </el-select>
           </el-form-item>
           <el-form-item label="工单状态">
-            <el-select v-model="searchForm.status" placeholder="全部状态" clearable style="width: 140px;">
-              <el-option label="生产进行中" value="IN_PROGRESS" />
-              <el-option label="排产规划中" value="PENDING" />
-              <el-option label="已完工验收" value="COMPLETED" />
+            <el-select
+              v-model="searchForm.status"
+              placeholder="全部状态"
+              clearable
+              style="width: 140px;"
+            >
+              <el-option
+                label="生产进行中"
+                value="IN_PROGRESS"
+              />
+              <el-option
+                label="排产规划中"
+                value="PENDING"
+              />
+              <el-option
+                label="已完工验收"
+                value="COMPLETED"
+              />
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" @click="fetchOrders"><el-icon><Search /></el-icon> 查询</el-button>
-            <el-button @click="handleReset"><el-icon><Refresh /></el-icon> 重置</el-button>
+            <el-button
+              type="primary"
+              @click="fetchOrders"
+            >
+              <el-icon><Search /></el-icon> 查询
+            </el-button>
+            <el-button @click="handleReset">
+              <el-icon><Refresh /></el-icon> 重置
+            </el-button>
           </el-form-item>
         </el-form>
       </div>
 
-      <el-table :data="orders" v-loading="loading" stripe border style="width: 100%;">
-        <el-table-column prop="order_no" label="工单编号" min-width="160" sortable>
+      <el-table
+        v-loading="loading"
+        :data="orders"
+        stripe
+        border
+        style="width: 100%;"
+      >
+        <el-table-column
+          prop="order_no"
+          label="工单编号"
+          min-width="160"
+          sortable
+        >
           <template #default="{ row }">
             <span style="font-weight: 600; color: #409eff;">{{ row.order_no }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="material" label="目标产品/零件" min-width="200">
+        <el-table-column
+          prop="material"
+          label="目标产品/零件"
+          min-width="200"
+        >
           <template #default="{ row }">
-            <div style="font-weight: 500;">{{ row.material?.name || '70MPa 试验台' }}</div>
+            <div style="font-weight: 500;">
+              {{ row.material?.name || '70MPa 试验台' }}
+            </div>
             <span style="font-size: 11px; color: #909399;">{{ row.material?.code || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="plan_qty" label="计划产量" width="95" align="center">
+        <el-table-column
+          prop="plan_qty"
+          label="计划产量"
+          width="95"
+          align="center"
+        >
           <template #default="{ row }">
             <span style="font-weight: bold;">{{ row.plan_qty }} 台</span>
           </template>
         </el-table-column>
-        <el-table-column prop="completed_qty" label="已完工" width="90" align="center">
+        <el-table-column
+          prop="completed_qty"
+          label="已完工"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
             <span style="color: #67c23a; font-weight: bold;">{{ row.completed_qty || 0 }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="current_step" label="当前标准工序" min-width="150" align="center">
+        <el-table-column
+          prop="current_step"
+          label="当前标准工序"
+          min-width="150"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag :type="row.status === 'COMPLETED' ? 'success' : 'primary'" effect="plain">
+            <el-tag
+              :type="row.status === 'COMPLETED' ? 'success' : 'primary'"
+              effect="plain"
+            >
               {{ row.operation?.op_name || row.current_step || '下料工步' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="manager_name" label="车间负责人" width="130" align="center">
+        <el-table-column
+          prop="manager_name"
+          label="车间负责人"
+          width="130"
+          align="center"
+        >
           <template #default="{ row }">
             <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
-              <el-icon style="color: #409eff;"><User /></el-icon>
+              <el-icon style="color: #409eff;">
+                <User />
+              </el-icon>
               <span>{{ row.manager_name || '张工' }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column prop="status" label="工单状态" width="110" align="center">
+        <el-table-column
+          prop="status"
+          label="工单状态"
+          width="110"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag :type="getStatusTag(row.status)">{{ getStatusName(row.status) }}</el-tag>
+            <el-tag :type="getStatusTag(row.status)">
+              {{ getStatusName(row.status) }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="due_time" label="计划交期" width="120" align="center">
+        <el-table-column
+          prop="due_time"
+          label="计划交期"
+          width="120"
+          align="center"
+        >
           <template #default="{ row }">
             <span>{{ row.due_time ? row.due_time.slice(0, 10) : '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="工单操作" width="220" align="center" fixed="right">
+        <el-table-column
+          label="工单操作"
+          width="220"
+          align="center"
+          fixed="right"
+        >
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="handleSendNotice(row)">钉钉派发</el-button>
-            <el-button link type="success" size="small" @click="openQuickReport(row)">工序报工</el-button>
-            <el-button link type="info" size="small" @click="viewHistory(row)">报工履历</el-button>
+            <el-button
+              link
+              type="primary"
+              size="small"
+              @click="handleSendNotice(row)"
+            >
+              钉钉派发
+            </el-button>
+            <el-button
+              link
+              type="success"
+              size="small"
+              @click="openQuickReport(row)"
+            >
+              工序报工
+            </el-button>
+            <el-button
+              link
+              type="info"
+              size="small"
+              @click="viewHistory(row)"
+            >
+              报工履历
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -113,13 +233,37 @@
     </el-card>
 
     <!-- 创建工单弹窗 -->
-    <el-dialog v-model="createDialogVisible" title="创建新生产工单" width="560px" destroy-on-close>
-      <el-form ref="formRef" :model="form" :rules="formRules" label-width="110px">
-        <el-form-item label="工单编号" prop="order_no">
-          <el-input v-model="form.order_no" placeholder="如: WO-202608-003" />
+    <el-dialog
+      v-model="createDialogVisible"
+      title="创建新生产工单"
+      width="560px"
+      destroy-on-close
+    >
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="formRules"
+        label-width="110px"
+      >
+        <el-form-item
+          label="工单编号"
+          prop="order_no"
+        >
+          <el-input
+            v-model="form.order_no"
+            placeholder="如: WO-202608-003"
+          />
         </el-form-item>
-        <el-form-item label="生产产品" prop="material_id">
-          <el-select v-model="form.material_id" placeholder="选择生产产品" filterable style="width: 100%;">
+        <el-form-item
+          label="生产产品"
+          prop="material_id"
+        >
+          <el-select
+            v-model="form.material_id"
+            placeholder="选择生产产品"
+            filterable
+            style="width: 100%;"
+          >
             <el-option
               v-for="m in materials"
               :key="m.id"
@@ -128,8 +272,16 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="起始标准工序" prop="operation_id">
-          <el-select v-model="form.operation_id" placeholder="选择初始工步 (规范字典)" filterable style="width: 100%;">
+        <el-form-item
+          label="起始标准工序"
+          prop="operation_id"
+        >
+          <el-select
+            v-model="form.operation_id"
+            placeholder="选择初始工步 (规范字典)"
+            filterable
+            style="width: 100%;"
+          >
             <el-option
               v-for="op in operationOptions"
               :key="op.id"
@@ -140,38 +292,90 @@
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="计划产量" prop="plan_qty">
-              <el-input-number v-model="form.plan_qty" :min="1" style="width: 100%;" />
+            <el-form-item
+              label="计划产量"
+              prop="plan_qty"
+            >
+              <el-input-number
+                v-model="form.plan_qty"
+                :min="1"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="优先级">
-              <el-select v-model="form.priority" style="width: 100%;">
-                <el-option label="普通" value="NORMAL" />
-                <el-option label="紧急" value="HIGH" />
-                <el-option label="特急 (ETO保交付)" value="URGENT" />
+              <el-select
+                v-model="form.priority"
+                style="width: 100%;"
+              >
+                <el-option
+                  label="普通"
+                  value="NORMAL"
+                />
+                <el-option
+                  label="紧急"
+                  value="HIGH"
+                />
+                <el-option
+                  label="特急 (ETO保交付)"
+                  value="URGENT"
+                />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
         <el-form-item label="计划交期">
-          <el-date-picker v-model="form.due_time" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" style="width: 100%;" />
+          <el-date-picker
+            v-model="form.due_time"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="选择日期"
+            style="width: 100%;"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="createDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitCreate">确认创建</el-button>
+        <el-button @click="createDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="saving"
+          @click="submitCreate"
+        >
+          确认创建
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 快速报工弹窗 -->
-    <el-dialog v-model="reportDialogVisible" title="车间工位工序报工" width="520px" destroy-on-close>
-      <el-form ref="reportFormRef" :model="reportForm" label-width="110px">
+    <el-dialog
+      v-model="reportDialogVisible"
+      title="车间工位工序报工"
+      width="520px"
+      destroy-on-close
+    >
+      <el-form
+        ref="reportFormRef"
+        :model="reportForm"
+        label-width="110px"
+      >
         <el-form-item label="当前工单">
-          <el-input :value="activeOrder?.order_no" disabled />
+          <el-input
+            :value="activeOrder?.order_no"
+            disabled
+          />
         </el-form-item>
-        <el-form-item label="报工工序" required>
-          <el-select v-model="reportForm.operation_id" placeholder="选择标准工步" style="width: 100%;">
+        <el-form-item
+          label="报工工序"
+          required
+        >
+          <el-select
+            v-model="reportForm.operation_id"
+            placeholder="选择标准工步"
+            style="width: 100%;"
+          >
             <el-option
               v-for="op in operationOptions"
               :key="op.id"
@@ -182,37 +386,81 @@
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="合格数 (PCS)" required>
-              <el-input-number v-model="reportForm.report_qty" :min="1" style="width: 100%;" />
+            <el-form-item
+              label="合格数 (PCS)"
+              required
+            >
+              <el-input-number
+                v-model="reportForm.report_qty"
+                :min="1"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="报废数 (PCS)">
-              <el-input-number v-model="reportForm.scrap_qty" :min="0" style="width: 100%;" />
+              <el-input-number
+                v-model="reportForm.scrap_qty"
+                :min="0"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
         </el-row>
         <el-form-item label="实做工时 (h)">
-          <el-input-number v-model="reportForm.hours_spent" :min="0.5" :step="0.5" style="width: 100%;" />
+          <el-input-number
+            v-model="reportForm.hours_spent"
+            :min="0.5"
+            :step="0.5"
+            style="width: 100%;"
+          />
         </el-form-item>
         <el-form-item label="工艺备注">
-          <el-input v-model="reportForm.notes" type="textarea" placeholder="填写公差检验与工艺记录" />
+          <el-input
+            v-model="reportForm.notes"
+            type="textarea"
+            placeholder="填写公差检验与工艺记录"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="reportDialogVisible = false">取消</el-button>
-        <el-button type="success" :loading="saving" @click="submitReport">确认提交报工</el-button>
+        <el-button @click="reportDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="success"
+          :loading="saving"
+          @click="submitReport"
+        >
+          确认提交报工
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 报工履历抽屉 -->
-    <el-drawer v-model="historyDrawerVisible" title="工单工艺流转与报工履历 (双存审计)" size="600px">
+    <el-drawer
+      v-model="historyDrawerVisible"
+      title="工单工艺流转与报工履历 (双存审计)"
+      size="600px"
+    >
       <div v-if="activeOrder">
-        <el-descriptions :column="2" border style="margin-bottom: 16px;">
-          <el-descriptions-item label="工单编号">{{ activeOrder.order_no }}</el-descriptions-item>
-          <el-descriptions-item label="当前工序">{{ activeOrder.current_step }}</el-descriptions-item>
-          <el-descriptions-item label="负责人">{{ activeOrder.manager_name || '-' }}</el-descriptions-item>
-          <el-descriptions-item label="状态">{{ getStatusName(activeOrder.status) }}</el-descriptions-item>
+        <el-descriptions
+          :column="2"
+          border
+          style="margin-bottom: 16px;"
+        >
+          <el-descriptions-item label="工单编号">
+            {{ activeOrder.order_no }}
+          </el-descriptions-item>
+          <el-descriptions-item label="当前工序">
+            {{ activeOrder.current_step }}
+          </el-descriptions-item>
+          <el-descriptions-item label="负责人">
+            {{ activeOrder.manager_name || '-' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="状态">
+            {{ getStatusName(activeOrder.status) }}
+          </el-descriptions-item>
         </el-descriptions>
 
         <el-timeline style="padding-left: 10px;">
@@ -226,7 +474,12 @@
             <p style="color: #606266; font-size: 13px;">
               报工人: <strong>{{ rep.worker_name }}</strong> (User ID: {{ rep.user_id || '-' }} / 钉钉: {{ rep.dingtalk_userid || '-' }})
             </p>
-            <p v-if="rep.notes" style="color: #909399; font-size: 12px;">备注: {{ rep.notes }}</p>
+            <p
+              v-if="rep.notes"
+              style="color: #909399; font-size: 12px;"
+            >
+              备注: {{ rep.notes }}
+            </p>
           </el-timeline-item>
           <el-timeline-item v-if="!activeOrder.reports || activeOrder.reports.length === 0">
             <span style="color: #909399;">暂无扫码报工流转记录</span>

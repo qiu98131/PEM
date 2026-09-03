@@ -5,7 +5,9 @@
       <!-- 左侧：数据中心二级功能导航树 (宽度 230px) -->
       <div class="datacenter-nav">
         <div class="nav-header">
-          <el-icon :size="18"><Coin /></el-icon>
+          <el-icon :size="18">
+            <Coin />
+          </el-icon>
           <span>数据中心 (Data Center)</span>
         </div>
 
@@ -65,7 +67,10 @@
       <!-- 右侧：各子系统工作台 -->
       <div class="datacenter-content">
         <!-- ==================== 1. 基准数据类型 (Base Types - 100% 复刻 JNPF 截图) ==================== -->
-        <div v-if="activeNav === 'base-types'" class="pane-wrapper">
+        <div
+          v-if="activeNav === 'base-types'"
+          class="pane-wrapper"
+        >
           <el-alert
             title="基准数据类型是平台统一定义的数据类型，实现与各类数据库类型互认互通。"
             type="warning"
@@ -76,50 +81,120 @@
 
           <div class="pane-toolbar">
             <div class="left-tools">
-              <el-button type="primary" size="small" @click="handleCreateDataType">
+              <el-button
+                type="primary"
+                size="small"
+                @click="handleCreateDataType"
+              >
                 <el-icon><Plus /></el-icon> 新建
               </el-button>
             </div>
             <div class="right-tools">
-              <el-tooltip content="刷新" placement="top">
-                <el-button circle size="small" @click="fetchDataTypes">
+              <el-tooltip
+                content="刷新"
+                placement="top"
+              >
+                <el-button
+                  circle
+                  size="small"
+                  @click="fetchDataTypes"
+                >
                   <el-icon><Refresh /></el-icon>
                 </el-button>
               </el-tooltip>
             </div>
           </div>
 
-          <el-table :data="dataTypesList" v-loading="loadingDataTypes" border stripe style="width: 100%;">
-            <el-table-column type="index" label="序号" width="65" align="center" />
-            <el-table-column prop="code" label="基准数据类型" width="180">
+          <el-table
+            v-loading="loadingDataTypes"
+            :data="dataTypesList"
+            border
+            stripe
+            style="width: 100%;"
+          >
+            <el-table-column
+              type="index"
+              label="序号"
+              width="65"
+              align="center"
+            />
+            <el-table-column
+              prop="code"
+              label="基准数据类型"
+              width="180"
+            >
               <template #default="{ row }">
                 <span class="type-code-tag">{{ row.code }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="name" label="描述" min-width="180" />
-            <el-table-column prop="pg_type" label="PostgreSQL 物理类型" width="220">
+            <el-table-column
+              prop="name"
+              label="描述"
+              min-width="180"
+            />
+            <el-table-column
+              prop="pg_type"
+              label="PostgreSQL 物理类型"
+              width="220"
+            >
               <template #default="{ row }">
-                <el-tag type="info" size="small" effect="plain">{{ row.pg_type }}</el-tag>
+                <el-tag
+                  type="info"
+                  size="small"
+                  effect="plain"
+                >
+                  {{ row.pg_type }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="is_system" label="类型" width="110" align="center">
+            <el-table-column
+              prop="is_system"
+              label="类型"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.is_system ? 'primary' : 'success'" size="small">
+                <el-tag
+                  :type="row.is_system ? 'primary' : 'success'"
+                  size="small"
+                >
                   {{ row.is_system ? '系统' : '自定义' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="140" align="center">
+            <el-table-column
+              label="操作"
+              width="140"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link size="small" @click="handleEditDataType(row)">编辑</el-button>
-                <el-button type="danger" link size="small" :disabled="row.is_system" @click="handleDeleteDataType(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleEditDataType(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  size="small"
+                  :disabled="row.is_system"
+                  @click="handleDeleteDataType(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
         </div>
 
         <!-- ==================== 2. 控件映射 (Widget Mappings) ==================== -->
-        <div v-else-if="activeNav === 'widget-mappings'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'widget-mappings'"
+          class="pane-wrapper"
+        >
           <el-alert
             title="配置基准数据类型在代码生成与低代码表单中默认绑定的前端 UI 控件组件。"
             type="info"
@@ -130,56 +205,136 @@
 
           <div class="pane-toolbar">
             <div class="left-tools">
-              <el-button type="primary" size="small" @click="handleCreateWidgetMapping">
+              <el-button
+                type="primary"
+                size="small"
+                @click="handleCreateWidgetMapping"
+              >
                 <el-icon><Plus /></el-icon> 新增控件映射
               </el-button>
             </div>
             <div class="right-tools">
-              <el-button circle size="small" @click="fetchWidgetMappings"><el-icon><Refresh /></el-icon></el-button>
+              <el-button
+                circle
+                size="small"
+                @click="fetchWidgetMappings"
+              >
+                <el-icon><Refresh /></el-icon>
+              </el-button>
             </div>
           </div>
 
-          <el-table :data="widgetMappingsList" v-loading="loadingWidget" border stripe style="width: 100%;">
-            <el-table-column type="index" label="序号" width="65" align="center" />
-            <el-table-column prop="data_type_code" label="基准数据类型" width="160">
+          <el-table
+            v-loading="loadingWidget"
+            :data="widgetMappingsList"
+            border
+            stripe
+            style="width: 100%;"
+          >
+            <el-table-column
+              type="index"
+              label="序号"
+              width="65"
+              align="center"
+            />
+            <el-table-column
+              prop="data_type_code"
+              label="基准数据类型"
+              width="160"
+            >
               <template #default="{ row }">
                 <span class="type-code-tag">{{ row.data_type_code }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="widget_name" label="控件名称" min-width="180" />
-            <el-table-column prop="widget_type" label="推荐组件 (Component)" width="180">
+            <el-table-column
+              prop="widget_name"
+              label="控件名称"
+              min-width="180"
+            />
+            <el-table-column
+              prop="widget_type"
+              label="推荐组件 (Component)"
+              width="180"
+            >
               <template #default="{ row }">
-                <el-tag type="success" size="small" effect="plain">{{ row.widget_type }}</el-tag>
+                <el-tag
+                  type="success"
+                  size="small"
+                  effect="plain"
+                >
+                  {{ row.widget_type }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="is_default" label="默认绑定" width="110" align="center">
+            <el-table-column
+              prop="is_default"
+              label="默认绑定"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.is_default ? 'primary' : 'info'" size="small">
+                <el-tag
+                  :type="row.is_default ? 'primary' : 'info'"
+                  size="small"
+                >
                   {{ row.is_default ? '是' : '否' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="140" align="center">
+            <el-table-column
+              label="操作"
+              width="140"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link size="small" @click="handleEditWidgetMapping(row)">编辑</el-button>
-                <el-button type="danger" link size="small" @click="handleDeleteWidgetMapping(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleEditWidgetMapping(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  size="small"
+                  @click="handleDeleteWidgetMapping(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
         </div>
 
         <!-- ==================== 3. 数据库管理 (Database Management) ==================== -->
-        <div v-else-if="activeNav === 'database-mgmt'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'database-mgmt'"
+          class="pane-wrapper"
+        >
           <div class="db-info-grid">
             <div class="db-header-card">
               <div class="db-logo-box">
-                <div class="pg-badge">🐘</div>
+                <div class="pg-badge">
+                  🐘
+                </div>
                 <div>
-                  <div class="db-name">{{ dbInfo.current_database }}</div>
-                  <div class="db-sub">{{ dbInfo.version }}</div>
+                  <div class="db-name">
+                    {{ dbInfo.current_database }}
+                  </div>
+                  <div class="db-sub">
+                    {{ dbInfo.version }}
+                  </div>
                 </div>
               </div>
-              <el-tag type="success" size="large" effect="dark">{{ dbInfo.status }}</el-tag>
+              <el-tag
+                type="success"
+                size="large"
+                effect="dark"
+              >
+                {{ dbInfo.status }}
+              </el-tag>
             </div>
 
             <div class="db-meta-grid">
@@ -201,16 +356,26 @@
               </div>
               <div class="meta-item">
                 <span class="meta-label">物理表总数:</span>
-                <span class="meta-val" style="color: #1890ff; font-weight: 700;">{{ dbInfo.total_tables }} 张</span>
+                <span
+                  class="meta-val"
+                  style="color: #1890ff; font-weight: 700;"
+                >{{ dbInfo.total_tables }} 张</span>
               </div>
               <div class="meta-item">
                 <span class="meta-label">当前数据库容量:</span>
-                <span class="meta-val" style="color: #52c41a; font-weight: 700;">{{ dbInfo.database_size }}</span>
+                <span
+                  class="meta-val"
+                  style="color: #52c41a; font-weight: 700;"
+                >{{ dbInfo.database_size }}</span>
               </div>
             </div>
 
             <div class="db-action-box">
-              <el-button type="primary" :loading="loadingDbInfo" @click="fetchDbInfo">
+              <el-button
+                type="primary"
+                :loading="loadingDbInfo"
+                @click="fetchDbInfo"
+              >
                 <el-icon><Refresh /></el-icon> 实时探测与刷新数据库状态
               </el-button>
             </div>
@@ -218,7 +383,10 @@
         </div>
 
         <!-- ==================== 4. 基准标准字段管理 (Standard Fields) ==================== -->
-        <div v-else-if="activeNav === 'standard-fields'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'standard-fields'"
+          class="pane-wrapper"
+        >
           <el-alert
             title="平台基准标准字段：在线建表时可一键引入规范的审计字段（id, created_at, updated_at, is_deleted 等）。"
             type="info"
@@ -229,83 +397,204 @@
 
           <div class="pane-toolbar">
             <div class="left-tools">
-              <el-button type="primary" size="small" @click="handleCreateStandardField">
+              <el-button
+                type="primary"
+                size="small"
+                @click="handleCreateStandardField"
+              >
                 <el-icon><Plus /></el-icon> 新增基准字段
               </el-button>
             </div>
             <div class="right-tools">
-              <el-button circle size="small" @click="fetchStandardFields"><el-icon><Refresh /></el-icon></el-button>
+              <el-button
+                circle
+                size="small"
+                @click="fetchStandardFields"
+              >
+                <el-icon><Refresh /></el-icon>
+              </el-button>
             </div>
           </div>
 
-          <el-table :data="standardFieldsList" v-loading="loadingStandard" border stripe style="width: 100%;">
-            <el-table-column type="index" label="序号" width="65" align="center" />
-            <el-table-column prop="field_name" label="字段名称" width="160">
+          <el-table
+            v-loading="loadingStandard"
+            :data="standardFieldsList"
+            border
+            stripe
+            style="width: 100%;"
+          >
+            <el-table-column
+              type="index"
+              label="序号"
+              width="65"
+              align="center"
+            />
+            <el-table-column
+              prop="field_name"
+              label="字段名称"
+              width="160"
+            >
               <template #default="{ row }">
                 <span class="type-code-tag">{{ row.field_name }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="field_comment" label="字段说明" min-width="160" />
-            <el-table-column prop="data_type_code" label="基准类型" width="130">
+            <el-table-column
+              prop="field_comment"
+              label="字段说明"
+              min-width="160"
+            />
+            <el-table-column
+              prop="data_type_code"
+              label="基准类型"
+              width="130"
+            >
               <template #default="{ row }">
-                <el-tag type="warning" size="small">{{ row.data_type_code }}</el-tag>
+                <el-tag
+                  type="warning"
+                  size="small"
+                >
+                  {{ row.data_type_code }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="is_primary" label="主键" width="80" align="center">
+            <el-table-column
+              prop="is_primary"
+              label="主键"
+              width="80"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag v-if="row.is_primary" type="danger" size="small">PK</el-tag>
+                <el-tag
+                  v-if="row.is_primary"
+                  type="danger"
+                  size="small"
+                >
+                  PK
+                </el-tag>
                 <span v-else>-</span>
               </template>
             </el-table-column>
-            <el-table-column prop="is_nullable" label="允许空" width="90" align="center">
+            <el-table-column
+              prop="is_nullable"
+              label="允许空"
+              width="90"
+              align="center"
+            >
               <template #default="{ row }">
                 <span :style="{ color: row.is_nullable ? '#52c41a' : '#f5222d' }">
                   {{ row.is_nullable ? 'YES' : 'NO' }}
                 </span>
               </template>
             </el-table-column>
-            <el-table-column prop="default_value" label="默认值" width="160" />
-            <el-table-column prop="is_system" label="类型" width="100" align="center">
+            <el-table-column
+              prop="default_value"
+              label="默认值"
+              width="160"
+            />
+            <el-table-column
+              prop="is_system"
+              label="类型"
+              width="100"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.is_system ? 'primary' : 'success'" size="small">
+                <el-tag
+                  :type="row.is_system ? 'primary' : 'success'"
+                  size="small"
+                >
                   {{ row.is_system ? '系统规范' : '自定义' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="130" align="center">
+            <el-table-column
+              label="操作"
+              width="130"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link size="small" @click="handleEditStandardField(row)">编辑</el-button>
-                <el-button type="danger" link size="small" :disabled="row.is_system" @click="handleDeleteStandardField(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleEditStandardField(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  size="small"
+                  :disabled="row.is_system"
+                  @click="handleDeleteStandardField(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
         </div>
 
         <!-- ==================== 5. 数据连接 (Data Connections) ==================== -->
-        <div v-else-if="activeNav === 'connections'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'connections'"
+          class="pane-wrapper"
+        >
           <div class="pane-toolbar">
             <div class="left-tools">
-              <el-button type="primary" size="small" @click="handleCreateDataSource">
+              <el-button
+                type="primary"
+                size="small"
+                @click="handleCreateDataSource"
+              >
                 <el-icon><Plus /></el-icon> 新建数据连接
               </el-button>
             </div>
             <div class="right-tools">
-              <el-button circle size="small" @click="fetchDataSources"><el-icon><Refresh /></el-icon></el-button>
+              <el-button
+                circle
+                size="small"
+                @click="fetchDataSources"
+              >
+                <el-icon><Refresh /></el-icon>
+              </el-button>
             </div>
           </div>
 
           <div class="ds-cards-grid">
-            <div v-for="ds in dataSourcesList" :key="ds.id" class="ds-card">
+            <div
+              v-for="ds in dataSourcesList"
+              :key="ds.id"
+              class="ds-card"
+            >
               <div class="ds-header">
                 <div class="ds-title-box">
-                  <div class="ds-icon">🐘</div>
+                  <div class="ds-icon">
+                    🐘
+                  </div>
                   <div>
-                    <div class="ds-name">{{ ds.name }}</div>
-                    <div class="ds-code">{{ ds.code }}</div>
+                    <div class="ds-name">
+                      {{ ds.name }}
+                    </div>
+                    <div class="ds-code">
+                      {{ ds.code }}
+                    </div>
                   </div>
                 </div>
-                <el-tag v-if="ds.is_default" type="success" size="small" effect="dark">默认主库</el-tag>
-                <el-tag v-else type="info" size="small">外部数据源</el-tag>
+                <el-tag
+                  v-if="ds.is_default"
+                  type="success"
+                  size="small"
+                  effect="dark"
+                >
+                  默认主库
+                </el-tag>
+                <el-tag
+                  v-else
+                  type="info"
+                  size="small"
+                >
+                  外部数据源
+                </el-tag>
               </div>
 
               <div class="ds-body">
@@ -328,20 +617,46 @@
               </div>
 
               <div class="ds-footer">
-                <el-button type="primary" size="small" link @click="testDataSourceConn(ds)">
+                <el-button
+                  type="primary"
+                  size="small"
+                  link
+                  @click="testDataSourceConn(ds)"
+                >
                   <el-icon><Connection /></el-icon> 测试连接
                 </el-button>
-                <el-button type="primary" size="small" link @click="handleEditDataSource(ds)">编辑</el-button>
-                <el-button v-if="!ds.is_default" type="danger" size="small" link @click="handleDeleteDataSource(ds)">删除</el-button>
+                <el-button
+                  type="primary"
+                  size="small"
+                  link
+                  @click="handleEditDataSource(ds)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  v-if="!ds.is_default"
+                  type="danger"
+                  size="small"
+                  link
+                  @click="handleDeleteDataSource(ds)"
+                >
+                  删除
+                </el-button>
               </div>
             </div>
           </div>
         </div>
 
         <!-- ==================== 6. 数据建模 (Data Modeling - 100% 复刻 JNPF 截图 1 与 截图 2) ==================== -->
-        <div v-else-if="activeNav === 'modeling'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'modeling'"
+          class="pane-wrapper"
+        >
           <!-- 6.1 列表视图 (截图 1) -->
-          <div v-if="modelingMode === 'list'" class="modeling-list-view">
+          <div
+            v-if="modelingMode === 'list'"
+            class="modeling-list-view"
+          >
             <div class="jnpf-search-header">
               <div class="search-form-row">
                 <div class="search-item">
@@ -359,63 +674,156 @@
 
                 <div class="search-item">
                   <span class="search-label">数据连接</span>
-                  <el-select v-model="selectedConn" size="small" style="width: 200px;">
-                    <el-option label="默认数据库 (PostgreSQL)" value="default" />
+                  <el-select
+                    v-model="selectedConn"
+                    size="small"
+                    style="width: 200px;"
+                  >
+                    <el-option
+                      label="默认数据库 (PostgreSQL)"
+                      value="default"
+                    />
                   </el-select>
                 </div>
 
-                <el-button type="primary" size="small" @click="fetchTables">
+                <el-button
+                  type="primary"
+                  size="small"
+                  @click="fetchTables"
+                >
                   <el-icon><Search /></el-icon> 查询
                 </el-button>
-                <el-button size="small" @click="resetTableSearch">重置</el-button>
+                <el-button
+                  size="small"
+                  @click="resetTableSearch"
+                >
+                  重置
+                </el-button>
               </div>
 
               <div class="action-btn-row">
-                <el-button type="primary" size="small" @click="openCreateTableView">
+                <el-button
+                  v-permission="['datacenter:table:create']"
+                  type="primary"
+                  size="small"
+                  @click="openCreateTableView"
+                >
                   <el-icon><Plus /></el-icon> 新建
                 </el-button>
-                <el-button size="small" @click="handleImportTable">
+                <el-button
+                  size="small"
+                  @click="handleImportTable"
+                >
                   <el-icon><Upload /></el-icon> 导入
                 </el-button>
 
                 <div class="right-icon-tools">
-                  <el-button circle size="small" @click="fetchTables"><el-icon><Refresh /></el-icon></el-button>
+                  <el-button
+                    circle
+                    size="small"
+                    @click="fetchTables"
+                  >
+                    <el-icon><Refresh /></el-icon>
+                  </el-button>
                 </div>
               </div>
             </div>
 
-            <el-table :data="tablesList" v-loading="loadingTables" border stripe style="width: 100%;">
-              <el-table-column type="expand" width="40">
+            <el-table
+              v-loading="loadingTables"
+              :data="tablesList"
+              border
+              stripe
+              style="width: 100%;"
+            >
+              <el-table-column
+                type="expand"
+                width="40"
+              >
                 <template #default="{ row }">
                   <div class="table-expand-preview">
                     <span class="expand-label">物理表名: <b>{{ row.table_name }}</b> ｜ 说明: {{ row.comment || '无' }} ｜ 大小: {{ row.size_str }}</span>
-                    <el-button size="small" link type="primary" @click="viewTableData(row)">点击实时浏览物理数据 ({{ row.rows_count }} 条)</el-button>
+                    <el-button
+                      size="small"
+                      link
+                      type="primary"
+                      @click="viewTableData(row)"
+                    >
+                      点击实时浏览物理数据 ({{ row.rows_count }} 条)
+                    </el-button>
                   </div>
                 </template>
               </el-table-column>
-              <el-table-column type="index" label="序号" width="65" align="center" />
-              <el-table-column prop="table_name" label="表名" min-width="220">
+              <el-table-column
+                type="index"
+                label="序号"
+                width="65"
+                align="center"
+              />
+              <el-table-column
+                prop="table_name"
+                label="表名"
+                min-width="220"
+              >
                 <template #default="{ row }">
                   <span class="table-name-highlight">{{ row.table_name }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="comment" label="说明" min-width="260">
+              <el-table-column
+                prop="comment"
+                label="说明"
+                min-width="260"
+              >
                 <template #default="{ row }">
                   <span class="table-comment-text">{{ row.comment || '-' }}</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="220" align="center">
+              <el-table-column
+                label="操作"
+                width="220"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-button type="primary" link size="small" @click="openEditTableView(row)">编辑</el-button>
-                  <el-button type="danger" link size="small" @click="handleDeleteTable(row)">删除</el-button>
-                  <el-dropdown trigger="click" @command="(cmd: string) => handleTableMoreCmd(cmd, row)">
-                    <el-button type="primary" link size="small" style="margin-left: 8px;">
-                      更多 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                  <el-button
+                    v-permission="['datacenter:table:edit']"
+                    type="primary"
+                    link
+                    size="small"
+                    @click="openEditTableView(row)"
+                  >
+                    编辑
+                  </el-button>
+                  <el-button
+                    v-permission="['datacenter:table:delete']"
+                    type="danger"
+                    link
+                    size="small"
+                    @click="handleDeleteTable(row)"
+                  >
+                    删除
+                  </el-button>
+                  <el-dropdown
+                    trigger="click"
+                    @command="(cmd: string) => handleTableMoreCmd(cmd, row)"
+                  >
+                    <el-button
+                      type="primary"
+                      link
+                      size="small"
+                      style="margin-left: 8px;"
+                    >
+                      更多 <el-icon class="el-icon--right">
+                        <ArrowDown />
+                      </el-icon>
                     </el-button>
                     <template #dropdown>
                       <el-dropdown-menu>
-                        <el-dropdown-item command="data"><el-icon><View /></el-icon> 数据浏览</el-dropdown-item>
-                        <el-dropdown-item command="struct"><el-icon><Document /></el-icon> 查看字段元数据</el-dropdown-item>
+                        <el-dropdown-item command="data">
+                          <el-icon><View /></el-icon> 数据浏览
+                        </el-dropdown-item>
+                        <el-dropdown-item command="struct">
+                          <el-icon><Document /></el-icon> 查看字段元数据
+                        </el-dropdown-item>
                       </el-dropdown-menu>
                     </template>
                   </el-dropdown>
@@ -425,18 +833,38 @@
           </div>
 
           <!-- 6.2 在线编辑/设计表结构工作台 (截图 2 沉浸式全功能设计器) -->
-          <div v-else-if="modelingMode === 'edit'" class="modeling-edit-view">
+          <div
+            v-else-if="modelingMode === 'edit'"
+            class="modeling-edit-view"
+          >
             <!-- 顶部操作条 -->
             <div class="edit-view-header">
               <div class="header-left">
-                <el-button link @click="modelingMode = 'list'">
-                  <el-icon :size="18"><Back /></el-icon>
+                <el-button
+                  link
+                  @click="modelingMode = 'list'"
+                >
+                  <el-icon :size="18">
+                    <Back />
+                  </el-icon>
                 </el-button>
                 <span class="view-title">{{ isCreateNewTable ? '新建' : '编辑' }}</span>
               </div>
               <div class="header-right">
-                <el-button type="primary" size="small" :loading="savingTable" @click="submitSaveTable">确定</el-button>
-                <el-button size="small" @click="modelingMode = 'list'">取消</el-button>
+                <el-button
+                  type="primary"
+                  size="small"
+                  :loading="savingTable"
+                  @click="submitSaveTable"
+                >
+                  确定
+                </el-button>
+                <el-button
+                  size="small"
+                  @click="modelingMode = 'list'"
+                >
+                  取消
+                </el-button>
               </div>
             </div>
 
@@ -472,53 +900,139 @@
                 <span class="section-title">字段设置</span>
                 
                 <el-dropdown @command="handleQuickInsertField">
-                  <el-button size="small" type="default">
-                    常用字段 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+                  <el-button
+                    size="small"
+                    type="default"
+                  >
+                    常用字段 <el-icon class="el-icon--right">
+                      <ArrowDown />
+                    </el-icon>
                   </el-button>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item command="id">自然主键 (f_id / bigint)</el-dropdown-item>
-                      <el-dropdown-item command="created_at">创建时间 (created_at / datetime)</el-dropdown-item>
-                      <el-dropdown-item command="updated_at">更新时间 (updated_at / datetime)</el-dropdown-item>
-                      <el-dropdown-item command="created_by">创建人 (created_by / varchar)</el-dropdown-item>
-                      <el-dropdown-item command="is_deleted">软删除标记 (is_deleted / boolean)</el-dropdown-item>
-                      <el-dropdown-item command="status">状态 (status / int)</el-dropdown-item>
-                      <el-dropdown-item command="notes">备注说明 (notes / text)</el-dropdown-item>
-                      <el-dropdown-item command="all_audit" divided>一键引入全部标准审计字段</el-dropdown-item>
+                      <el-dropdown-item command="id">
+                        自然主键 (f_id / bigint)
+                      </el-dropdown-item>
+                      <el-dropdown-item command="created_at">
+                        创建时间 (created_at / datetime)
+                      </el-dropdown-item>
+                      <el-dropdown-item command="updated_at">
+                        更新时间 (updated_at / datetime)
+                      </el-dropdown-item>
+                      <el-dropdown-item command="created_by">
+                        创建人 (created_by / varchar)
+                      </el-dropdown-item>
+                      <el-dropdown-item command="is_deleted">
+                        软删除标记 (is_deleted / boolean)
+                      </el-dropdown-item>
+                      <el-dropdown-item command="status">
+                        状态 (status / int)
+                      </el-dropdown-item>
+                      <el-dropdown-item command="notes">
+                        备注说明 (notes / text)
+                      </el-dropdown-item>
+                      <el-dropdown-item
+                        command="all_audit"
+                        divided
+                      >
+                        一键引入全部标准审计字段
+                      </el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
               </div>
 
               <!-- 字段编辑表格 (完美复刻截图 2) -->
-              <el-table :data="editTableForm.columns" border stripe style="width: 100%;" class="columns-edit-table">
-                <el-table-column label="拖动" width="55" align="center">
+              <el-table
+                :data="editTableForm.columns"
+                border
+                stripe
+                style="width: 100%;"
+                class="columns-edit-table"
+              >
+                <el-table-column
+                  label="拖动"
+                  width="55"
+                  align="center"
+                >
                   <template #default>
-                    <el-icon class="drag-icon"><Rank /></el-icon>
+                    <el-icon class="drag-icon">
+                      <Rank />
+                    </el-icon>
                   </template>
                 </el-table-column>
-                <el-table-column type="index" label="序号" width="60" align="center" />
-                <el-table-column label="列名" min-width="170">
+                <el-table-column
+                  type="index"
+                  label="序号"
+                  width="60"
+                  align="center"
+                />
+                <el-table-column
+                  label="列名"
+                  min-width="170"
+                >
                   <template #default="{ row }">
-                    <el-input v-model="row.name" size="small" placeholder="如 f_asset_name" />
+                    <el-input
+                      v-model="row.name"
+                      size="small"
+                      placeholder="如 f_asset_name"
+                    />
                   </template>
                 </el-table-column>
-                <el-table-column label="类型" width="140">
+                <el-table-column
+                  label="类型"
+                  width="140"
+                >
                   <template #default="{ row }">
-                    <el-select v-model="row.base_type" size="small" style="width: 100%;">
-                      <el-option label="字符串" value="varchar" />
-                      <el-option label="整型" value="int" />
-                      <el-option label="长整形" value="bigint" />
-                      <el-option label="浮点型" value="float" />
-                      <el-option label="小数类型" value="decimal" />
-                      <el-option label="日期类型" value="datetime" />
-                      <el-option label="文本" value="text" />
-                      <el-option label="布尔型" value="boolean" />
-                      <el-option label="JSON对象" value="jsonb" />
+                    <el-select
+                      v-model="row.base_type"
+                      size="small"
+                      style="width: 100%;"
+                    >
+                      <el-option
+                        label="字符串"
+                        value="varchar"
+                      />
+                      <el-option
+                        label="整型"
+                        value="int"
+                      />
+                      <el-option
+                        label="长整形"
+                        value="bigint"
+                      />
+                      <el-option
+                        label="浮点型"
+                        value="float"
+                      />
+                      <el-option
+                        label="小数类型"
+                        value="decimal"
+                      />
+                      <el-option
+                        label="日期类型"
+                        value="datetime"
+                      />
+                      <el-option
+                        label="文本"
+                        value="text"
+                      />
+                      <el-option
+                        label="布尔型"
+                        value="boolean"
+                      />
+                      <el-option
+                        label="JSON对象"
+                        value="jsonb"
+                      />
                     </el-select>
                   </template>
                 </el-table-column>
-                <el-table-column label="长度" width="100" align="center">
+                <el-table-column
+                  label="长度"
+                  width="100"
+                  align="center"
+                >
                   <template #default="{ row }">
                     <el-input-number
                       v-if="row.base_type === 'varchar'"
@@ -529,32 +1043,63 @@
                       :controls="false"
                       style="width: 100%;"
                     />
-                    <span v-else class="text-gray-default">默认</span>
+                    <span
+                      v-else
+                      class="text-gray-default"
+                    >默认</span>
                   </template>
                 </el-table-column>
-                <el-table-column label="是否主键" width="90" align="center">
+                <el-table-column
+                  label="是否主键"
+                  width="90"
+                  align="center"
+                >
                   <template #default="{ row }">
                     <el-checkbox v-model="row.is_primary" />
                   </template>
                 </el-table-column>
-                <el-table-column label="自增长ID" width="90" align="center">
+                <el-table-column
+                  label="自增长ID"
+                  width="90"
+                  align="center"
+                >
                   <template #default="{ row }">
                     <el-checkbox v-model="row.is_auto_increment" />
                   </template>
                 </el-table-column>
-                <el-table-column label="允许空" width="85" align="center">
+                <el-table-column
+                  label="允许空"
+                  width="85"
+                  align="center"
+                >
                   <template #default="{ row }">
                     <el-checkbox v-model="row.is_nullable" />
                   </template>
                 </el-table-column>
-                <el-table-column label="说明" min-width="200">
+                <el-table-column
+                  label="说明"
+                  min-width="200"
+                >
                   <template #default="{ row }">
-                    <el-input v-model="row.comment" size="small" placeholder="如 资产名称" />
+                    <el-input
+                      v-model="row.comment"
+                      size="small"
+                      placeholder="如 资产名称"
+                    />
                   </template>
                 </el-table-column>
-                <el-table-column label="操作" width="70" align="center">
+                <el-table-column
+                  label="操作"
+                  width="70"
+                  align="center"
+                >
                   <template #default="{ $index }">
-                    <el-button type="danger" link size="small" @click="editTableForm.columns.splice($index, 1)">
+                    <el-button
+                      type="danger"
+                      link
+                      size="small"
+                      @click="editTableForm.columns.splice($index, 1)"
+                    >
                       <el-icon><Delete /></el-icon>
                     </el-button>
                   </template>
@@ -563,7 +1108,12 @@
 
               <!-- 底部添加行按钮 -->
               <div class="add-row-bar">
-                <el-button type="primary" link size="small" @click="addNewFieldRow">
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="addNewFieldRow"
+                >
                   <el-icon><Plus /></el-icon> 添加行
                 </el-button>
               </div>
@@ -572,84 +1122,220 @@
         </div>
 
         <!-- ==================== 7. 数据集 (Datasets) ==================== -->
-        <div v-else-if="activeNav === 'datasets'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'datasets'"
+          class="pane-wrapper"
+        >
           <div class="pane-toolbar">
             <div class="left-tools">
-              <el-button type="primary" size="small" @click="openCreateDatasetDialog">
+              <el-button
+                type="primary"
+                size="small"
+                @click="openCreateDatasetDialog"
+              >
                 <el-icon><Plus /></el-icon> 新建 SQL 数据集
               </el-button>
             </div>
             <div class="right-tools">
-              <el-button circle size="small" @click="fetchDatasets"><el-icon><Refresh /></el-icon></el-button>
+              <el-button
+                circle
+                size="small"
+                @click="fetchDatasets"
+              >
+                <el-icon><Refresh /></el-icon>
+              </el-button>
             </div>
           </div>
 
-          <el-table :data="datasetsList" v-loading="loadingDatasets" border stripe style="width: 100%;">
-            <el-table-column type="index" label="序号" width="65" align="center" />
-            <el-table-column prop="name" label="数据集名称" min-width="180">
+          <el-table
+            v-loading="loadingDatasets"
+            :data="datasetsList"
+            border
+            stripe
+            style="width: 100%;"
+          >
+            <el-table-column
+              type="index"
+              label="序号"
+              width="65"
+              align="center"
+            />
+            <el-table-column
+              prop="name"
+              label="数据集名称"
+              min-width="180"
+            >
               <template #default="{ row }">
                 <span style="font-weight: 600;">{{ row.name }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="code" label="数据集编码" width="180">
+            <el-table-column
+              prop="code"
+              label="数据集编码"
+              width="180"
+            >
               <template #default="{ row }">
                 <span class="type-code-tag">{{ row.code }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="data_source_name" label="所属数据源" width="160" />
-            <el-table-column prop="description" label="说明" min-width="200" />
-            <el-table-column label="操作" width="200" align="center">
+            <el-table-column
+              prop="data_source_name"
+              label="所属数据源"
+              width="160"
+            />
+            <el-table-column
+              prop="description"
+              label="说明"
+              min-width="200"
+            />
+            <el-table-column
+              label="操作"
+              width="200"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="success" link size="small" @click="debugDataset(row)">
+                <el-button
+                  type="success"
+                  link
+                  size="small"
+                  @click="debugDataset(row)"
+                >
                   <el-icon><VideoPlay /></el-icon> 执行调试
                 </el-button>
-                <el-button type="primary" link size="small" @click="handleEditDataset(row)">编辑</el-button>
-                <el-button type="danger" link size="small" @click="handleDeleteDataset(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleEditDataset(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  size="small"
+                  @click="handleDeleteDataset(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
         </div>
 
         <!-- ==================== 8. 数据服务 (Data Services) ==================== -->
-        <div v-else-if="activeNav === 'services'" class="pane-wrapper">
+        <div
+          v-else-if="activeNav === 'services'"
+          class="pane-wrapper"
+        >
           <div class="pane-toolbar">
             <div class="left-tools">
-              <el-button type="primary" size="small" @click="openCreateServiceDialog">
+              <el-button
+                type="primary"
+                size="small"
+                @click="openCreateServiceDialog"
+              >
                 <el-icon><Plus /></el-icon> 发布数据服务 API
               </el-button>
             </div>
             <div class="right-tools">
-              <el-button circle size="small" @click="fetchDataServices"><el-icon><Refresh /></el-icon></el-button>
+              <el-button
+                circle
+                size="small"
+                @click="fetchDataServices"
+              >
+                <el-icon><Refresh /></el-icon>
+              </el-button>
             </div>
           </div>
 
-          <el-table :data="dataServicesList" v-loading="loadingServices" border stripe style="width: 100%;">
-            <el-table-column type="index" label="序号" width="65" align="center" />
-            <el-table-column prop="name" label="接口服务名称" min-width="180">
+          <el-table
+            v-loading="loadingServices"
+            :data="dataServicesList"
+            border
+            stripe
+            style="width: 100%;"
+          >
+            <el-table-column
+              type="index"
+              label="序号"
+              width="65"
+              align="center"
+            />
+            <el-table-column
+              prop="name"
+              label="接口服务名称"
+              min-width="180"
+            >
               <template #default="{ row }">
                 <span style="font-weight: 600;">{{ row.name }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="path" label="API 访问路径" min-width="260">
+            <el-table-column
+              prop="path"
+              label="API 访问路径"
+              min-width="260"
+            >
               <template #default="{ row }">
-                <el-tag type="info" size="small" class="path-tag">{{ row.method }} {{ row.path }}</el-tag>
+                <el-tag
+                  type="info"
+                  size="small"
+                  class="path-tag"
+                >
+                  {{ row.method }} {{ row.path }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="dataset_name" label="关联数据集" width="180" />
-            <el-table-column prop="status" label="状态" width="100" align="center">
+            <el-table-column
+              prop="dataset_name"
+              label="关联数据集"
+              width="180"
+            />
+            <el-table-column
+              prop="status"
+              label="状态"
+              width="100"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">
+                <el-tag
+                  :type="row.status === 1 ? 'success' : 'danger'"
+                  size="small"
+                >
                   {{ row.status === 1 ? '已发布' : '已停用' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="220" align="center">
+            <el-table-column
+              label="操作"
+              width="220"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="success" link size="small" @click="invokeServiceOnline(row)">
+                <el-button
+                  type="success"
+                  link
+                  size="small"
+                  @click="invokeServiceOnline(row)"
+                >
                   <el-icon><Promotion /></el-icon> 在线调用
                 </el-button>
-                <el-button type="primary" link size="small" @click="handleEditService(row)">编辑</el-button>
-                <el-button type="danger" link size="small" @click="handleDeleteService(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleEditService(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  size="small"
+                  @click="handleDeleteService(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -658,60 +1344,162 @@
     </div>
 
     <!-- ==================== 弹窗 1: 基准数据类型 Dialog ==================== -->
-    <el-dialog v-model="dataTypeDialogVisible" :title="isEditDataType ? '编辑基准数据类型' : '新建基准数据类型'" width="500px">
-      <el-form :model="dataTypeForm" label-width="130px">
-        <el-form-item label="类型标识" required>
-          <el-input v-model="dataTypeForm.code" :disabled="isEditDataType" placeholder="如 int, varchar, jsonb" />
+    <el-dialog
+      v-model="dataTypeDialogVisible"
+      :title="isEditDataType ? '编辑基准数据类型' : '新建基准数据类型'"
+      width="500px"
+    >
+      <el-form
+        :model="dataTypeForm"
+        label-width="130px"
+      >
+        <el-form-item
+          label="类型标识"
+          required
+        >
+          <el-input
+            v-model="dataTypeForm.code"
+            :disabled="isEditDataType"
+            placeholder="如 int, varchar, jsonb"
+          />
         </el-form-item>
-        <el-form-item label="类型描述" required>
-          <el-input v-model="dataTypeForm.name" placeholder="如 整型, 字符串" />
+        <el-form-item
+          label="类型描述"
+          required
+        >
+          <el-input
+            v-model="dataTypeForm.name"
+            placeholder="如 整型, 字符串"
+          />
         </el-form-item>
-        <el-form-item label="PostgreSQL 物理类型" required>
-          <el-input v-model="dataTypeForm.pg_type" placeholder="如 INTEGER, VARCHAR, NUMERIC" />
+        <el-form-item
+          label="PostgreSQL 物理类型"
+          required
+        >
+          <el-input
+            v-model="dataTypeForm.pg_type"
+            placeholder="如 INTEGER, VARCHAR, NUMERIC"
+          />
         </el-form-item>
         <el-form-item label="指定长度">
-          <el-switch v-model="dataTypeForm.length_required" active-text="需要" inactive-text="否" />
+          <el-switch
+            v-model="dataTypeForm.length_required"
+            active-text="需要"
+            inactive-text="否"
+          />
         </el-form-item>
         <el-form-item label="指定精度">
-          <el-switch v-model="dataTypeForm.precision_required" active-text="需要" inactive-text="否" />
+          <el-switch
+            v-model="dataTypeForm.precision_required"
+            active-text="需要"
+            inactive-text="否"
+          />
         </el-form-item>
         <el-form-item label="说明备注">
-          <el-input v-model="dataTypeForm.notes" type="textarea" :rows="2" />
+          <el-input
+            v-model="dataTypeForm.notes"
+            type="textarea"
+            :rows="2"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dataTypeDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="submitDataTypeForm">确定保存</el-button>
+        <el-button @click="dataTypeDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          @click="submitDataTypeForm"
+        >
+          确定保存
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- ==================== 弹窗 2: 查看物理表结构 Dialog ==================== -->
-    <el-dialog v-model="tableStructDialogVisible" :title="`物理表结构元数据: [${currentViewingTable}]`" width="860px">
-      <el-table :data="currentTableColumns" v-loading="loadingColumns" border stripe height="400">
-        <el-table-column type="index" label="序号" width="55" align="center" />
-        <el-table-column prop="name" label="列名" width="160">
+    <el-dialog
+      v-model="tableStructDialogVisible"
+      :title="`物理表结构元数据: [${currentViewingTable}]`"
+      width="860px"
+    >
+      <el-table
+        v-loading="loadingColumns"
+        :data="currentTableColumns"
+        border
+        stripe
+        height="400"
+      >
+        <el-table-column
+          type="index"
+          label="序号"
+          width="55"
+          align="center"
+        />
+        <el-table-column
+          prop="name"
+          label="列名"
+          width="160"
+        >
           <template #default="{ row }">
             <span style="font-weight: 600; font-family: monospace;">{{ row.name }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="comment" label="列注释说明" min-width="160" />
-        <el-table-column prop="pg_type" label="物理类型" width="160">
+        <el-table-column
+          prop="comment"
+          label="列注释说明"
+          min-width="160"
+        />
+        <el-table-column
+          prop="pg_type"
+          label="物理类型"
+          width="160"
+        >
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ row.pg_type }}</el-tag>
+            <el-tag
+              size="small"
+              type="info"
+            >
+              {{ row.pg_type }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="base_type" label="映射基准类型" width="120">
+        <el-table-column
+          prop="base_type"
+          label="映射基准类型"
+          width="120"
+        >
           <template #default="{ row }">
-            <el-tag size="small" type="warning">{{ row.base_type }}</el-tag>
+            <el-tag
+              size="small"
+              type="warning"
+            >
+              {{ row.base_type }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="is_primary" label="主键" width="75" align="center">
+        <el-table-column
+          prop="is_primary"
+          label="主键"
+          width="75"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag v-if="row.is_primary" type="danger" size="small">PK</el-tag>
+            <el-tag
+              v-if="row.is_primary"
+              type="danger"
+              size="small"
+            >
+              PK
+            </el-tag>
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column prop="is_nullable" label="允许空" width="85" align="center">
+        <el-table-column
+          prop="is_nullable"
+          label="允许空"
+          width="85"
+          align="center"
+        >
           <template #default="{ row }">
             <span :style="{ color: row.is_nullable ? '#52c41a' : '#f5222d' }">
               {{ row.is_nullable ? 'YES' : 'NO' }}
@@ -722,7 +1510,12 @@
     </el-dialog>
 
     <!-- ==================== 弹窗 3: 在线物理表数据浏览 Dialog ==================== -->
-    <el-dialog v-model="tableDataDialogVisible" :title="`表数据在线实时浏览: [${currentViewingTable}]`" width="1000px" top="6vh">
+    <el-dialog
+      v-model="tableDataDialogVisible"
+      :title="`表数据在线实时浏览: [${currentViewingTable}]`"
+      width="1000px"
+      top="6vh"
+    >
       <div class="data-browse-toolbar">
         <el-input
           v-model="dataBrowseKeyword"
@@ -734,15 +1527,19 @@
           @keyup.enter="fetchCurrentTableData"
           @clear="fetchCurrentTableData"
         />
-        <el-button type="primary" size="small" @click="fetchCurrentTableData">
+        <el-button
+          type="primary"
+          size="small"
+          @click="fetchCurrentTableData"
+        >
           <el-icon><Search /></el-icon> 过滤
         </el-button>
         <span class="total-badge">共检索到 {{ currentTableDataTotal }} 条物理数据</span>
       </div>
 
       <el-table
-        :data="currentTableDataRows"
         v-loading="loadingTableData"
+        :data="currentTableDataRows"
         border
         stripe
         height="440"
@@ -758,7 +1555,10 @@
         />
       </el-table>
 
-      <div class="pagination-box" style="margin-top: 12px; display: flex; justify-content: flex-end;">
+      <div
+        class="pagination-box"
+        style="margin-top: 12px; display: flex; justify-content: flex-end;"
+      >
         <el-pagination
           v-model:current-page="dataBrowsePage"
           v-model:page-size="dataBrowseSize"
@@ -773,11 +1573,21 @@
     </el-dialog>
 
     <!-- ==================== 弹窗 5: SQL 数据集调试 Dialog ==================== -->
-    <el-dialog v-model="sqlDebugDialogVisible" :title="`SQL 数据集调试: [${currentDataset?.name}]`" width="860px" top="6vh">
+    <el-dialog
+      v-model="sqlDebugDialogVisible"
+      :title="`SQL 数据集调试: [${currentDataset?.name}]`"
+      width="860px"
+      top="6vh"
+    >
       <div class="sql-debug-box">
         <div class="sql-editor-bar">
           <span class="editor-label">SQL 查询语句:</span>
-          <el-button type="primary" size="small" :loading="executingSql" @click="executeDebugSql">
+          <el-button
+            type="primary"
+            size="small"
+            :loading="executingSql"
+            @click="executeDebugSql"
+          >
             <el-icon><VideoPlay /></el-icon> 运行 SQL 抽取数据
           </el-button>
         </div>
@@ -788,13 +1598,22 @@
           class="sql-code-area"
         />
 
-        <div v-if="sqlDebugResult" class="sql-result-box">
+        <div
+          v-if="sqlDebugResult"
+          class="sql-result-box"
+        >
           <div class="result-header">
             <span>执行耗时: <b style="color: #52c41a;">{{ sqlDebugResult.cost_ms }} ms</b></span>
             <span>返回行数: <b>{{ sqlDebugResult.total }}</b> 行</span>
           </div>
 
-          <el-table :data="sqlDebugResult.items" border stripe height="240" style="width: 100%;">
+          <el-table
+            :data="sqlDebugResult.items"
+            border
+            stripe
+            height="240"
+            style="width: 100%;"
+          >
             <el-table-column
               v-for="col in sqlDebugResult.columns"
               :key="col"
@@ -808,21 +1627,39 @@
     </el-dialog>
 
     <!-- ==================== 弹窗 6: 数据服务 API 在线调用 Dialog ==================== -->
-    <el-dialog v-model="serviceInvokeDialogVisible" :title="`在线调用数据服务 API: [${currentService?.name}]`" width="700px">
+    <el-dialog
+      v-model="serviceInvokeDialogVisible"
+      :title="`在线调用数据服务 API: [${currentService?.name}]`"
+      width="700px"
+    >
       <div class="api-invoke-box">
         <div class="api-info-bar">
-          <el-tag size="large" type="success">{{ currentService?.method }}</el-tag>
+          <el-tag
+            size="large"
+            type="success"
+          >
+            {{ currentService?.method }}
+          </el-tag>
           <span class="api-path-text">{{ currentService?.path }}</span>
         </div>
 
         <div class="api-btn-row">
-          <el-button type="primary" :loading="invokingApi" @click="executeApiInvoke">
+          <el-button
+            type="primary"
+            :loading="invokingApi"
+            @click="executeApiInvoke"
+          >
             <el-icon><Promotion /></el-icon> 发送请求
           </el-button>
         </div>
 
-        <div v-if="apiInvokeResponse" class="api-resp-box">
-          <div class="resp-label">HTTP 响应 JSON:</div>
+        <div
+          v-if="apiInvokeResponse"
+          class="api-resp-box"
+        >
+          <div class="resp-label">
+            HTTP 响应 JSON:
+          </div>
           <pre class="json-code-box">{{ JSON.stringify(apiInvokeResponse, null, 2) }}</pre>
         </div>
       </div>

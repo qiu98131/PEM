@@ -11,19 +11,33 @@
       class="dynamic-form-el"
     >
       <el-row :gutter="schema?.formConfig?.gutter ?? 20">
-        <template v-for="(field, index) in schema?.fields || []" :key="field.id || index">
+        <template
+          v-for="(field, index) in schema?.fields || []"
+          :key="field.id || index"
+        >
           <!-- 1. 分割线与分区标题 -->
-          <el-col v-if="field.type === 'divider'" :span="field.span || 24" class="field-col-divider">
+          <el-col
+            v-if="field.type === 'divider'"
+            :span="field.span || 24"
+            class="field-col-divider"
+          >
             <el-divider content-position="left">
               <span class="section-title">
-                <el-icon v-if="field.icon" style="margin-right: 6px; vertical-align: middle;"><component :is="field.icon" /></el-icon>
+                <el-icon
+                  v-if="field.icon"
+                  style="margin-right: 6px; vertical-align: middle;"
+                ><component :is="field.icon" /></el-icon>
                 {{ field.label }}
               </span>
             </el-divider>
           </el-col>
 
           <!-- 2. 动态明细子表 (SubTable) -->
-          <el-col v-else-if="field.type === 'sub_table'" :span="field.span || 24" class="field-col-subtable">
+          <el-col
+            v-else-if="field.type === 'sub_table'"
+            :span="field.span || 24"
+            class="field-col-subtable"
+          >
             <div class="subtable-wrapper">
               <div class="subtable-header">
                 <span class="subtable-title">
@@ -48,7 +62,12 @@
                 size="small"
                 class="subtable-table"
               >
-                <el-table-column type="index" label="序号" width="55" align="center" />
+                <el-table-column
+                  type="index"
+                  label="序号"
+                  width="55"
+                  align="center"
+                />
                 
                 <el-table-column
                   v-for="col in field.columns || []"
@@ -105,7 +124,13 @@
                   </template>
                 </el-table-column>
 
-                <el-table-column v-if="!readonly && !disabled" label="操作" width="80" align="center" fixed="right">
+                <el-table-column
+                  v-if="!readonly && !disabled"
+                  label="操作"
+                  width="80"
+                  align="center"
+                  fixed="right"
+                >
                   <template #default="{ $index }">
                     <el-button
                       type="danger"
@@ -123,7 +148,12 @@
           </el-col>
 
           <!-- 3. 常规表单控件渲染 -->
-          <el-col v-else :span="field.span || 12" :key="field.id || field.field" class="field-col-item">
+          <el-col
+            v-else
+            :key="field.id || field.field"
+            :span="field.span || 12"
+            class="field-col-item"
+          >
             <el-form-item
               :label="field.label"
               :prop="field.field"
@@ -283,7 +313,10 @@
               </el-select>
 
               <!-- 12) 制造高级组件：员工选择器 -->
-              <div v-else-if="field.type === 'user_select'" class="user-select-input-group">
+              <div
+                v-else-if="field.type === 'user_select'"
+                class="user-select-input-group"
+              >
                 <el-input
                   v-model="formData[field.field]"
                   :placeholder="field.placeholder || '点击右侧按钮选择员工'"
@@ -291,7 +324,12 @@
                   style="width: 100%"
                 >
                   <template #append>
-                    <el-button icon="User" @click="openUserSelect(field.field)">选择员工</el-button>
+                    <el-button
+                      icon="User"
+                      @click="openUserSelect(field.field)"
+                    >
+                      选择员工
+                    </el-button>
                   </template>
                 </el-input>
               </div>
@@ -310,20 +348,31 @@
               />
 
               <!-- 14) 制造高级组件：PLM 物料选择器 -->
-              <div v-else-if="field.type === 'material_select'" class="material-select-group">
+              <div
+                v-else-if="field.type === 'material_select'"
+                class="material-select-group"
+              >
                 <el-input
                   v-model="formData[field.field]"
                   :placeholder="field.placeholder || '请选择 PLM 物料/图号'"
                   readonly
                 >
                   <template #append>
-                    <el-button icon="Box" @click="openMaterialSelect(field.field)">选物料</el-button>
+                    <el-button
+                      icon="Box"
+                      @click="openMaterialSelect(field.field)"
+                    >
+                      选物料
+                    </el-button>
                   </template>
                 </el-input>
               </div>
 
               <!-- 15) 制造高级组件：图纸/附件上传 -->
-              <div v-else-if="field.type === 'file_upload'" class="file-upload-block">
+              <div
+                v-else-if="field.type === 'file_upload'"
+                class="file-upload-block"
+              >
                 <el-upload
                   action="#"
                   :auto-upload="false"
@@ -332,7 +381,14 @@
                   :disabled="disabled || readonly"
                   multiple
                 >
-                  <el-button type="primary" plain size="small" icon="Upload">选择图纸/附件</el-button>
+                  <el-button
+                    type="primary"
+                    plain
+                    size="small"
+                    icon="Upload"
+                  >
+                    选择图纸/附件
+                  </el-button>
                   <template #tip>
                     <div class="el-upload__tip">
                       支持格式：{{ field.accept || '.pdf, .dwg, .step, .zip, .png, .jpg' }}
@@ -369,8 +425,19 @@
       append-to-body
     >
       <div style="margin-bottom: 12px; display: flex; gap: 8px;">
-        <el-input v-model="materialSearchKey" placeholder="搜索物料编码 / 名称 / 图号" clearable style="width: 280px" />
-        <el-button type="primary" icon="Search" @click="fetchMaterials">查询</el-button>
+        <el-input
+          v-model="materialSearchKey"
+          placeholder="搜索物料编码 / 名称 / 图号"
+          clearable
+          style="width: 280px"
+        />
+        <el-button
+          type="primary"
+          icon="Search"
+          @click="fetchMaterials"
+        >
+          查询
+        </el-button>
       </div>
       <el-table
         :data="filteredMaterials"
@@ -380,14 +447,39 @@
         highlight-current-row
         @current-change="handleCurrentMaterialChange"
       >
-        <el-table-column prop="code" label="物料编码" width="160" />
-        <el-table-column prop="name" label="物料名称" min-width="180" />
-        <el-table-column prop="drawing_no" label="图号" width="140" />
-        <el-table-column prop="unit" label="单位" width="70" align="center" />
+        <el-table-column
+          prop="code"
+          label="物料编码"
+          width="160"
+        />
+        <el-table-column
+          prop="name"
+          label="物料名称"
+          min-width="180"
+        />
+        <el-table-column
+          prop="drawing_no"
+          label="图号"
+          width="140"
+        />
+        <el-table-column
+          prop="unit"
+          label="单位"
+          width="70"
+          align="center"
+        />
       </el-table>
       <template #footer>
-        <el-button @click="materialSelectVisible = false">取消</el-button>
-        <el-button type="primary" :disabled="!selectedMaterialRow" @click="confirmMaterialSelect">确定选择</el-button>
+        <el-button @click="materialSelectVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :disabled="!selectedMaterialRow"
+          @click="confirmMaterialSelect"
+        >
+          确定选择
+        </el-button>
       </template>
     </el-dialog>
   </div>

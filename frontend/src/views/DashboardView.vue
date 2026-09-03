@@ -1,13 +1,25 @@
 <template>
   <div class="dashboard-page">
     <!-- 顶部核心制造指标统计 -->
-    <el-row :gutter="16" class="metric-row">
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="metric-card card-blue">
+    <el-row
+      :gutter="16"
+      class="metric-row"
+    >
+      <el-col
+        :xs="24"
+        :sm="12"
+        :md="6"
+      >
+        <el-card
+          shadow="hover"
+          class="metric-card card-blue"
+        >
           <div class="metric-content">
             <div class="metric-info">
               <span class="metric-label">PLM 主物料总数</span>
-              <div class="metric-val">{{ stats.materials_count }} <span class="unit">个</span></div>
+              <div class="metric-val">
+                {{ stats.materials_count }} <span class="unit">个</span>
+              </div>
             </div>
             <div class="metric-icon">
               <el-icon><Box /></el-icon>
@@ -19,12 +31,21 @@
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="metric-card card-green">
+      <el-col
+        :xs="24"
+        :sm="12"
+        :md="6"
+      >
+        <el-card
+          shadow="hover"
+          class="metric-card card-green"
+        >
           <div class="metric-content">
             <div class="metric-info">
               <span class="metric-label">进行中生产工单</span>
-              <div class="metric-val">{{ stats.active_orders }} <span class="unit">单</span></div>
+              <div class="metric-val">
+                {{ stats.active_orders }} <span class="unit">单</span>
+              </div>
             </div>
             <div class="metric-icon">
               <el-icon><Tickets /></el-icon>
@@ -36,12 +57,21 @@
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="metric-card card-cyan">
+      <el-col
+        :xs="24"
+        :sm="12"
+        :md="6"
+      >
+        <el-card
+          shadow="hover"
+          class="metric-card card-cyan"
+        >
           <div class="metric-content">
             <div class="metric-info">
               <span class="metric-label">打压测试合格率</span>
-              <div class="metric-val">{{ stats.pass_rate }}%</div>
+              <div class="metric-val">
+                {{ stats.pass_rate }}%
+              </div>
             </div>
             <div class="metric-icon">
               <el-icon><CircleCheckFilled /></el-icon>
@@ -53,12 +83,21 @@
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :sm="12" :md="6">
-        <el-card shadow="hover" class="metric-card card-purple">
+      <el-col
+        :xs="24"
+        :sm="12"
+        :md="6"
+      >
+        <el-card
+          shadow="hover"
+          class="metric-card card-purple"
+        >
           <div class="metric-content">
             <div class="metric-info">
               <span class="metric-label">钉钉通讯录同步</span>
-              <div class="metric-val">{{ stats.users_count }} <span class="unit">人</span></div>
+              <div class="metric-val">
+                {{ stats.users_count }} <span class="unit">人</span>
+              </div>
             </div>
             <div class="metric-icon">
               <el-icon><User /></el-icon>
@@ -72,24 +111,47 @@
     </el-row>
 
     <!-- 图表分析区 -->
-    <el-row :gutter="16" class="chart-row">
-      <el-col :xs="24" :lg="16">
-        <el-card shadow="hover" class="chart-card">
+    <el-row
+      :gutter="16"
+      class="chart-row"
+    >
+      <el-col
+        :xs="24"
+        :lg="16"
+      >
+        <el-card
+          shadow="hover"
+          class="chart-card"
+        >
           <template #header>
             <div class="card-header">
               <div class="header-title">
                 <el-icon><TrendCharts /></el-icon>
                 <span>70MPa 超高压试验台 · 实时压力监测曲线 (PLC 采样)</span>
               </div>
-              <el-tag type="success" size="small">在线采集</el-tag>
+              <el-tag
+                type="success"
+                size="small"
+              >
+                在线采集
+              </el-tag>
             </div>
           </template>
-          <div ref="pressureChartRef" style="height: 320px; width: 100%;"></div>
+          <div
+            ref="pressureChartRef"
+            style="height: 320px; width: 100%;"
+          />
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :lg="8">
-        <el-card shadow="hover" class="chart-card">
+      <el-col
+        :xs="24"
+        :lg="8"
+      >
+        <el-card
+          shadow="hover"
+          class="chart-card"
+        >
           <template #header>
             <div class="card-header">
               <div class="header-title">
@@ -98,7 +160,10 @@
               </div>
             </div>
           </template>
-          <div ref="pieChartRef" style="height: 320px; width: 100%;"></div>
+          <div
+            ref="pieChartRef"
+            style="height: 320px; width: 100%;"
+          />
         </el-card>
       </el-col>
     </el-row>

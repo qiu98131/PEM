@@ -1,12 +1,30 @@
 <template>
   <div class="project-page">
-    <el-card shadow="never" class="search-card">
-      <el-form :inline="true" :model="searchForm" class="search-form">
+    <el-card
+      shadow="never"
+      class="search-card"
+    >
+      <el-form
+        :inline="true"
+        :model="searchForm"
+        class="search-form"
+      >
         <el-form-item label="项目编号/名称">
-          <el-input v-model="searchForm.keyword" placeholder="搜索单号、项目名称、客户" clearable @keyup.enter="fetchProjects" />
+          <el-input
+            v-model="searchForm.keyword"
+            placeholder="搜索单号、项目名称、客户"
+            clearable
+            @keyup.enter="fetchProjects"
+          />
         </el-form-item>
         <el-form-item label="按客户筛选">
-          <el-select v-model="searchForm.customer_id" placeholder="全部客户" clearable filterable style="width: 200px;">
+          <el-select
+            v-model="searchForm.customer_id"
+            placeholder="全部客户"
+            clearable
+            filterable
+            style="width: 200px;"
+          >
             <el-option
               v-for="c in customerOptions"
               :key="c.id"
@@ -16,62 +34,153 @@
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="fetchProjects"><el-icon><Search /></el-icon> 查询</el-button>
-          <el-button @click="handleReset"><el-icon><Refresh /></el-icon> 重置</el-button>
-          <el-button type="success" @click="openCreateDialog"><el-icon><Plus /></el-icon> 创建新项目订单</el-button>
+          <el-button
+            type="primary"
+            @click="fetchProjects"
+          >
+            <el-icon><Search /></el-icon> 查询
+          </el-button>
+          <el-button @click="handleReset">
+            <el-icon><Refresh /></el-icon> 重置
+          </el-button>
+          <el-button
+            type="success"
+            @click="openCreateDialog"
+          >
+            <el-icon><Plus /></el-icon> 创建新项目订单
+          </el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
-    <el-card shadow="never" class="table-card">
+    <el-card
+      shadow="never"
+      class="table-card"
+    >
       <template #header>
         <div class="card-header">
           <div class="title">
             <el-icon><Tickets /></el-icon>
             <span>非标高压试验装备 项目制立项与销售订单 (ERP)</span>
           </div>
-          <el-tag type="info" effect="plain">
+          <el-tag
+            type="info"
+            effect="plain"
+          >
             客户主档结构化关联 · 单台非标ETO追踪 · 按客户产值台账
           </el-tag>
         </div>
       </template>
 
-      <el-table :data="projects" v-loading="loading" stripe border style="width: 100%;">
-        <el-table-column prop="project_no" label="项目编号" width="160" sortable>
+      <el-table
+        v-loading="loading"
+        :data="projects"
+        stripe
+        border
+        style="width: 100%;"
+      >
+        <el-table-column
+          prop="project_no"
+          label="项目编号"
+          width="160"
+          sortable
+        >
           <template #default="{ row }">
             <span style="font-weight: 600; color: #409eff;">{{ row.project_no }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="name" label="项目名称 (定制试验设备)" min-width="220" show-overflow-tooltip />
-        <el-table-column prop="customer" label="关联客户主档" min-width="180">
+        <el-table-column
+          prop="name"
+          label="项目名称 (定制试验设备)"
+          min-width="220"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="customer"
+          label="关联客户主档"
+          min-width="180"
+        >
           <template #default="{ row }">
-            <div v-if="row.customer_rel" style="display: flex; align-items: center; gap: 6px;">
-              <el-tag size="small" type="primary" effect="plain">
+            <div
+              v-if="row.customer_rel"
+              style="display: flex; align-items: center; gap: 6px;"
+            >
+              <el-tag
+                size="small"
+                type="primary"
+                effect="plain"
+              >
                 {{ row.customer_rel.short_name || row.customer_rel.customer_name }}
               </el-tag>
-              <el-tooltip :content="`联系人: ${row.customer_rel.contact_person || '-'} | 电话: ${row.customer_rel.contact_phone || '-'}`" placement="top">
-                <el-icon style="color: #909399; cursor: pointer;"><InfoFilled /></el-icon>
+              <el-tooltip
+                :content="`联系人: ${row.customer_rel.contact_person || '-'} | 电话: ${row.customer_rel.contact_phone || '-'}`"
+                placement="top"
+              >
+                <el-icon style="color: #909399; cursor: pointer;">
+                  <InfoFilled />
+                </el-icon>
               </el-tooltip>
             </div>
             <span v-else>{{ row.customer }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="delivery_date" label="交付交期" width="120" align="center" />
-        <el-table-column prop="total_amount" label="合同金额 (¥)" width="150" align="right">
+        <el-table-column
+          prop="delivery_date"
+          label="交付交期"
+          width="120"
+          align="center"
+        />
+        <el-table-column
+          prop="total_amount"
+          label="合同金额 (¥)"
+          width="150"
+          align="right"
+        >
           <template #default="{ row }">
             <span style="font-weight: bold; color: #f56c6c;">¥ {{ Number(row.total_amount || 0).toLocaleString() }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="manager_name" label="负责人" width="110" align="center" />
-        <el-table-column prop="status" label="项目状态" width="120" align="center">
+        <el-table-column
+          prop="manager_name"
+          label="负责人"
+          width="110"
+          align="center"
+        />
+        <el-table-column
+          prop="status"
+          label="项目状态"
+          width="120"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag :type="getStatusTag(row.status)">{{ getStatusName(row.status) }}</el-tag>
+            <el-tag :type="getStatusTag(row.status)">
+              {{ getStatusName(row.status) }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" align="center" fixed="right">
+        <el-table-column
+          label="操作"
+          width="160"
+          align="center"
+          fixed="right"
+        >
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openEditDialog(row)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="handleDelete(row)">删除</el-button>
+            <el-button
+              link
+              type="primary"
+              size="small"
+              @click="openEditDialog(row)"
+            >
+              编辑
+            </el-button>
+            <el-button
+              link
+              type="danger"
+              size="small"
+              @click="handleDelete(row)"
+            >
+              删除
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -88,15 +197,41 @@
     </el-card>
 
     <!-- 创建/编辑项目弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑项目订单' : '创建新设备生产项目订单'" width="560px" destroy-on-close>
-      <el-form ref="formRef" :model="formData" :rules="formRules" label-width="110px">
-        <el-form-item label="项目编号" prop="project_no">
-          <el-input v-model="formData.project_no" placeholder="如 PRJ-20260826-01" :disabled="isEdit" />
+    <el-dialog
+      v-model="dialogVisible"
+      :title="isEdit ? '编辑项目订单' : '创建新设备生产项目订单'"
+      width="560px"
+      destroy-on-close
+    >
+      <el-form
+        ref="formRef"
+        :model="formData"
+        :rules="formRules"
+        label-width="110px"
+      >
+        <el-form-item
+          label="项目编号"
+          prop="project_no"
+        >
+          <el-input
+            v-model="formData.project_no"
+            placeholder="如 PRJ-20260826-01"
+            :disabled="isEdit"
+          />
         </el-form-item>
-        <el-form-item label="项目名称" prop="name">
-          <el-input v-model="formData.name" placeholder="如 100MPa 阀门水压试验机" />
+        <el-form-item
+          label="项目名称"
+          prop="name"
+        >
+          <el-input
+            v-model="formData.name"
+            placeholder="如 100MPa 阀门水压试验机"
+          />
         </el-form-item>
-        <el-form-item label="关联客户" prop="customer_id">
+        <el-form-item
+          label="关联客户"
+          prop="customer_id"
+        >
           <el-select
             v-model="formData.customer_id"
             placeholder="选择客户主档 (自动关联)"
@@ -115,41 +250,91 @@
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="合同总金额" prop="total_amount">
-              <el-input-number v-model="formData.total_amount" :min="1000" :step="10000" style="width: 100%;" />
+            <el-form-item
+              label="合同总金额"
+              prop="total_amount"
+            >
+              <el-input-number
+                v-model="formData.total_amount"
+                :min="1000"
+                :step="10000"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="项目负责人" prop="manager_name">
-              <el-input v-model="formData.manager_name" placeholder="如 张工" />
+            <el-form-item
+              label="项目负责人"
+              prop="manager_name"
+            >
+              <el-input
+                v-model="formData.manager_name"
+                placeholder="如 张工"
+              />
             </el-form-item>
           </el-col>
         </el-row>
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="交付交期">
-              <el-date-picker v-model="formData.delivery_date" type="date" placeholder="选择交付日期" value-format="YYYY-MM-DD" style="width: 100%;" />
+              <el-date-picker
+                v-model="formData.delivery_date"
+                type="date"
+                placeholder="选择交付日期"
+                value-format="YYYY-MM-DD"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="状态">
-              <el-select v-model="formData.status" style="width: 100%;">
-                <el-option label="立项规划中" value="PLANNING" />
-                <el-option label="生产制造中" value="IN_PRODUCTION" />
-                <el-option label="组态联调中" value="COMMISSIONING" />
-                <el-option label="保压测试中" value="TESTING" />
-                <el-option label="已验收交付" value="DELIVERED" />
+              <el-select
+                v-model="formData.status"
+                style="width: 100%;"
+              >
+                <el-option
+                  label="立项规划中"
+                  value="PLANNING"
+                />
+                <el-option
+                  label="生产制造中"
+                  value="IN_PRODUCTION"
+                />
+                <el-option
+                  label="组态联调中"
+                  value="COMMISSIONING"
+                />
+                <el-option
+                  label="保压测试中"
+                  value="TESTING"
+                />
+                <el-option
+                  label="已验收交付"
+                  value="DELIVERED"
+                />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
         <el-form-item label="项目备注">
-          <el-input v-model="formData.notes" type="textarea" placeholder="技术要求与质检交付要求" />
+          <el-input
+            v-model="formData.notes"
+            type="textarea"
+            placeholder="技术要求与质检交付要求"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="submitSave">确认保存</el-button>
+        <el-button @click="dialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="saving"
+          @click="submitSave"
+        >
+          确认保存
+        </el-button>
       </template>
     </el-dialog>
   </div>

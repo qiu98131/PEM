@@ -1,8 +1,8 @@
 <template>
   <div class="login-wrapper">
     <div class="login-bg-shapes">
-      <div class="shape shape-1"></div>
-      <div class="shape shape-2"></div>
+      <div class="shape shape-1" />
+      <div class="shape shape-2" />
     </div>
 
     <div class="login-container">
@@ -10,34 +10,67 @@
       <div class="brand-panel">
         <div class="brand-header">
           <div class="logo-box">
-            <el-icon :size="28"><Operation /></el-icon>
+            <el-icon :size="28">
+              <Operation />
+            </el-icon>
           </div>
           <div>
-            <h1 class="brand-title">制造一体化管理平台</h1>
-            <p class="brand-subtitle">PLM + ERP + MES 数字化工厂底座</p>
+            <h1 class="brand-title">
+              制造一体化管理平台
+            </h1>
+            <p class="brand-subtitle">
+              PLM + ERP + MES 数字化工厂底座
+            </p>
           </div>
         </div>
 
         <div class="feature-list">
           <div class="feature-item">
-            <el-icon class="feature-icon" color="#67c23a"><CircleCheckFilled /></el-icon>
+            <el-icon
+              class="feature-icon"
+              color="#67c23a"
+            >
+              <CircleCheckFilled />
+            </el-icon>
             <div>
-              <div class="feature-title">厚平台 · 薄业务架构</div>
-              <div class="feature-desc">参照 JNPF 经典底座设计，前后端模块松耦合</div>
+              <div class="feature-title">
+                厚平台 · 薄业务架构
+              </div>
+              <div class="feature-desc">
+                参照 JNPF 经典底座设计，前后端模块松耦合
+              </div>
             </div>
           </div>
           <div class="feature-item">
-            <el-icon class="feature-icon" color="#409eff"><Connection /></el-icon>
+            <el-icon
+              class="feature-icon"
+              color="#409eff"
+            >
+              <Connection />
+            </el-icon>
             <div>
-              <div class="feature-title">钉钉通讯录专属免登</div>
-              <div class="feature-desc">支持客户端内原生静默免登与外部官方扫码安全认证</div>
+              <div class="feature-title">
+                钉钉通讯录专属免登
+              </div>
+              <div class="feature-desc">
+                支持客户端内原生静默免登与外部官方扫码安全认证
+              </div>
             </div>
           </div>
           <div class="feature-item">
-            <el-icon class="feature-icon" color="#e6a23c"><Cpu /></el-icon>
+            <el-icon
+              class="feature-icon"
+              color="#e6a23c"
+            >
+              <Cpu />
+            </el-icon>
             <div>
-              <div class="feature-title">PLC 打压时序曲线采集</div>
-              <div class="feature-desc">PostgreSQL JSONB 归档存储，保压跌落毫秒级分析</div>
+              <div class="feature-title">
+                PLC 打压时序曲线采集
+              </div>
+              <div class="feature-desc">
+                PostgreSQL JSONB 归档存储，保压跌落毫秒级分析
+              </div>
             </div>
           </div>
         </div>
@@ -54,17 +87,44 @@
           <p>支持钉钉官方扫码免登与员工账号密码安全登录</p>
         </div>
 
-        <el-tabs v-model="activeTab" class="login-tabs" stretch>
+        <el-tabs
+          v-model="activeTab"
+          class="login-tabs"
+          stretch
+        >
           <!-- Tab 1: 钉钉扫码 / 本人免登 -->
-          <el-tab-pane label="📱 钉钉扫码免登" name="dingtalk">
+          <el-tab-pane
+            label="📱 钉钉扫码免登"
+            name="dingtalk"
+          >
             <div class="qr-login-box">
-              <div v-if="authStore.isDingTalk" class="dt-client-tip">
-                <el-icon :size="48" color="#409eff"><Iphone /></el-icon>
-                <div class="dt-tip-title">检测到钉钉客户端环境</div>
-                <div class="dt-tip-sub">正在为您进行本人专属免登认证...</div>
+              <div
+                v-if="authStore.isDingTalk"
+                class="dt-client-tip"
+              >
+                <el-icon
+                  :size="48"
+                  color="#409eff"
+                >
+                  <Iphone />
+                </el-icon>
+                <div class="dt-tip-title">
+                  检测到钉钉客户端环境
+                </div>
+                <div class="dt-tip-sub">
+                  正在为您进行本人专属免登认证...
+                </div>
                 
-                <div v-if="authStore.lastAuthError" class="dt-error-msg">
-                  <el-alert :title="authStore.lastAuthError" type="warning" show-icon :closable="false" />
+                <div
+                  v-if="authStore.lastAuthError"
+                  class="dt-error-msg"
+                >
+                  <el-alert
+                    :title="authStore.lastAuthError"
+                    type="warning"
+                    show-icon
+                    :closable="false"
+                  />
                 </div>
 
                 <el-button
@@ -80,8 +140,8 @@
               <template v-else>
                 <div class="qr-frame-box">
                   <div
-                    v-loading="qrLoading"
                     id="dd_login_container"
+                    v-loading="qrLoading"
                     class="qr-inner-container"
                   >
                     <iframe
@@ -90,18 +150,34 @@
                       frameborder="0"
                       scrolling="no"
                       class="dd-qr-iframe"
-                    ></iframe>
+                    />
                   </div>
                 </div>
 
-                <div v-if="qrError" class="qr-error-box">
-                  <el-alert :title="qrError" type="warning" show-icon :closable="false" />
-                  <el-button type="primary" size="small" style="margin-top: 10px;" @click="refreshQR">
+                <div
+                  v-if="qrError"
+                  class="qr-error-box"
+                >
+                  <el-alert
+                    :title="qrError"
+                    type="warning"
+                    show-icon
+                    :closable="false"
+                  />
+                  <el-button
+                    type="primary"
+                    size="small"
+                    style="margin-top: 10px;"
+                    @click="refreshQR"
+                  >
                     <el-icon><Refresh /></el-icon> 刷新二维码
                   </el-button>
                 </div>
 
-                <div v-else class="qr-tips">
+                <div
+                  v-else
+                  class="qr-tips"
+                >
                   <span>请使用 <b style="color: #409eff;">手机钉钉</b> 扫描上方二维码或点击头像登录</span>
                   <span style="font-size: 11px; color: #909399; margin-top: 4px;">扫码后手机点击「确认授权」，仅限本人专属登录</span>
                 </div>
@@ -110,9 +186,16 @@
           </el-tab-pane>
 
           <!-- Tab 2: 账号密码安全登录 -->
-          <el-tab-pane label="🔑 账号密码登录" name="password">
+          <el-tab-pane
+            label="🔑 账号密码登录"
+            name="password"
+          >
             <div class="pwd-login-box">
-              <el-form :model="loginForm" label-position="top" @submit.prevent="handlePasswordLogin">
+              <el-form
+                :model="loginForm"
+                label-position="top"
+                @submit.prevent="handlePasswordLogin"
+              >
                 <el-form-item label="工号 / 登录名 / 手机号">
                   <el-input
                     v-model="loginForm.username"

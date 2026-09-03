@@ -7,8 +7,12 @@
           <el-icon><Operation /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">今日操作总量</div>
-          <div class="stat-value">{{ stats.today_oper_count }} <span class="stat-unit">次</span></div>
+          <div class="stat-title">
+            今日操作总量
+          </div>
+          <div class="stat-value">
+            {{ stats.today_oper_count }} <span class="stat-unit">次</span>
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -16,8 +20,12 @@
           <el-icon><CircleCheck /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">操作执行成功率</div>
-          <div class="stat-value">{{ stats.today_oper_success_rate }} <span class="stat-unit">%</span></div>
+          <div class="stat-title">
+            操作执行成功率
+          </div>
+          <div class="stat-value">
+            {{ stats.today_oper_success_rate }} <span class="stat-unit">%</span>
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -25,8 +33,12 @@
           <el-icon><Warning /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">今日异常拦截/失败</div>
-          <div class="stat-value text-danger">{{ stats.today_error_count }} <span class="stat-unit">次</span></div>
+          <div class="stat-title">
+            今日异常拦截/失败
+          </div>
+          <div class="stat-value text-danger">
+            {{ stats.today_error_count }} <span class="stat-unit">次</span>
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -34,8 +46,12 @@
           <el-icon><Timer /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">接口平均响应耗时</div>
-          <div class="stat-value">{{ stats.avg_cost_time_ms }} <span class="stat-unit">ms</span></div>
+          <div class="stat-title">
+            接口平均响应耗时
+          </div>
+          <div class="stat-value">
+            {{ stats.avg_cost_time_ms }} <span class="stat-unit">ms</span>
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -43,17 +59,28 @@
           <el-icon><User /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">今日登录与免登</div>
-          <div class="stat-value">{{ stats.today_login_count }} <span class="stat-unit">人次</span></div>
+          <div class="stat-title">
+            今日登录与免登
+          </div>
+          <div class="stat-value">
+            {{ stats.today_login_count }} <span class="stat-unit">人次</span>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- 主体双 Tab 区域 -->
     <div class="main-log-card">
-      <el-tabs v-model="activeTab" class="log-tabs" @tab-change="handleTabChange">
+      <el-tabs
+        v-model="activeTab"
+        class="log-tabs"
+        @tab-change="handleTabChange"
+      >
         <!-- ==================== Tab 1: 业务操作日志 ==================== -->
-        <el-tab-pane label="业务操作审计日志" name="operations">
+        <el-tab-pane
+          label="业务操作审计日志"
+          name="operations"
+        >
           <!-- 组合查询栏 -->
           <div class="filter-bar">
             <el-input
@@ -64,29 +91,103 @@
               style="width: 280px"
               @keyup.enter="fetchOperations"
             />
-            <el-select v-model="operQuery.module" placeholder="业务模块" clearable style="width: 140px" @change="fetchOperations">
-              <el-option label="全部模块" :value="undefined" />
-              <el-option label="基础平台" value="基础平台" />
-              <el-option label="PLM研发" value="PLM研发" />
-              <el-option label="ERP计划" value="ERP计划" />
-              <el-option label="MES车间" value="MES车间" />
-              <el-option label="数据中心" value="数据中心" />
+            <el-select
+              v-model="operQuery.module"
+              placeholder="业务模块"
+              clearable
+              style="width: 140px"
+              @change="fetchOperations"
+            >
+              <el-option
+                label="全部模块"
+                :value="undefined"
+              />
+              <el-option
+                label="基础平台"
+                value="基础平台"
+              />
+              <el-option
+                label="PLM研发"
+                value="PLM研发"
+              />
+              <el-option
+                label="ERP计划"
+                value="ERP计划"
+              />
+              <el-option
+                label="MES车间"
+                value="MES车间"
+              />
+              <el-option
+                label="数据中心"
+                value="数据中心"
+              />
             </el-select>
-            <el-select v-model="operQuery.business_type" placeholder="操作类型" clearable style="width: 130px" @change="fetchOperations">
-              <el-option label="全部类型" :value="undefined" />
-              <el-option label="新增 (INSERT)" value="INSERT" />
-              <el-option label="修改 (UPDATE)" value="UPDATE" />
-              <el-option label="删除 (DELETE)" value="DELETE" />
-              <el-option label="同步 (SYNC)" value="SYNC" />
-              <el-option label="其他 (OTHER)" value="OTHER" />
+            <el-select
+              v-model="operQuery.business_type"
+              placeholder="操作类型"
+              clearable
+              style="width: 130px"
+              @change="fetchOperations"
+            >
+              <el-option
+                label="全部类型"
+                :value="undefined"
+              />
+              <el-option
+                label="新增 (INSERT)"
+                value="INSERT"
+              />
+              <el-option
+                label="修改 (UPDATE)"
+                value="UPDATE"
+              />
+              <el-option
+                label="删除 (DELETE)"
+                value="DELETE"
+              />
+              <el-option
+                label="同步 (SYNC)"
+                value="SYNC"
+              />
+              <el-option
+                label="其他 (OTHER)"
+                value="OTHER"
+              />
             </el-select>
-            <el-select v-model="operQuery.status" placeholder="状态" clearable style="width: 110px" @change="fetchOperations">
-              <el-option label="全部" :value="undefined" />
-              <el-option label="成功" :value="1" />
-              <el-option label="失败" :value="0" />
+            <el-select
+              v-model="operQuery.status"
+              placeholder="状态"
+              clearable
+              style="width: 110px"
+              @change="fetchOperations"
+            >
+              <el-option
+                label="全部"
+                :value="undefined"
+              />
+              <el-option
+                label="成功"
+                :value="1"
+              />
+              <el-option
+                label="失败"
+                :value="0"
+              />
             </el-select>
-            <el-button type="primary" icon="Search" @click="fetchOperations">查询</el-button>
-            <el-button icon="Refresh" @click="resetOperQuery">重置</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="fetchOperations"
+            >
+              查询
+            </el-button>
+            <el-button
+              icon="Refresh"
+              @click="resetOperQuery"
+            >
+              重置
+            </el-button>
             <div class="spacer" />
             <el-button
               type="danger"
@@ -94,8 +195,16 @@
               icon="Delete"
               :disabled="selectedOperIds.length === 0"
               @click="handleBatchDeleteOper"
-            >批量删除 ({{ selectedOperIds.length }})</el-button>
-            <el-button type="danger" icon="DocumentDelete" @click="handleClearOper">清空全部操作日志</el-button>
+            >
+              批量删除 ({{ selectedOperIds.length }})
+            </el-button>
+            <el-button
+              type="danger"
+              icon="DocumentDelete"
+              @click="handleClearOper"
+            >
+              清空全部操作日志
+            </el-button>
           </div>
 
           <!-- 操作日志表格 -->
@@ -108,63 +217,142 @@
             style="width: 100%"
             @selection-change="handleOperSelectionChange"
           >
-            <el-table-column type="selection" width="50" align="center" />
-            <el-table-column prop="id" label="ID" width="80" align="center" />
-            <el-table-column prop="module" label="所属模块" width="110" align="center">
+            <el-table-column
+              type="selection"
+              width="50"
+              align="center"
+            />
+            <el-table-column
+              prop="id"
+              label="ID"
+              width="80"
+              align="center"
+            />
+            <el-table-column
+              prop="module"
+              label="所属模块"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getModuleTagType(row.module)">{{ row.module }}</el-tag>
+                <el-tag :type="getModuleTagType(row.module)">
+                  {{ row.module }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="business_type" label="操作类型" width="110" align="center">
+            <el-table-column
+              prop="business_type"
+              label="操作类型"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getBusinessTypeTag(row.business_type)" effect="plain">
+                <el-tag
+                  :type="getBusinessTypeTag(row.business_type)"
+                  effect="plain"
+                >
                   {{ row.business_type }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="title" label="操作描述 / 动作" min-width="220" show-overflow-tooltip>
+            <el-table-column
+              prop="title"
+              label="操作描述 / 动作"
+              min-width="220"
+              show-overflow-tooltip
+            >
               <template #default="{ row }">
                 <span class="action-title">{{ row.title }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="method" label="请求方式" width="90" align="center">
+            <el-table-column
+              prop="method"
+              label="请求方式"
+              width="90"
+              align="center"
+            >
               <template #default="{ row }">
                 <span :class="['method-badge', row.method]">{{ row.method }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="request_url" label="请求 URL" min-width="180" show-overflow-tooltip>
+            <el-table-column
+              prop="request_url"
+              label="请求 URL"
+              min-width="180"
+              show-overflow-tooltip
+            >
               <template #default="{ row }">
                 <code class="url-code">{{ row.request_url }}</code>
               </template>
             </el-table-column>
-            <el-table-column prop="operator_name" label="操作人" width="120" align="center">
+            <el-table-column
+              prop="operator_name"
+              label="操作人"
+              width="120"
+              align="center"
+            >
               <template #default="{ row }">
                 <span class="operator-badge">{{ row.operator_name || '系统' }}</span>
               </template>
             </el-table-column>
-            <el-table-column prop="oper_ip" label="操作 IP" width="130" align="center" />
-            <el-table-column prop="status" label="状态" width="90" align="center">
+            <el-table-column
+              prop="oper_ip"
+              label="操作 IP"
+              width="130"
+              align="center"
+            />
+            <el-table-column
+              prop="status"
+              label="状态"
+              width="90"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.status === 1 ? 'success' : 'danger'" effect="dark">
+                <el-tag
+                  :type="row.status === 1 ? 'success' : 'danger'"
+                  effect="dark"
+                >
                   {{ row.status === 1 ? '成功' : '失败' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="cost_time" label="耗时" width="100" align="center">
+            <el-table-column
+              prop="cost_time"
+              label="耗时"
+              width="100"
+              align="center"
+            >
               <template #default="{ row }">
                 <span :class="['cost-time', row.cost_time > 1000 ? 'slow' : 'normal']">
                   {{ row.cost_time }} ms
                 </span>
               </template>
             </el-table-column>
-            <el-table-column prop="oper_time" label="操作时间" width="170" align="center">
+            <el-table-column
+              prop="oper_time"
+              label="操作时间"
+              width="170"
+              align="center"
+            >
               <template #default="{ row }">
                 {{ formatDateTime(row.oper_time || row.created_at) }}
               </template>
             </el-table-column>
-            <el-table-column label="详情" width="90" align="center" fixed="right">
+            <el-table-column
+              label="详情"
+              width="90"
+              align="center"
+              fixed="right"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link icon="View" @click="handleViewOperDetail(row)">查看</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  icon="View"
+                  @click="handleViewOperDetail(row)"
+                >
+                  查看
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -184,7 +372,10 @@
         </el-tab-pane>
 
         <!-- ==================== Tab 2: 登录与安全日志 ==================== -->
-        <el-tab-pane label="用户登录与免登日志" name="logins">
+        <el-tab-pane
+          label="用户登录与免登日志"
+          name="logins"
+        >
           <!-- 登录日志查询栏 -->
           <div class="filter-bar">
             <el-input
@@ -195,19 +386,63 @@
               style="width: 280px"
               @keyup.enter="fetchLogins"
             />
-            <el-select v-model="loginQuery.login_type" placeholder="登录方式" clearable style="width: 160px" @change="fetchLogins">
-              <el-option label="全部方式" :value="undefined" />
-              <el-option label="账号密码 (PASSWORD)" value="PASSWORD" />
-              <el-option label="钉钉端内免登 (JSAPI)" value="DINGTALK_JSAPI" />
-              <el-option label="钉钉扫码安全登录 (QR)" value="DINGTALK_QR" />
+            <el-select
+              v-model="loginQuery.login_type"
+              placeholder="登录方式"
+              clearable
+              style="width: 160px"
+              @change="fetchLogins"
+            >
+              <el-option
+                label="全部方式"
+                :value="undefined"
+              />
+              <el-option
+                label="账号密码 (PASSWORD)"
+                value="PASSWORD"
+              />
+              <el-option
+                label="钉钉端内免登 (JSAPI)"
+                value="DINGTALK_JSAPI"
+              />
+              <el-option
+                label="钉钉扫码安全登录 (QR)"
+                value="DINGTALK_QR"
+              />
             </el-select>
-            <el-select v-model="loginQuery.status" placeholder="登录状态" clearable style="width: 110px" @change="fetchLogins">
-              <el-option label="全部" :value="undefined" />
-              <el-option label="成功" :value="1" />
-              <el-option label="失败" :value="0" />
+            <el-select
+              v-model="loginQuery.status"
+              placeholder="登录状态"
+              clearable
+              style="width: 110px"
+              @change="fetchLogins"
+            >
+              <el-option
+                label="全部"
+                :value="undefined"
+              />
+              <el-option
+                label="成功"
+                :value="1"
+              />
+              <el-option
+                label="失败"
+                :value="0"
+              />
             </el-select>
-            <el-button type="primary" icon="Search" @click="fetchLogins">查询</el-button>
-            <el-button icon="Refresh" @click="resetLoginQuery">重置</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="fetchLogins"
+            >
+              查询
+            </el-button>
+            <el-button
+              icon="Refresh"
+              @click="resetLoginQuery"
+            >
+              重置
+            </el-button>
             <div class="spacer" />
             <el-button
               type="danger"
@@ -215,8 +450,16 @@
               icon="Delete"
               :disabled="selectedLoginIds.length === 0"
               @click="handleBatchDeleteLogin"
-            >批量删除 ({{ selectedLoginIds.length }})</el-button>
-            <el-button type="danger" icon="DocumentDelete" @click="handleClearLogin">清空全部登录日志</el-button>
+            >
+              批量删除 ({{ selectedLoginIds.length }})
+            </el-button>
+            <el-button
+              type="danger"
+              icon="DocumentDelete"
+              @click="handleClearLogin"
+            >
+              清空全部登录日志
+            </el-button>
           </div>
 
           <!-- 登录日志表格 -->
@@ -229,36 +472,88 @@
             style="width: 100%"
             @selection-change="handleLoginSelectionChange"
           >
-            <el-table-column type="selection" width="50" align="center" />
-            <el-table-column prop="id" label="ID" width="80" align="center" />
-            <el-table-column prop="username" label="登录账号 / 工号" min-width="160">
+            <el-table-column
+              type="selection"
+              width="50"
+              align="center"
+            />
+            <el-table-column
+              prop="id"
+              label="ID"
+              width="80"
+              align="center"
+            />
+            <el-table-column
+              prop="username"
+              label="登录账号 / 工号"
+              min-width="160"
+            >
               <template #default="{ row }">
                 <code>{{ row.username }}</code>
               </template>
             </el-table-column>
-            <el-table-column prop="user_name" label="用户姓名" width="130" align="center">
+            <el-table-column
+              prop="user_name"
+              label="用户姓名"
+              width="130"
+              align="center"
+            >
               <template #default="{ row }">
                 <strong>{{ row.user_name || '-' }}</strong>
               </template>
             </el-table-column>
-            <el-table-column prop="login_type" label="登录认证方式" width="180" align="center">
+            <el-table-column
+              prop="login_type"
+              label="登录认证方式"
+              width="180"
+              align="center"
+            >
               <template #default="{ row }">
                 <el-tag :type="getLoginTypeTag(row.login_type)">
                   {{ getLoginTypeName(row.login_type) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="ip_address" label="登录 IP 地址" width="140" align="center" />
-            <el-table-column prop="browser" label="浏览器 / 终端" width="150" align="center" show-overflow-tooltip />
-            <el-table-column prop="status" label="状态" width="100" align="center">
+            <el-table-column
+              prop="ip_address"
+              label="登录 IP 地址"
+              width="140"
+              align="center"
+            />
+            <el-table-column
+              prop="browser"
+              label="浏览器 / 终端"
+              width="150"
+              align="center"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="status"
+              label="状态"
+              width="100"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.status === 1 ? 'success' : 'danger'" effect="dark">
+                <el-tag
+                  :type="row.status === 1 ? 'success' : 'danger'"
+                  effect="dark"
+                >
                   {{ row.status === 1 ? '登录成功' : '验证失败' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="msg" label="反馈说明" min-width="180" show-overflow-tooltip />
-            <el-table-column prop="login_time" label="登录时间" width="170" align="center">
+            <el-table-column
+              prop="msg"
+              label="反馈说明"
+              min-width="180"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="login_time"
+              label="登录时间"
+              width="170"
+              align="center"
+            >
               <template #default="{ row }">
                 {{ formatDateTime(row.login_time || row.created_at) }}
               </template>
@@ -288,40 +583,82 @@
       size="620px"
       destroy-on-close
     >
-      <div v-if="currentOperLog" class="log-detail-content">
-        <el-descriptions :column="2" border>
-          <el-descriptions-item label="日志 ID">{{ currentOperLog.id }}</el-descriptions-item>
-          <el-descriptions-item label="所属模块">{{ currentOperLog.module }}</el-descriptions-item>
-          <el-descriptions-item label="操作类型">{{ currentOperLog.business_type }}</el-descriptions-item>
-          <el-descriptions-item label="执行耗时">
-            <el-tag :type="currentOperLog.cost_time > 1000 ? 'danger' : 'success'">{{ currentOperLog.cost_time }} ms</el-tag>
+      <div
+        v-if="currentOperLog"
+        class="log-detail-content"
+      >
+        <el-descriptions
+          :column="2"
+          border
+        >
+          <el-descriptions-item label="日志 ID">
+            {{ currentOperLog.id }}
           </el-descriptions-item>
-          <el-descriptions-item label="操作人员" :span="2">
+          <el-descriptions-item label="所属模块">
+            {{ currentOperLog.module }}
+          </el-descriptions-item>
+          <el-descriptions-item label="操作类型">
+            {{ currentOperLog.business_type }}
+          </el-descriptions-item>
+          <el-descriptions-item label="执行耗时">
+            <el-tag :type="currentOperLog.cost_time > 1000 ? 'danger' : 'success'">
+              {{ currentOperLog.cost_time }} ms
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="操作人员"
+            :span="2"
+          >
             <strong>{{ currentOperLog.operator_name || '系统' }}</strong> (ID: {{ currentOperLog.operator_id || '-' }})
           </el-descriptions-item>
-          <el-descriptions-item label="请求方式">{{ currentOperLog.method }}</el-descriptions-item>
-          <el-descriptions-item label="操作 IP">{{ currentOperLog.oper_ip }}</el-descriptions-item>
-          <el-descriptions-item label="请求 URL" :span="2">
+          <el-descriptions-item label="请求方式">
+            {{ currentOperLog.method }}
+          </el-descriptions-item>
+          <el-descriptions-item label="操作 IP">
+            {{ currentOperLog.oper_ip }}
+          </el-descriptions-item>
+          <el-descriptions-item
+            label="请求 URL"
+            :span="2"
+          >
             <code>{{ currentOperLog.request_url }}</code>
           </el-descriptions-item>
-          <el-descriptions-item label="操作时间" :span="2">
+          <el-descriptions-item
+            label="操作时间"
+            :span="2"
+          >
             {{ formatDateTime(currentOperLog.oper_time || currentOperLog.created_at) }}
           </el-descriptions-item>
-          <el-descriptions-item label="执行状态" :span="2">
+          <el-descriptions-item
+            label="执行状态"
+            :span="2"
+          >
             <el-tag :type="currentOperLog.status === 1 ? 'success' : 'danger'">
               {{ currentOperLog.status === 1 ? '成功 (Success)' : '异常失败 (Error)' }}
             </el-tag>
           </el-descriptions-item>
         </el-descriptions>
 
-        <div class="json-section" v-if="currentOperLog.oper_param">
-          <div class="section-label">脱敏请求入参 (Request Param):</div>
+        <div
+          v-if="currentOperLog.oper_param"
+          class="json-section"
+        >
+          <div class="section-label">
+            脱敏请求入参 (Request Param):
+          </div>
           <pre class="json-code"><code>{{ formatJson(currentOperLog.oper_param) }}</code></pre>
         </div>
 
-        <div class="json-section" v-if="currentOperLog.error_msg">
-          <div class="section-label text-danger">异常错误信息 (Error Message):</div>
-          <div class="error-box">{{ currentOperLog.error_msg }}</div>
+        <div
+          v-if="currentOperLog.error_msg"
+          class="json-section"
+        >
+          <div class="section-label text-danger">
+            异常错误信息 (Error Message):
+          </div>
+          <div class="error-box">
+            {{ currentOperLog.error_msg }}
+          </div>
         </div>
       </div>
     </el-drawer>
