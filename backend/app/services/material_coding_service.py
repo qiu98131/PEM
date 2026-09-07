@@ -103,6 +103,16 @@ def init_plm_dictionaries(db: Session) -> None:
                 {"label": "A2-70 - 304奥氏体不锈钢", "value": "A2-70", "sort_order": 40},
                 {"label": "A4-80 - 316奥氏体不锈钢", "value": "A4-80", "sort_order": 50},
                 {"label": "45 - 45#优质碳素结构钢", "value": "45", "sort_order": 60},
+                {"label": "4 - 4级螺母 (GB/T 3098.2)", "value": "4", "sort_order": 70},
+                {"label": "5 - 5级螺母 (GB/T 3098.2)", "value": "5", "sort_order": 80},
+                {"label": "6 - 6级螺母 (GB/T 3098.2)", "value": "6", "sort_order": 90},
+                {"label": "8 - 8级螺母 (GB/T 3098.2)", "value": "8", "sort_order": 100},
+                {"label": "10 - 10级螺母 (GB/T 3098.2)", "value": "10", "sort_order": 110},
+                {"label": "12 - 12级螺母 (GB/T 3098.2)", "value": "12", "sort_order": 120},
+                {"label": "4.8 - 4.8级普通螺栓 (GB/T 3098.1)", "value": "4.8", "sort_order": 130},
+                {"label": "0.4 - 0.4级压力表精度", "value": "0.4", "sort_order": 140},
+                {"label": "1.6 - 1.6级压力表精度", "value": "1.6", "sort_order": 150},
+                {"label": "2.5 - 2.5级压力表精度", "value": "2.5", "sort_order": 160},
             ]
         },
         {
