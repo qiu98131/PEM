@@ -887,12 +887,13 @@ class DataCenterService:
                     code="DS_PRESSURE_RATE",
                     data_source_id=ds.id,
                     sql_script="""SELECT 
-    device_no, 
+    test_type, 
     count(*) as total_tests, 
-    sum(case when is_qualified then 1 else 0 end) as pass_count,
-    round(sum(case when is_qualified then 1.0 else 0 end) / count(*) * 100, 2) as pass_rate
-FROM pressure_tests
-GROUP BY device_no
+    sum(case when result = 'PASS' then 1 else 0 end) as pass_count,
+    round(sum(case when result = 'PASS' then 1.0 else 0 end) / count(*) * 100, 2) as pass_rate
+FROM mm_mes_pressure_test
+WHERE is_deleted = FALSE
+GROUP BY test_type
 ORDER BY pass_rate DESC;""",
                     description="汇总各打压测试台的历史检测总数、合格数与合格率",
                     status=1
@@ -903,13 +904,14 @@ ORDER BY pass_rate DESC;""",
                     data_source_id=ds.id,
                     sql_script="""SELECT 
     wo.order_no, 
-    wo.product_name, 
-    wo.target_qty, 
+    m.name as material_name, 
+    wo.plan_qty, 
     wo.completed_qty, 
-    wo.status, 
-    u.name as operator_name
-FROM work_orders wo
-LEFT JOIN users u ON wo.assigned_to_id = u.id
+    wo.current_step, 
+    wo.status
+FROM mm_mes_work_order wo
+LEFT JOIN mm_plm_item m ON wo.material_id = m.id
+WHERE wo.is_deleted = FALSE
 ORDER BY wo.id DESC;""",
                     description="实时跟踪全厂工单的排产、指派与报工完工进度",
                     status=1
