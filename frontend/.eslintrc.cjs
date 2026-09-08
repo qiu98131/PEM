@@ -15,6 +15,7 @@
     parser: '@typescript-eslint/parser',
     sourceType: 'module'
   },
+  ignorePatterns: ['src/api/generated/**', 'dist/**'],
   plugins: ['vue', '@typescript-eslint'],
   rules: {
     'vue/multi-word-component-names': 'off',

@@ -7,11 +7,13 @@
     "build": "vite build",
     "type-check": "vue-tsc --noEmit",
     "lint": "eslint src --ext .vue,.js,.ts --fix",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "api:gen": "node scripts/api-gen.mjs"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
     "@element-plus/icons-vue": "^2.3.2",
+    "@types/three": "^0.185.4",
     "ant-design-vue": "^4.2.3",
     "axios": "^1.7.5",
     "dayjs": "^1.11.13",
@@ -19,10 +21,12 @@
     "echarts": "^5.5.1",
     "element-plus": "^2.14.5",
     "pinia": "^2.2.2",
+    "three": "^0.185.1",
     "vue": "^3.4.38",
     "vue-router": "^4.4.3"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "0.99.0",
     "@types/node": "^26.4.1",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
