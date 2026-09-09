@@ -1643,6 +1643,101 @@ export const dynamicExecuteServiceApiV1DataCenterServicesDynamicExecuteServiceCo
 });
 
 /**
+ * 检查钉钉配置状态
+ *
+ * 检查钉钉配置状态与连通性（供登录页与状态感知公开调用）
+ */
+export const getDingtalkStatusApiV1DingtalkStatusGet = <ThrowOnError extends boolean = false>(options?: Options<GetDingtalkStatusApiV1DingtalkStatusGetData, ThrowOnError>): RequestResult<GetDingtalkStatusApiV1DingtalkStatusGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetDingtalkStatusApiV1DingtalkStatusGetResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/dingtalk/status',
+    ...options
+});
+
+/**
+ * 测试钉钉连通性
+ *
+ * 测试获取 AccessToken 连通性
+ */
+export const testDingtalkTokenApiV1DingtalkTestTokenPost = <ThrowOnError extends boolean = false>(options?: Options<TestDingtalkTokenApiV1DingtalkTestTokenPostData, ThrowOnError>): RequestResult<TestDingtalkTokenApiV1DingtalkTestTokenPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<TestDingtalkTokenApiV1DingtalkTestTokenPostResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dingtalk/test-token',
+    ...options
+});
+
+/**
+ * 保存钉钉应用配置
+ *
+ * 保存钉钉应用配置、持久化到 .env 并立即验证连通性
+ */
+export const saveDingtalkConfigApiV1DingtalkConfigPost = <ThrowOnError extends boolean = false>(options: Options<SaveDingtalkConfigApiV1DingtalkConfigPostData, ThrowOnError>): RequestResult<SaveDingtalkConfigApiV1DingtalkConfigPostResponses, SaveDingtalkConfigApiV1DingtalkConfigPostErrors, ThrowOnError> => (options.client ?? client).post<SaveDingtalkConfigApiV1DingtalkConfigPostResponses, SaveDingtalkConfigApiV1DingtalkConfigPostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dingtalk/config',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 从钉钉同步通讯录
+ *
+ * 从钉钉全量/增量同步企业部门与员工通讯录
+ */
+export const syncDingtalkContactsApiV1DingtalkSyncContactsPost = <ThrowOnError extends boolean = false>(options?: Options<SyncDingtalkContactsApiV1DingtalkSyncContactsPostData, ThrowOnError>): RequestResult<SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses, SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors, ThrowOnError> => (options?.client ?? client).post<SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses, SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dingtalk/sync-contacts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options?.headers
+    }
+});
+
+/**
+ * 获取通讯录同步统计看板
+ *
+ * 获取钉钉组织与人员同步看板统计
+ */
+export const getDingtalkSyncStatsApiV1DingtalkSyncStatsGet = <ThrowOnError extends boolean = false>(options?: Options<GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetData, ThrowOnError>): RequestResult<GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetResponses, unknown, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dingtalk/sync-stats',
+    ...options
+});
+
+/**
+ * 发送钉钉工作通知
+ *
+ * 向钉钉员工发送工单/预警工作通知
+ */
+export const sendDingtalkNoticeApiV1DingtalkSendNoticePost = <ThrowOnError extends boolean = false>(options: Options<SendDingtalkNoticeApiV1DingtalkSendNoticePostData, ThrowOnError>): RequestResult<SendDingtalkNoticeApiV1DingtalkSendNoticePostResponses, SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors, ThrowOnError> => (options.client ?? client).post<SendDingtalkNoticeApiV1DingtalkSendNoticePostResponses, SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dingtalk/send-notice',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 查询通知发送结果
+ *
+ * 查询指定 task_id 的实际发送明细
+ */
+export const queryTaskResultApiV1DingtalkTaskResultTaskIdGet = <ThrowOnError extends boolean = false>(options: Options<QueryTaskResultApiV1DingtalkTaskResultTaskIdGetData, ThrowOnError>): RequestResult<QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses, QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors, ThrowOnError> => (options.client ?? client).get<QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses, QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/dingtalk/task-result/{task_id}',
+    ...options
+});
+
+/**
  * 获取已登记的常用独立部件族字典 (规则 4.1(5))
  */
 export const listPartFamiliesApiV1MaterialsPartFamiliesGet = <ThrowOnError extends boolean = false>(options?: Options<ListPartFamiliesApiV1MaterialsPartFamiliesGetData, ThrowOnError>): RequestResult<ListPartFamiliesApiV1MaterialsPartFamiliesGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ListPartFamiliesApiV1MaterialsPartFamiliesGetResponses, unknown, ThrowOnError>({
@@ -2860,6 +2955,217 @@ export const makeEffectiveEcnApiV1EcnEcnIdMakeEffectivePost = <ThrowOnError exte
 });
 
 /**
+ * 获取标准化维保服务配件包列表
+ */
+export const listServiceKitsApiV1ServiceKitsGet = <ThrowOnError extends boolean = false>(options?: Options<ListServiceKitsApiV1ServiceKitsGetData, ThrowOnError>): RequestResult<ListServiceKitsApiV1ServiceKitsGetResponses, ListServiceKitsApiV1ServiceKitsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListServiceKitsApiV1ServiceKitsGetResponses, ListServiceKitsApiV1ServiceKitsGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/service-kits',
+    ...options
+});
+
+/**
+ * 新建标准化维保配件包
+ */
+export const createServiceKitApiV1ServiceKitsPost = <ThrowOnError extends boolean = false>(options: Options<CreateServiceKitApiV1ServiceKitsPostData, ThrowOnError>): RequestResult<CreateServiceKitApiV1ServiceKitsPostResponses, CreateServiceKitApiV1ServiceKitsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateServiceKitApiV1ServiceKitsPostResponses, CreateServiceKitApiV1ServiceKitsPostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/service-kits',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 删除维保配件包
+ */
+export const deleteServiceKitApiV1ServiceKitsKitIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteServiceKitApiV1ServiceKitsKitIdDeleteData, ThrowOnError>): RequestResult<DeleteServiceKitApiV1ServiceKitsKitIdDeleteResponses, DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteServiceKitApiV1ServiceKitsKitIdDeleteResponses, DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/service-kits/{kit_id}',
+    ...options
+});
+
+/**
+ * 获取维保服务配件包详情
+ */
+export const getServiceKitApiV1ServiceKitsKitIdGet = <ThrowOnError extends boolean = false>(options: Options<GetServiceKitApiV1ServiceKitsKitIdGetData, ThrowOnError>): RequestResult<GetServiceKitApiV1ServiceKitsKitIdGetResponses, GetServiceKitApiV1ServiceKitsKitIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetServiceKitApiV1ServiceKitsKitIdGetResponses, GetServiceKitApiV1ServiceKitsKitIdGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/service-kits/{kit_id}',
+    ...options
+});
+
+/**
+ * 更新维保配件包
+ */
+export const updateServiceKitApiV1ServiceKitsKitIdPut = <ThrowOnError extends boolean = false>(options: Options<UpdateServiceKitApiV1ServiceKitsKitIdPutData, ThrowOnError>): RequestResult<UpdateServiceKitApiV1ServiceKitsKitIdPutResponses, UpdateServiceKitApiV1ServiceKitsKitIdPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateServiceKitApiV1ServiceKitsKitIdPutResponses, UpdateServiceKitApiV1ServiceKitsKitIdPutErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/service-kits/{kit_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 对外免登扫码查询设备出厂铭牌与备件手册
+ *
+ * 供移动端、微信/钉钉扫码枪、售后客户直接扫描机台二维码查看，无需系统 Token 鉴权
+ */
+export const getPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGet = <ThrowOnError extends boolean = false>(options: Options<GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetData, ThrowOnError>): RequestResult<GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetResponses, GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors, ThrowOnError> => (options.client ?? client).get<GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetResponses, GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors, ThrowOnError>({
+    responseType: 'json',
+    url: '/api/v1/equipments/public/qr/{qr_token}',
+    ...options
+});
+
+/**
+ * 获取出厂机台台账列表
+ */
+export const listEquipmentAssetsApiV1EquipmentsGet = <ThrowOnError extends boolean = false>(options?: Options<ListEquipmentAssetsApiV1EquipmentsGetData, ThrowOnError>): RequestResult<ListEquipmentAssetsApiV1EquipmentsGetResponses, ListEquipmentAssetsApiV1EquipmentsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListEquipmentAssetsApiV1EquipmentsGetResponses, ListEquipmentAssetsApiV1EquipmentsGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments',
+    ...options
+});
+
+/**
+ * 登记出厂实物机台 (一键绑定生产MBOM并生成二维码Token)
+ */
+export const createEquipmentAssetApiV1EquipmentsPost = <ThrowOnError extends boolean = false>(options: Options<CreateEquipmentAssetApiV1EquipmentsPostData, ThrowOnError>): RequestResult<CreateEquipmentAssetApiV1EquipmentsPostResponses, CreateEquipmentAssetApiV1EquipmentsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateEquipmentAssetApiV1EquipmentsPostResponses, CreateEquipmentAssetApiV1EquipmentsPostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 删除/归档设备档案
+ */
+export const deleteEquipmentAssetApiV1EquipmentsAssetIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteData, ThrowOnError>): RequestResult<DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteResponses, DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteResponses, DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments/{asset_id}',
+    ...options
+});
+
+/**
+ * 获取出厂机台详情
+ */
+export const getEquipmentAssetApiV1EquipmentsAssetIdGet = <ThrowOnError extends boolean = false>(options: Options<GetEquipmentAssetApiV1EquipmentsAssetIdGetData, ThrowOnError>): RequestResult<GetEquipmentAssetApiV1EquipmentsAssetIdGetResponses, GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetEquipmentAssetApiV1EquipmentsAssetIdGetResponses, GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments/{asset_id}',
+    ...options
+});
+
+/**
+ * 更新机台档案信息
+ */
+export const updateEquipmentAssetApiV1EquipmentsAssetIdPut = <ThrowOnError extends boolean = false>(options: Options<UpdateEquipmentAssetApiV1EquipmentsAssetIdPutData, ThrowOnError>): RequestResult<UpdateEquipmentAssetApiV1EquipmentsAssetIdPutResponses, UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateEquipmentAssetApiV1EquipmentsAssetIdPutResponses, UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments/{asset_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 更新机台当前累计运行工时 (小时)
+ */
+export const updateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPost = <ThrowOnError extends boolean = false>(options: Options<UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostData, ThrowOnError>): RequestResult<UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostResponses, UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors, ThrowOnError> => (options.client ?? client).post<UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostResponses, UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments/{asset_id}/running-hours',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 获取机台易损件寿命预警与维保雷达分析
+ *
+ * 递归展开出厂 MBOM 易损耗材，结合累计运行工时，实时计算磨损百分比、剩余安全寿命与推荐维保包
+ */
+export const getEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGet = <ThrowOnError extends boolean = false>(options: Options<GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetData, ThrowOnError>): RequestResult<GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses, GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors, ThrowOnError> => (options.client ?? client).get<GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses, GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/equipments/{asset_id}/health-analysis',
+    ...options
+});
+
+/**
+ * 获取项目列表
+ */
+export const listProjectsApiV1ProjectsGet = <ThrowOnError extends boolean = false>(options?: Options<ListProjectsApiV1ProjectsGetData, ThrowOnError>): RequestResult<ListProjectsApiV1ProjectsGetResponses, ListProjectsApiV1ProjectsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListProjectsApiV1ProjectsGetResponses, ListProjectsApiV1ProjectsGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects',
+    ...options
+});
+
+/**
+ * 创建项目
+ */
+export const createProjectApiV1ProjectsPost = <ThrowOnError extends boolean = false>(options: Options<CreateProjectApiV1ProjectsPostData, ThrowOnError>): RequestResult<CreateProjectApiV1ProjectsPostResponses, CreateProjectApiV1ProjectsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateProjectApiV1ProjectsPostResponses, CreateProjectApiV1ProjectsPostErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * 软删除项目
+ */
+export const deleteProjectApiV1ProjectsProjectIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteProjectApiV1ProjectsProjectIdDeleteData, ThrowOnError>): RequestResult<DeleteProjectApiV1ProjectsProjectIdDeleteResponses, DeleteProjectApiV1ProjectsProjectIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteProjectApiV1ProjectsProjectIdDeleteResponses, DeleteProjectApiV1ProjectsProjectIdDeleteErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{project_id}',
+    ...options
+});
+
+/**
+ * 获取项目详情
+ */
+export const getProjectApiV1ProjectsProjectIdGet = <ThrowOnError extends boolean = false>(options: Options<GetProjectApiV1ProjectsProjectIdGetData, ThrowOnError>): RequestResult<GetProjectApiV1ProjectsProjectIdGetResponses, GetProjectApiV1ProjectsProjectIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetProjectApiV1ProjectsProjectIdGetResponses, GetProjectApiV1ProjectsProjectIdGetErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{project_id}',
+    ...options
+});
+
+/**
+ * 更新项目信息
+ */
+export const updateProjectApiV1ProjectsProjectIdPut = <ThrowOnError extends boolean = false>(options: Options<UpdateProjectApiV1ProjectsProjectIdPutData, ThrowOnError>): RequestResult<UpdateProjectApiV1ProjectsProjectIdPutResponses, UpdateProjectApiV1ProjectsProjectIdPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateProjectApiV1ProjectsProjectIdPutResponses, UpdateProjectApiV1ProjectsProjectIdPutErrors, ThrowOnError>({
+    responseType: 'json',
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/projects/{project_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * 分页查询客户主数据列表
  */
 export const listCustomersApiV1PartnersCustomersGet = <ThrowOnError extends boolean = false>(options?: Options<ListCustomersApiV1PartnersCustomersGetData, ThrowOnError>): RequestResult<ListCustomersApiV1PartnersCustomersGetResponses, ListCustomersApiV1PartnersCustomersGetErrors, ThrowOnError> => (options?.client ?? client).get<ListCustomersApiV1PartnersCustomersGetResponses, ListCustomersApiV1PartnersCustomersGetErrors, ThrowOnError>({
@@ -3096,64 +3402,6 @@ export const getMaterialStockSummaryApiV1StockMovementsMaterialMaterialIdSummary
 });
 
 /**
- * 获取项目列表
- */
-export const listProjectsApiV1ProjectsGet = <ThrowOnError extends boolean = false>(options?: Options<ListProjectsApiV1ProjectsGetData, ThrowOnError>): RequestResult<ListProjectsApiV1ProjectsGetResponses, ListProjectsApiV1ProjectsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListProjectsApiV1ProjectsGetResponses, ListProjectsApiV1ProjectsGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects',
-    ...options
-});
-
-/**
- * 创建项目
- */
-export const createProjectApiV1ProjectsPost = <ThrowOnError extends boolean = false>(options: Options<CreateProjectApiV1ProjectsPostData, ThrowOnError>): RequestResult<CreateProjectApiV1ProjectsPostResponses, CreateProjectApiV1ProjectsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateProjectApiV1ProjectsPostResponses, CreateProjectApiV1ProjectsPostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 软删除项目
- */
-export const deleteProjectApiV1ProjectsProjectIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteProjectApiV1ProjectsProjectIdDeleteData, ThrowOnError>): RequestResult<DeleteProjectApiV1ProjectsProjectIdDeleteResponses, DeleteProjectApiV1ProjectsProjectIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteProjectApiV1ProjectsProjectIdDeleteResponses, DeleteProjectApiV1ProjectsProjectIdDeleteErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects/{project_id}',
-    ...options
-});
-
-/**
- * 获取项目详情
- */
-export const getProjectApiV1ProjectsProjectIdGet = <ThrowOnError extends boolean = false>(options: Options<GetProjectApiV1ProjectsProjectIdGetData, ThrowOnError>): RequestResult<GetProjectApiV1ProjectsProjectIdGetResponses, GetProjectApiV1ProjectsProjectIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetProjectApiV1ProjectsProjectIdGetResponses, GetProjectApiV1ProjectsProjectIdGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects/{project_id}',
-    ...options
-});
-
-/**
- * 更新项目信息
- */
-export const updateProjectApiV1ProjectsProjectIdPut = <ThrowOnError extends boolean = false>(options: Options<UpdateProjectApiV1ProjectsProjectIdPutData, ThrowOnError>): RequestResult<UpdateProjectApiV1ProjectsProjectIdPutResponses, UpdateProjectApiV1ProjectsProjectIdPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateProjectApiV1ProjectsProjectIdPutResponses, UpdateProjectApiV1ProjectsProjectIdPutErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/projects/{project_id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * 获取标准工序主数据列表
  */
 export const listOperationsApiV1WorkOrdersOperationsGet = <ThrowOnError extends boolean = false>(options?: Options<ListOperationsApiV1WorkOrdersOperationsGetData, ThrowOnError>): RequestResult<ListOperationsApiV1WorkOrdersOperationsGetResponses, ListOperationsApiV1WorkOrdersOperationsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListOperationsApiV1WorkOrdersOperationsGetResponses, ListOperationsApiV1WorkOrdersOperationsGetErrors, ThrowOnError>({
@@ -3326,254 +3574,6 @@ export const deleteTestRecordApiV1PressureTestsTestIdDelete = <ThrowOnError exte
     responseType: 'json',
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/pressure-tests/{test_id}',
-    ...options
-});
-
-/**
- * 获取标准化维保服务配件包列表
- */
-export const listServiceKitsApiV1ServiceKitsGet = <ThrowOnError extends boolean = false>(options?: Options<ListServiceKitsApiV1ServiceKitsGetData, ThrowOnError>): RequestResult<ListServiceKitsApiV1ServiceKitsGetResponses, ListServiceKitsApiV1ServiceKitsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListServiceKitsApiV1ServiceKitsGetResponses, ListServiceKitsApiV1ServiceKitsGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/service-kits',
-    ...options
-});
-
-/**
- * 新建标准化维保配件包
- */
-export const createServiceKitApiV1ServiceKitsPost = <ThrowOnError extends boolean = false>(options: Options<CreateServiceKitApiV1ServiceKitsPostData, ThrowOnError>): RequestResult<CreateServiceKitApiV1ServiceKitsPostResponses, CreateServiceKitApiV1ServiceKitsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateServiceKitApiV1ServiceKitsPostResponses, CreateServiceKitApiV1ServiceKitsPostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/service-kits',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 删除维保配件包
- */
-export const deleteServiceKitApiV1ServiceKitsKitIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteServiceKitApiV1ServiceKitsKitIdDeleteData, ThrowOnError>): RequestResult<DeleteServiceKitApiV1ServiceKitsKitIdDeleteResponses, DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteServiceKitApiV1ServiceKitsKitIdDeleteResponses, DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/service-kits/{kit_id}',
-    ...options
-});
-
-/**
- * 获取维保服务配件包详情
- */
-export const getServiceKitApiV1ServiceKitsKitIdGet = <ThrowOnError extends boolean = false>(options: Options<GetServiceKitApiV1ServiceKitsKitIdGetData, ThrowOnError>): RequestResult<GetServiceKitApiV1ServiceKitsKitIdGetResponses, GetServiceKitApiV1ServiceKitsKitIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetServiceKitApiV1ServiceKitsKitIdGetResponses, GetServiceKitApiV1ServiceKitsKitIdGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/service-kits/{kit_id}',
-    ...options
-});
-
-/**
- * 更新维保配件包
- */
-export const updateServiceKitApiV1ServiceKitsKitIdPut = <ThrowOnError extends boolean = false>(options: Options<UpdateServiceKitApiV1ServiceKitsKitIdPutData, ThrowOnError>): RequestResult<UpdateServiceKitApiV1ServiceKitsKitIdPutResponses, UpdateServiceKitApiV1ServiceKitsKitIdPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateServiceKitApiV1ServiceKitsKitIdPutResponses, UpdateServiceKitApiV1ServiceKitsKitIdPutErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/service-kits/{kit_id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 对外免登扫码查询设备出厂铭牌与备件手册
- *
- * 供移动端、微信/钉钉扫码枪、售后客户直接扫描机台二维码查看，无需系统 Token 鉴权
- */
-export const getPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGet = <ThrowOnError extends boolean = false>(options: Options<GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetData, ThrowOnError>): RequestResult<GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetResponses, GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors, ThrowOnError> => (options.client ?? client).get<GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetResponses, GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors, ThrowOnError>({
-    responseType: 'json',
-    url: '/api/v1/equipments/public/qr/{qr_token}',
-    ...options
-});
-
-/**
- * 获取出厂机台台账列表
- */
-export const listEquipmentAssetsApiV1EquipmentsGet = <ThrowOnError extends boolean = false>(options?: Options<ListEquipmentAssetsApiV1EquipmentsGetData, ThrowOnError>): RequestResult<ListEquipmentAssetsApiV1EquipmentsGetResponses, ListEquipmentAssetsApiV1EquipmentsGetErrors, ThrowOnError> => (options?.client ?? client).get<ListEquipmentAssetsApiV1EquipmentsGetResponses, ListEquipmentAssetsApiV1EquipmentsGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments',
-    ...options
-});
-
-/**
- * 登记出厂实物机台 (一键绑定生产MBOM并生成二维码Token)
- */
-export const createEquipmentAssetApiV1EquipmentsPost = <ThrowOnError extends boolean = false>(options: Options<CreateEquipmentAssetApiV1EquipmentsPostData, ThrowOnError>): RequestResult<CreateEquipmentAssetApiV1EquipmentsPostResponses, CreateEquipmentAssetApiV1EquipmentsPostErrors, ThrowOnError> => (options.client ?? client).post<CreateEquipmentAssetApiV1EquipmentsPostResponses, CreateEquipmentAssetApiV1EquipmentsPostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 删除/归档设备档案
- */
-export const deleteEquipmentAssetApiV1EquipmentsAssetIdDelete = <ThrowOnError extends boolean = false>(options: Options<DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteData, ThrowOnError>): RequestResult<DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteResponses, DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors, ThrowOnError> => (options.client ?? client).delete<DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteResponses, DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments/{asset_id}',
-    ...options
-});
-
-/**
- * 获取出厂机台详情
- */
-export const getEquipmentAssetApiV1EquipmentsAssetIdGet = <ThrowOnError extends boolean = false>(options: Options<GetEquipmentAssetApiV1EquipmentsAssetIdGetData, ThrowOnError>): RequestResult<GetEquipmentAssetApiV1EquipmentsAssetIdGetResponses, GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors, ThrowOnError> => (options.client ?? client).get<GetEquipmentAssetApiV1EquipmentsAssetIdGetResponses, GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments/{asset_id}',
-    ...options
-});
-
-/**
- * 更新机台档案信息
- */
-export const updateEquipmentAssetApiV1EquipmentsAssetIdPut = <ThrowOnError extends boolean = false>(options: Options<UpdateEquipmentAssetApiV1EquipmentsAssetIdPutData, ThrowOnError>): RequestResult<UpdateEquipmentAssetApiV1EquipmentsAssetIdPutResponses, UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors, ThrowOnError> => (options.client ?? client).put<UpdateEquipmentAssetApiV1EquipmentsAssetIdPutResponses, UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments/{asset_id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 更新机台当前累计运行工时 (小时)
- */
-export const updateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPost = <ThrowOnError extends boolean = false>(options: Options<UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostData, ThrowOnError>): RequestResult<UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostResponses, UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors, ThrowOnError> => (options.client ?? client).post<UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostResponses, UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments/{asset_id}/running-hours',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 获取机台易损件寿命预警与维保雷达分析
- *
- * 递归展开出厂 MBOM 易损耗材，结合累计运行工时，实时计算磨损百分比、剩余安全寿命与推荐维保包
- */
-export const getEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGet = <ThrowOnError extends boolean = false>(options: Options<GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetData, ThrowOnError>): RequestResult<GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses, GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors, ThrowOnError> => (options.client ?? client).get<GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses, GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/equipments/{asset_id}/health-analysis',
-    ...options
-});
-
-/**
- * 检查钉钉配置状态
- *
- * 检查钉钉配置状态与连通性（供登录页与状态感知公开调用）
- */
-export const getDingtalkStatusApiV1DingtalkStatusGet = <ThrowOnError extends boolean = false>(options?: Options<GetDingtalkStatusApiV1DingtalkStatusGetData, ThrowOnError>): RequestResult<GetDingtalkStatusApiV1DingtalkStatusGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetDingtalkStatusApiV1DingtalkStatusGetResponses, unknown, ThrowOnError>({
-    responseType: 'json',
-    url: '/api/v1/dingtalk/status',
-    ...options
-});
-
-/**
- * 测试钉钉连通性
- *
- * 测试获取 AccessToken 连通性
- */
-export const testDingtalkTokenApiV1DingtalkTestTokenPost = <ThrowOnError extends boolean = false>(options?: Options<TestDingtalkTokenApiV1DingtalkTestTokenPostData, ThrowOnError>): RequestResult<TestDingtalkTokenApiV1DingtalkTestTokenPostResponses, unknown, ThrowOnError> => (options?.client ?? client).post<TestDingtalkTokenApiV1DingtalkTestTokenPostResponses, unknown, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dingtalk/test-token',
-    ...options
-});
-
-/**
- * 保存钉钉应用配置
- *
- * 保存钉钉应用配置、持久化到 .env 并立即验证连通性
- */
-export const saveDingtalkConfigApiV1DingtalkConfigPost = <ThrowOnError extends boolean = false>(options: Options<SaveDingtalkConfigApiV1DingtalkConfigPostData, ThrowOnError>): RequestResult<SaveDingtalkConfigApiV1DingtalkConfigPostResponses, SaveDingtalkConfigApiV1DingtalkConfigPostErrors, ThrowOnError> => (options.client ?? client).post<SaveDingtalkConfigApiV1DingtalkConfigPostResponses, SaveDingtalkConfigApiV1DingtalkConfigPostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dingtalk/config',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 从钉钉同步通讯录
- *
- * 从钉钉全量/增量同步企业部门与员工通讯录
- */
-export const syncDingtalkContactsApiV1DingtalkSyncContactsPost = <ThrowOnError extends boolean = false>(options?: Options<SyncDingtalkContactsApiV1DingtalkSyncContactsPostData, ThrowOnError>): RequestResult<SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses, SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors, ThrowOnError> => (options?.client ?? client).post<SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses, SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dingtalk/sync-contacts',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options?.headers
-    }
-});
-
-/**
- * 获取通讯录同步统计看板
- *
- * 获取钉钉组织与人员同步看板统计
- */
-export const getDingtalkSyncStatsApiV1DingtalkSyncStatsGet = <ThrowOnError extends boolean = false>(options?: Options<GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetData, ThrowOnError>): RequestResult<GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetResponses, unknown, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dingtalk/sync-stats',
-    ...options
-});
-
-/**
- * 发送钉钉工作通知
- *
- * 向钉钉员工发送工单/预警工作通知
- */
-export const sendDingtalkNoticeApiV1DingtalkSendNoticePost = <ThrowOnError extends boolean = false>(options: Options<SendDingtalkNoticeApiV1DingtalkSendNoticePostData, ThrowOnError>): RequestResult<SendDingtalkNoticeApiV1DingtalkSendNoticePostResponses, SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors, ThrowOnError> => (options.client ?? client).post<SendDingtalkNoticeApiV1DingtalkSendNoticePostResponses, SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dingtalk/send-notice',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * 查询通知发送结果
- *
- * 查询指定 task_id 的实际发送明细
- */
-export const queryTaskResultApiV1DingtalkTaskResultTaskIdGet = <ThrowOnError extends boolean = false>(options: Options<QueryTaskResultApiV1DingtalkTaskResultTaskIdGetData, ThrowOnError>): RequestResult<QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses, QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors, ThrowOnError> => (options.client ?? client).get<QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses, QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors, ThrowOnError>({
-    responseType: 'json',
-    security: [{ scheme: 'bearer', type: 'http' }],
-    url: '/api/v1/dingtalk/task-result/{task_id}',
     ...options
 });
 

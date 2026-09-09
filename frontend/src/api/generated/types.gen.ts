@@ -51,6 +51,14 @@ export type BomAddItemRequest = {
      */
     process_notes?: string | null;
     /**
+     * Is Substitute
+     */
+    is_substitute?: boolean | null;
+    /**
+     * Substitute Group
+     */
+    substitute_group?: string | null;
+    /**
      * Is Wear Part
      */
     is_wear_part?: boolean | null;
@@ -251,7 +259,7 @@ export type BomItemUpdateRequest = {
     /**
      * Quantity
      */
-    quantity?: number;
+    quantity?: number | null;
     /**
      * Spare Qty
      */
@@ -268,6 +276,14 @@ export type BomItemUpdateRequest = {
      * Process Notes
      */
     process_notes?: string | null;
+    /**
+     * Is Substitute
+     */
+    is_substitute?: boolean | null;
+    /**
+     * Substitute Group
+     */
+    substitute_group?: string | null;
     /**
      * Is Wear Part
      */
@@ -8555,6 +8571,147 @@ export type DynamicExecuteServiceApiV1DataCenterServicesDynamicExecuteServiceCod
     200: unknown;
 };
 
+export type GetDingtalkStatusApiV1DingtalkStatusGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dingtalk/status';
+};
+
+export type GetDingtalkStatusApiV1DingtalkStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type TestDingtalkTokenApiV1DingtalkTestTokenPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dingtalk/test-token';
+};
+
+export type TestDingtalkTokenApiV1DingtalkTestTokenPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SaveDingtalkConfigApiV1DingtalkConfigPostData = {
+    body: DingTalkConfigUpdateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dingtalk/config';
+};
+
+export type SaveDingtalkConfigApiV1DingtalkConfigPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveDingtalkConfigApiV1DingtalkConfigPostError = SaveDingtalkConfigApiV1DingtalkConfigPostErrors[keyof SaveDingtalkConfigApiV1DingtalkConfigPostErrors];
+
+export type SaveDingtalkConfigApiV1DingtalkConfigPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostData = {
+    body?: BodySyncDingtalkContactsApiV1DingtalkSyncContactsPost;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dingtalk/sync-contacts';
+};
+
+export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostError = SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors[keyof SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors];
+
+export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: DingTalkSyncResult;
+};
+
+export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponse = SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses[keyof SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses];
+
+export type GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dingtalk/sync-stats';
+};
+
+export type GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SendDingtalkNoticeApiV1DingtalkSendNoticePostData = {
+    body: DingTalkNoticeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/dingtalk/send-notice';
+};
+
+export type SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendDingtalkNoticeApiV1DingtalkSendNoticePostError = SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors[keyof SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors];
+
+export type SendDingtalkNoticeApiV1DingtalkSendNoticePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: number;
+    };
+    query?: never;
+    url: '/api/v1/dingtalk/task-result/{task_id}';
+};
+
+export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetError = QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors[keyof QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors];
+
+export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type ListPartFamiliesApiV1MaterialsPartFamiliesGetData = {
     body?: never;
     path?: never;
@@ -11482,6 +11639,527 @@ export type MakeEffectiveEcnApiV1EcnEcnIdMakeEffectivePostResponses = {
     200: unknown;
 };
 
+export type ListServiceKitsApiV1ServiceKitsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Target Material Id
+         *
+         * 按适用整机或部件筛选
+         */
+        target_material_id?: number | null;
+    };
+    url: '/api/v1/service-kits';
+};
+
+export type ListServiceKitsApiV1ServiceKitsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListServiceKitsApiV1ServiceKitsGetError = ListServiceKitsApiV1ServiceKitsGetErrors[keyof ListServiceKitsApiV1ServiceKitsGetErrors];
+
+export type ListServiceKitsApiV1ServiceKitsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateServiceKitApiV1ServiceKitsPostData = {
+    body: ServiceKitCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/service-kits';
+};
+
+export type CreateServiceKitApiV1ServiceKitsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateServiceKitApiV1ServiceKitsPostError = CreateServiceKitApiV1ServiceKitsPostErrors[keyof CreateServiceKitApiV1ServiceKitsPostErrors];
+
+export type CreateServiceKitApiV1ServiceKitsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Kit Id
+         */
+        kit_id: number;
+    };
+    query?: never;
+    url: '/api/v1/service-kits/{kit_id}';
+};
+
+export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteError = DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors[keyof DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors];
+
+export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetServiceKitApiV1ServiceKitsKitIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Kit Id
+         */
+        kit_id: number;
+    };
+    query?: never;
+    url: '/api/v1/service-kits/{kit_id}';
+};
+
+export type GetServiceKitApiV1ServiceKitsKitIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetServiceKitApiV1ServiceKitsKitIdGetError = GetServiceKitApiV1ServiceKitsKitIdGetErrors[keyof GetServiceKitApiV1ServiceKitsKitIdGetErrors];
+
+export type GetServiceKitApiV1ServiceKitsKitIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateServiceKitApiV1ServiceKitsKitIdPutData = {
+    body: ServiceKitUpdate;
+    path: {
+        /**
+         * Kit Id
+         */
+        kit_id: number;
+    };
+    query?: never;
+    url: '/api/v1/service-kits/{kit_id}';
+};
+
+export type UpdateServiceKitApiV1ServiceKitsKitIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateServiceKitApiV1ServiceKitsKitIdPutError = UpdateServiceKitApiV1ServiceKitsKitIdPutErrors[keyof UpdateServiceKitApiV1ServiceKitsKitIdPutErrors];
+
+export type UpdateServiceKitApiV1ServiceKitsKitIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetData = {
+    body?: never;
+    path: {
+        /**
+         * Qr Token
+         */
+        qr_token: string;
+    };
+    query?: never;
+    url: '/api/v1/equipments/public/qr/{qr_token}';
+};
+
+export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetError = GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors[keyof GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors];
+
+export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListEquipmentAssetsApiV1EquipmentsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         *
+         * 按机台序列号、名称或客户搜索
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         *
+         * 按运行状态筛选
+         */
+        status?: string | null;
+        /**
+         * Material Id
+         *
+         * 按整机物料筛选
+         */
+        material_id?: number | null;
+    };
+    url: '/api/v1/equipments';
+};
+
+export type ListEquipmentAssetsApiV1EquipmentsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListEquipmentAssetsApiV1EquipmentsGetError = ListEquipmentAssetsApiV1EquipmentsGetErrors[keyof ListEquipmentAssetsApiV1EquipmentsGetErrors];
+
+export type ListEquipmentAssetsApiV1EquipmentsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateEquipmentAssetApiV1EquipmentsPostData = {
+    body: EquipmentAssetCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/equipments';
+};
+
+export type CreateEquipmentAssetApiV1EquipmentsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateEquipmentAssetApiV1EquipmentsPostError = CreateEquipmentAssetApiV1EquipmentsPostErrors[keyof CreateEquipmentAssetApiV1EquipmentsPostErrors];
+
+export type CreateEquipmentAssetApiV1EquipmentsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/equipments/{asset_id}';
+};
+
+export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteError = DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors[keyof DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors];
+
+export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetEquipmentAssetApiV1EquipmentsAssetIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/equipments/{asset_id}';
+};
+
+export type GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEquipmentAssetApiV1EquipmentsAssetIdGetError = GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors[keyof GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors];
+
+export type GetEquipmentAssetApiV1EquipmentsAssetIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutData = {
+    body: EquipmentAssetUpdate;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/equipments/{asset_id}';
+};
+
+export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutError = UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors[keyof UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors];
+
+export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostData = {
+    body: EquipmentRunningHoursUpdate;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/equipments/{asset_id}/running-hours';
+};
+
+export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostError = UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors[keyof UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors];
+
+export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/equipments/{asset_id}/health-analysis';
+};
+
+export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetError = GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors[keyof GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors];
+
+export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListProjectsApiV1ProjectsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         */
+        keyword?: string | null;
+        /**
+         * Customer Id
+         */
+        customer_id?: number | null;
+        /**
+         * Status
+         */
+        status?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/projects';
+};
+
+export type ListProjectsApiV1ProjectsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListProjectsApiV1ProjectsGetError = ListProjectsApiV1ProjectsGetErrors[keyof ListProjectsApiV1ProjectsGetErrors];
+
+export type ListProjectsApiV1ProjectsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateProjectApiV1ProjectsPostData = {
+    body: ProjectCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/projects';
+};
+
+export type CreateProjectApiV1ProjectsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateProjectApiV1ProjectsPostError = CreateProjectApiV1ProjectsPostErrors[keyof CreateProjectApiV1ProjectsPostErrors];
+
+export type CreateProjectApiV1ProjectsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteProjectApiV1ProjectsProjectIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type DeleteProjectApiV1ProjectsProjectIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteProjectApiV1ProjectsProjectIdDeleteError = DeleteProjectApiV1ProjectsProjectIdDeleteErrors[keyof DeleteProjectApiV1ProjectsProjectIdDeleteErrors];
+
+export type DeleteProjectApiV1ProjectsProjectIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetProjectApiV1ProjectsProjectIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type GetProjectApiV1ProjectsProjectIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectApiV1ProjectsProjectIdGetError = GetProjectApiV1ProjectsProjectIdGetErrors[keyof GetProjectApiV1ProjectsProjectIdGetErrors];
+
+export type GetProjectApiV1ProjectsProjectIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateProjectApiV1ProjectsProjectIdPutData = {
+    body: ProjectUpdate;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: number;
+    };
+    query?: never;
+    url: '/api/v1/projects/{project_id}';
+};
+
+export type UpdateProjectApiV1ProjectsProjectIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateProjectApiV1ProjectsProjectIdPutError = UpdateProjectApiV1ProjectsProjectIdPutErrors[keyof UpdateProjectApiV1ProjectsProjectIdPutErrors];
+
+export type UpdateProjectApiV1ProjectsProjectIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type ListCustomersApiV1PartnersCustomersGetData = {
     body?: never;
     path?: never;
@@ -12031,157 +12709,6 @@ export type GetMaterialStockSummaryApiV1StockMovementsMaterialMaterialIdSummaryG
     200: unknown;
 };
 
-export type ListProjectsApiV1ProjectsGetData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Keyword
-         */
-        keyword?: string | null;
-        /**
-         * Customer Id
-         */
-        customer_id?: number | null;
-        /**
-         * Status
-         */
-        status?: string | null;
-        /**
-         * Page
-         */
-        page?: number;
-        /**
-         * Size
-         */
-        size?: number;
-    };
-    url: '/api/v1/projects';
-};
-
-export type ListProjectsApiV1ProjectsGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type ListProjectsApiV1ProjectsGetError = ListProjectsApiV1ProjectsGetErrors[keyof ListProjectsApiV1ProjectsGetErrors];
-
-export type ListProjectsApiV1ProjectsGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type CreateProjectApiV1ProjectsPostData = {
-    body: ProjectCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/projects';
-};
-
-export type CreateProjectApiV1ProjectsPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type CreateProjectApiV1ProjectsPostError = CreateProjectApiV1ProjectsPostErrors[keyof CreateProjectApiV1ProjectsPostErrors];
-
-export type CreateProjectApiV1ProjectsPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type DeleteProjectApiV1ProjectsProjectIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Project Id
-         */
-        project_id: number;
-    };
-    query?: never;
-    url: '/api/v1/projects/{project_id}';
-};
-
-export type DeleteProjectApiV1ProjectsProjectIdDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type DeleteProjectApiV1ProjectsProjectIdDeleteError = DeleteProjectApiV1ProjectsProjectIdDeleteErrors[keyof DeleteProjectApiV1ProjectsProjectIdDeleteErrors];
-
-export type DeleteProjectApiV1ProjectsProjectIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type GetProjectApiV1ProjectsProjectIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Project Id
-         */
-        project_id: number;
-    };
-    query?: never;
-    url: '/api/v1/projects/{project_id}';
-};
-
-export type GetProjectApiV1ProjectsProjectIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetProjectApiV1ProjectsProjectIdGetError = GetProjectApiV1ProjectsProjectIdGetErrors[keyof GetProjectApiV1ProjectsProjectIdGetErrors];
-
-export type GetProjectApiV1ProjectsProjectIdGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type UpdateProjectApiV1ProjectsProjectIdPutData = {
-    body: ProjectUpdate;
-    path: {
-        /**
-         * Project Id
-         */
-        project_id: number;
-    };
-    query?: never;
-    url: '/api/v1/projects/{project_id}';
-};
-
-export type UpdateProjectApiV1ProjectsProjectIdPutErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type UpdateProjectApiV1ProjectsProjectIdPutError = UpdateProjectApiV1ProjectsProjectIdPutErrors[keyof UpdateProjectApiV1ProjectsProjectIdPutErrors];
-
-export type UpdateProjectApiV1ProjectsProjectIdPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
 export type ListOperationsApiV1WorkOrdersOperationsGetData = {
     body?: never;
     path?: never;
@@ -12611,517 +13138,6 @@ export type DeleteTestRecordApiV1PressureTestsTestIdDeleteErrors = {
 export type DeleteTestRecordApiV1PressureTestsTestIdDeleteError = DeleteTestRecordApiV1PressureTestsTestIdDeleteErrors[keyof DeleteTestRecordApiV1PressureTestsTestIdDeleteErrors];
 
 export type DeleteTestRecordApiV1PressureTestsTestIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type ListServiceKitsApiV1ServiceKitsGetData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Target Material Id
-         *
-         * 按适用整机或部件筛选
-         */
-        target_material_id?: number | null;
-    };
-    url: '/api/v1/service-kits';
-};
-
-export type ListServiceKitsApiV1ServiceKitsGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type ListServiceKitsApiV1ServiceKitsGetError = ListServiceKitsApiV1ServiceKitsGetErrors[keyof ListServiceKitsApiV1ServiceKitsGetErrors];
-
-export type ListServiceKitsApiV1ServiceKitsGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type CreateServiceKitApiV1ServiceKitsPostData = {
-    body: ServiceKitCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/service-kits';
-};
-
-export type CreateServiceKitApiV1ServiceKitsPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type CreateServiceKitApiV1ServiceKitsPostError = CreateServiceKitApiV1ServiceKitsPostErrors[keyof CreateServiceKitApiV1ServiceKitsPostErrors];
-
-export type CreateServiceKitApiV1ServiceKitsPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Kit Id
-         */
-        kit_id: number;
-    };
-    query?: never;
-    url: '/api/v1/service-kits/{kit_id}';
-};
-
-export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteError = DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors[keyof DeleteServiceKitApiV1ServiceKitsKitIdDeleteErrors];
-
-export type DeleteServiceKitApiV1ServiceKitsKitIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type GetServiceKitApiV1ServiceKitsKitIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Kit Id
-         */
-        kit_id: number;
-    };
-    query?: never;
-    url: '/api/v1/service-kits/{kit_id}';
-};
-
-export type GetServiceKitApiV1ServiceKitsKitIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetServiceKitApiV1ServiceKitsKitIdGetError = GetServiceKitApiV1ServiceKitsKitIdGetErrors[keyof GetServiceKitApiV1ServiceKitsKitIdGetErrors];
-
-export type GetServiceKitApiV1ServiceKitsKitIdGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type UpdateServiceKitApiV1ServiceKitsKitIdPutData = {
-    body: ServiceKitUpdate;
-    path: {
-        /**
-         * Kit Id
-         */
-        kit_id: number;
-    };
-    query?: never;
-    url: '/api/v1/service-kits/{kit_id}';
-};
-
-export type UpdateServiceKitApiV1ServiceKitsKitIdPutErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type UpdateServiceKitApiV1ServiceKitsKitIdPutError = UpdateServiceKitApiV1ServiceKitsKitIdPutErrors[keyof UpdateServiceKitApiV1ServiceKitsKitIdPutErrors];
-
-export type UpdateServiceKitApiV1ServiceKitsKitIdPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetData = {
-    body?: never;
-    path: {
-        /**
-         * Qr Token
-         */
-        qr_token: string;
-    };
-    query?: never;
-    url: '/api/v1/equipments/public/qr/{qr_token}';
-};
-
-export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetError = GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors[keyof GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetErrors];
-
-export type GetPublicEquipmentProfileApiV1EquipmentsPublicQrQrTokenGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type ListEquipmentAssetsApiV1EquipmentsGetData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Keyword
-         *
-         * 按机台序列号、名称或客户搜索
-         */
-        keyword?: string | null;
-        /**
-         * Status
-         *
-         * 按运行状态筛选
-         */
-        status?: string | null;
-        /**
-         * Material Id
-         *
-         * 按整机物料筛选
-         */
-        material_id?: number | null;
-    };
-    url: '/api/v1/equipments';
-};
-
-export type ListEquipmentAssetsApiV1EquipmentsGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type ListEquipmentAssetsApiV1EquipmentsGetError = ListEquipmentAssetsApiV1EquipmentsGetErrors[keyof ListEquipmentAssetsApiV1EquipmentsGetErrors];
-
-export type ListEquipmentAssetsApiV1EquipmentsGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type CreateEquipmentAssetApiV1EquipmentsPostData = {
-    body: EquipmentAssetCreate;
-    path?: never;
-    query?: never;
-    url: '/api/v1/equipments';
-};
-
-export type CreateEquipmentAssetApiV1EquipmentsPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type CreateEquipmentAssetApiV1EquipmentsPostError = CreateEquipmentAssetApiV1EquipmentsPostErrors[keyof CreateEquipmentAssetApiV1EquipmentsPostErrors];
-
-export type CreateEquipmentAssetApiV1EquipmentsPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Asset Id
-         */
-        asset_id: number;
-    };
-    query?: never;
-    url: '/api/v1/equipments/{asset_id}';
-};
-
-export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteError = DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors[keyof DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteErrors];
-
-export type DeleteEquipmentAssetApiV1EquipmentsAssetIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type GetEquipmentAssetApiV1EquipmentsAssetIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Asset Id
-         */
-        asset_id: number;
-    };
-    query?: never;
-    url: '/api/v1/equipments/{asset_id}';
-};
-
-export type GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetEquipmentAssetApiV1EquipmentsAssetIdGetError = GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors[keyof GetEquipmentAssetApiV1EquipmentsAssetIdGetErrors];
-
-export type GetEquipmentAssetApiV1EquipmentsAssetIdGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutData = {
-    body: EquipmentAssetUpdate;
-    path: {
-        /**
-         * Asset Id
-         */
-        asset_id: number;
-    };
-    query?: never;
-    url: '/api/v1/equipments/{asset_id}';
-};
-
-export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutError = UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors[keyof UpdateEquipmentAssetApiV1EquipmentsAssetIdPutErrors];
-
-export type UpdateEquipmentAssetApiV1EquipmentsAssetIdPutResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostData = {
-    body: EquipmentRunningHoursUpdate;
-    path: {
-        /**
-         * Asset Id
-         */
-        asset_id: number;
-    };
-    query?: never;
-    url: '/api/v1/equipments/{asset_id}/running-hours';
-};
-
-export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostError = UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors[keyof UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostErrors];
-
-export type UpdateEquipmentRunningHoursApiV1EquipmentsAssetIdRunningHoursPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetData = {
-    body?: never;
-    path: {
-        /**
-         * Asset Id
-         */
-        asset_id: number;
-    };
-    query?: never;
-    url: '/api/v1/equipments/{asset_id}/health-analysis';
-};
-
-export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetError = GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors[keyof GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors];
-
-export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type GetDingtalkStatusApiV1DingtalkStatusGetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/dingtalk/status';
-};
-
-export type GetDingtalkStatusApiV1DingtalkStatusGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type TestDingtalkTokenApiV1DingtalkTestTokenPostData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/dingtalk/test-token';
-};
-
-export type TestDingtalkTokenApiV1DingtalkTestTokenPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type SaveDingtalkConfigApiV1DingtalkConfigPostData = {
-    body: DingTalkConfigUpdateRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/dingtalk/config';
-};
-
-export type SaveDingtalkConfigApiV1DingtalkConfigPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SaveDingtalkConfigApiV1DingtalkConfigPostError = SaveDingtalkConfigApiV1DingtalkConfigPostErrors[keyof SaveDingtalkConfigApiV1DingtalkConfigPostErrors];
-
-export type SaveDingtalkConfigApiV1DingtalkConfigPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostData = {
-    body?: BodySyncDingtalkContactsApiV1DingtalkSyncContactsPost;
-    path?: never;
-    query?: never;
-    url: '/api/v1/dingtalk/sync-contacts';
-};
-
-export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostError = SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors[keyof SyncDingtalkContactsApiV1DingtalkSyncContactsPostErrors];
-
-export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: DingTalkSyncResult;
-};
-
-export type SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponse = SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses[keyof SyncDingtalkContactsApiV1DingtalkSyncContactsPostResponses];
-
-export type GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/v1/dingtalk/sync-stats';
-};
-
-export type GetDingtalkSyncStatsApiV1DingtalkSyncStatsGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type SendDingtalkNoticeApiV1DingtalkSendNoticePostData = {
-    body: DingTalkNoticeRequest;
-    path?: never;
-    query?: never;
-    url: '/api/v1/dingtalk/send-notice';
-};
-
-export type SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type SendDingtalkNoticeApiV1DingtalkSendNoticePostError = SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors[keyof SendDingtalkNoticeApiV1DingtalkSendNoticePostErrors];
-
-export type SendDingtalkNoticeApiV1DingtalkSendNoticePostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
-export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetData = {
-    body?: never;
-    path: {
-        /**
-         * Task Id
-         */
-        task_id: number;
-    };
-    query?: never;
-    url: '/api/v1/dingtalk/task-result/{task_id}';
-};
-
-export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetError = QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors[keyof QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors];
-
-export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses = {
     /**
      * Successful Response
      */
