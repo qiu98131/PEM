@@ -7403,6 +7403,54 @@
             }
           },
           {
+            "name": "drawing_stage",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Drawing Stage"
+            }
+          },
+          {
+            "name": "temp_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Temp Status"
+            }
+          },
+          {
+            "name": "project_no",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project No"
+            }
+          },
+          {
             "name": "security_level",
             "in": "query",
             "required": false,
@@ -7819,6 +7867,233 @@
         }
       }
     },
+    "/api/v1/documents/{doc_id}/shelve": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "临时非标图纸交付封存休眠",
+        "operationId": "shelve_document_api_v1_documents__doc_id__shelve_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentShelveRequest",
+                "default": {
+                  "reason": "项目已交付结项，非标图纸封存休眠备用"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/reactivate": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "临时图纸同类非标再来单【唤醒再启用】",
+        "operationId": "reactivate_document_api_v1_documents__doc_id__reactivate_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentReactivateRequest",
+                "default": {
+                  "notes": "同类非标订货再次启用"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/promote": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "试制图纸验证合格【申请转定型】",
+        "operationId": "promote_document_api_v1_documents__doc_id__promote_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentPromoteRequest",
+                "default": {
+                  "notes": "样机试制试验合格，正式转为定型量产图纸",
+                  "auto_link_material": true
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/clone-project": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "以图改图【派生新项目临时非标图】",
+        "operationId": "clone_document_for_project_api_v1_documents__doc_id__clone_project_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentCloneForProjectRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{doc_id}/revisions/{rev_id}/release": {
       "post": {
         "tags": [
@@ -7888,7 +8163,7 @@
         "tags": [
           "PLM 图文档一等公民管理"
         ],
-        "summary": "模拟/快速流转图文档审批节点通过 (终审自动发布生效)",
+        "summary": "流转图文档审批节点通过或驳回 (终审自动发布生效)",
         "operationId": "approve_document_flow_api_v1_documents__doc_id__revisions__rev_id__approve_flow_post",
         "security": [
           {
@@ -18721,6 +18996,69 @@
         "title": "DocumentApprovalRequest",
         "description": "发起图文档会签与发布审批流请求"
       },
+      "DocumentCloneForProjectRequest": {
+        "properties": {
+          "target_project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Project Id"
+          },
+          "target_project_no": {
+            "type": "string",
+            "title": "Target Project No"
+          },
+          "target_customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Customer Name"
+          },
+          "new_doc_code": {
+            "type": "string",
+            "title": "New Doc Code"
+          },
+          "new_doc_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Doc Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_project_no",
+          "new_doc_code"
+        ],
+        "title": "DocumentCloneForProjectRequest",
+        "description": "以已有临时图/定型图为基线，派生新项目的非标临时图"
+      },
       "DocumentCreate": {
         "properties": {
           "doc_code": {
@@ -18742,6 +19080,74 @@
             ],
             "title": "Doc Type",
             "default": "2D_CAD"
+          },
+          "drawing_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawing Stage",
+            "default": "STANDARD"
+          },
+          "temp_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Status",
+            "default": "ACTIVE"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project No"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "prototype_source_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prototype Source Id"
           },
           "security_level": {
             "anyOf": [
@@ -18946,6 +19352,100 @@
         ],
         "title": "DocumentCreate"
       },
+      "DocumentPromoteRequest": {
+        "properties": {
+          "new_doc_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Doc Code"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "default": "样机试制试验合格，正式转为定型量产图纸"
+          },
+          "auto_link_material": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Auto Link Material",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "DocumentPromoteRequest",
+        "description": "试制图纸验证合格申请转定型请求"
+      },
+      "DocumentReactivateRequest": {
+        "properties": {
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project No"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "default": "同类非标订货再次启用"
+          }
+        },
+        "type": "object",
+        "title": "DocumentReactivateRequest",
+        "description": "临时图纸再次来单唤醒再启用请求"
+      },
       "DocumentReleaseRequest": {
         "properties": {
           "effective_date": {
@@ -19111,6 +19611,25 @@
         "title": "DocumentReviseRequest",
         "description": "图文档改版派生请求 (Revise Request)"
       },
+      "DocumentShelveRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "default": "项目已交付结项，非标图纸封存休眠备用"
+          }
+        },
+        "type": "object",
+        "title": "DocumentShelveRequest",
+        "description": "临时非标图纸交付封存休眠请求"
+      },
       "DocumentUpdate": {
         "properties": {
           "doc_name": {
@@ -19134,6 +19653,61 @@
               }
             ],
             "title": "Doc Type"
+          },
+          "drawing_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawing Stage"
+          },
+          "temp_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Status"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "project_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project No"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
           },
           "security_level": {
             "anyOf": [

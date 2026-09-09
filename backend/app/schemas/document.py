@@ -9,6 +9,10 @@ from app.core.response import PageResult
 class DocumentRevisionBase(BaseModel):
     revision: Optional[str] = "A"
     lifecycle_state: Optional[str] = "DRAFT"
+    drawing_stage: Optional[str] = "STANDARD"
+    temp_status: Optional[str] = "ACTIVE"
+    project_no: Optional[str] = None
+    customer_name: Optional[str] = None
     file_name: Optional[str] = None
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
@@ -33,6 +37,10 @@ class DocumentRevisionCreate(DocumentRevisionBase):
 
 
 class DocumentRevisionUpdate(BaseModel):
+    drawing_stage: Optional[str] = None
+    temp_status: Optional[str] = None
+    project_no: Optional[str] = None
+    customer_name: Optional[str] = None
     file_name: Optional[str] = None
     file_path: Optional[str] = None
     file_size: Optional[int] = None
@@ -63,6 +71,12 @@ class DocumentBase(BaseModel):
     doc_code: str
     doc_name: str
     doc_type: Optional[str] = "2D_CAD"
+    drawing_stage: Optional[str] = "STANDARD"  # STANDARD, TEMPORARY, PROTOTYPE
+    temp_status: Optional[str] = "ACTIVE"      # ACTIVE, SHELVED
+    project_id: Optional[int] = None
+    project_no: Optional[str] = None
+    customer_name: Optional[str] = None
+    prototype_source_id: Optional[int] = None
     security_level: Optional[str] = "INTERNAL"
     status: Optional[int] = 1
     notes: Optional[str] = None
@@ -89,6 +103,11 @@ class DocumentCreate(DocumentBase):
 class DocumentUpdate(BaseModel):
     doc_name: Optional[str] = None
     doc_type: Optional[str] = None
+    drawing_stage: Optional[str] = None
+    temp_status: Optional[str] = None
+    project_id: Optional[int] = None
+    project_no: Optional[str] = None
+    customer_name: Optional[str] = None
     security_level: Optional[str] = None
     status: Optional[int] = None
     notes: Optional[str] = None
@@ -130,6 +149,36 @@ class DocumentReleaseRequest(BaseModel):
 
 class DocumentApprovalRequest(BaseModel):
     """发起图文档会签与发布审批流请求"""
+    notes: Optional[str] = None
+
+
+class DocumentShelveRequest(BaseModel):
+    """临时非标图纸交付封存休眠请求"""
+    reason: Optional[str] = "项目已交付结项，非标图纸封存休眠备用"
+
+
+class DocumentReactivateRequest(BaseModel):
+    """临时图纸再次来单唤醒再启用请求"""
+    project_id: Optional[int] = None
+    project_no: Optional[str] = None
+    customer_name: Optional[str] = None
+    notes: Optional[str] = "同类非标订货再次启用"
+
+
+class DocumentPromoteRequest(BaseModel):
+    """试制图纸验证合格申请转定型请求"""
+    new_doc_code: Optional[str] = None
+    notes: Optional[str] = "样机试制试验合格，正式转为定型量产图纸"
+    auto_link_material: Optional[bool] = True
+
+
+class DocumentCloneForProjectRequest(BaseModel):
+    """以已有临时图/定型图为基线，派生新项目的非标临时图"""
+    target_project_id: Optional[int] = None
+    target_project_no: str
+    target_customer_name: Optional[str] = None
+    new_doc_code: str
+    new_doc_name: Optional[str] = None
     notes: Optional[str] = None
 
 

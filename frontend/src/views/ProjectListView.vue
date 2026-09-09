@@ -345,7 +345,9 @@ import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh, Plus, Tickets, InfoFilled } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useAuthStore } from '@/stores/auth'
 
+const authStore = useAuthStore()
 const projects = ref<any[]>([])
 const customerOptions = ref<any[]>([])
 const loading = ref(false)
@@ -364,7 +366,7 @@ const formData = ref<any>({
   customer_id: null,
   customer: '',
   total_amount: 150000,
-  manager_name: '张工',
+  manager_name: authStore.user?.name || '邱富彬',
   delivery_date: '',
   status: 'IN_PRODUCTION',
   notes: ''
@@ -449,7 +451,7 @@ const openCreateDialog = () => {
     customer_id: null,
     customer: '',
     total_amount: 150000,
-    manager_name: '张工',
+    manager_name: authStore.user?.name || '邱富彬',
     delivery_date: '',
     status: 'IN_PRODUCTION',
     notes: ''

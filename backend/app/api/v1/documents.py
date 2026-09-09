@@ -26,12 +26,16 @@ from app.schemas.document import (
     DocumentAnnotationOut,
     DocumentAnnotationUpdate,
     DocumentApprovalRequest,
+    DocumentCloneForProjectRequest,
     DocumentCompareOut,
     DocumentCompareVersionItem,
     DocumentCreate,
+    DocumentPromoteRequest,
+    DocumentReactivateRequest,
     DocumentReleaseRequest,
     DocumentReviseRequest,
     DocumentRevisionOut,
+    DocumentShelveRequest,
     DocumentUpdate,
 )
 from app.services.document_service import DocumentService
@@ -50,6 +54,12 @@ def _serialize_document(doc: Document) -> dict:
         "doc_code": doc.doc_code,
         "doc_name": doc.doc_name,
         "doc_type": doc.doc_type,
+        "drawing_stage": doc.drawing_stage,
+        "temp_status": doc.temp_status,
+        "project_id": doc.project_id,
+        "project_no": doc.project_no,
+        "customer_name": doc.customer_name,
+        "prototype_source_id": doc.prototype_source_id,
         "security_level": doc.security_level,
         "status": doc.status,
         "notes": doc.notes,
@@ -84,6 +94,9 @@ def _serialize_document(doc: Document) -> dict:
 @router.get("", summary="分页获取图文档主数据列表")
 def list_documents(
     doc_type: Optional[str] = None,
+    drawing_stage: Optional[str] = None,
+    temp_status: Optional[str] = None,
+    project_no: Optional[str] = None,
     security_level: Optional[str] = None,
     keyword: Optional[str] = None,
     page: int = Query(1, ge=1, description="当前页码"),
@@ -94,13 +107,21 @@ def list_documents(
     query = db.query(Document).filter(Document.is_deleted == False)
     if doc_type:
         query = query.filter(Document.doc_type == doc_type)
+    if drawing_stage:
+        query = query.filter(Document.drawing_stage == drawing_stage)
+    if temp_status:
+        query = query.filter(Document.temp_status == temp_status)
+    if project_no:
+        query = query.filter(Document.project_no.ilike(f"%{project_no.strip()}%"))
     if security_level:
         query = query.filter(Document.security_level == security_level)
     if keyword:
         kw = f"%{keyword.strip()}%"
         query = query.filter(
             (Document.doc_code.ilike(kw)) |
-            (Document.doc_name.ilike(kw))
+            (Document.doc_name.ilike(kw)) |
+            (Document.project_no.ilike(kw)) |
+            (Document.customer_name.ilike(kw))
         )
 
     total = query.count()
@@ -157,10 +178,18 @@ def create_document(
         raise PLMException(20001, f"图文档编码 [{code_clean}] 已存在，请勿重复创建")
 
     # 1. 创建文档主对象 (Document Master)
+    stage = doc_in.drawing_stage or "STANDARD"
+    temp_st = doc_in.temp_status or ("ACTIVE" if stage == "TEMPORARY" else None)
     doc = Document(
         doc_code=code_clean,
         doc_name=doc_in.doc_name.strip(),
         doc_type=doc_in.doc_type or "2D_CAD",
+        drawing_stage=stage,
+        temp_status=temp_st,
+        project_id=doc_in.project_id,
+        project_no=doc_in.project_no,
+        customer_name=doc_in.customer_name,
+        prototype_source_id=doc_in.prototype_source_id,
         security_level=doc_in.security_level or "INTERNAL",
         status=doc_in.status if doc_in.status is not None else 1,
         notes=doc_in.notes,
@@ -176,6 +205,10 @@ def create_document(
         document_id=doc.id,
         revision=initial_rev_code,
         lifecycle_state=initial_state,
+        drawing_stage=stage,
+        temp_status=temp_st,
+        project_no=doc_in.project_no,
+        customer_name=doc_in.customer_name,
         file_name=doc_in.file_name,
         file_path=doc_in.file_path,
         file_size=doc_in.file_size or 0,
@@ -197,6 +230,10 @@ def create_document(
 
     # 3. 关联当前生效版本
     doc.current_revision_id = rev.id
+
+    # 4. 图物同码自动关联
+    DocumentService.auto_link_material_by_code(db, doc, rev)
+
     db.commit()
     db.refresh(doc)
 
@@ -257,6 +294,16 @@ def update_document(
         doc.doc_name = doc_in.doc_name.strip()
     if doc_in.doc_type is not None:
         doc.doc_type = doc_in.doc_type
+    if doc_in.drawing_stage is not None:
+        doc.drawing_stage = doc_in.drawing_stage
+    if doc_in.temp_status is not None:
+        doc.temp_status = doc_in.temp_status
+    if doc_in.project_id is not None:
+        doc.project_id = doc_in.project_id
+    if doc_in.project_no is not None:
+        doc.project_no = doc_in.project_no
+    if doc_in.customer_name is not None:
+        doc.customer_name = doc_in.customer_name
     if doc_in.security_level is not None:
         doc.security_level = doc_in.security_level
     if doc_in.status is not None:
@@ -285,6 +332,10 @@ def update_document(
                 document_id=doc.id,
                 revision="A",
                 lifecycle_state="DRAFT",
+                drawing_stage=doc.drawing_stage,
+                temp_status=doc.temp_status,
+                project_no=doc.project_no,
+                customer_name=doc.customer_name,
                 is_current=True,
                 created_by=current_user.name
             )
@@ -357,6 +408,10 @@ def revise_document(
         document_id=doc.id,
         revision=new_rev_code,
         lifecycle_state="DRAFT",
+        drawing_stage=doc.drawing_stage,
+        temp_status=doc.temp_status,
+        project_no=doc.project_no,
+        customer_name=doc.customer_name,
         file_name=req.file_name if req.file_name is not None else (base_rev.file_name if base_rev else None),
         file_path=req.file_path if req.file_path is not None else (base_rev.file_path if base_rev else None),
         file_size=req.file_size if req.file_size is not None else (base_rev.file_size if base_rev else 0),
@@ -390,6 +445,75 @@ def revise_document(
         data=_serialize_document(doc),
         msg=f"成功派生新图纸版本 [Rev {new_rev_code}]！新版本当前处于草稿状态，上传新图纸后可发布生效。"
     )
+
+
+@router.post("/{doc_id}/shelve", summary="临时非标图纸交付封存休眠")
+def shelve_document(
+    doc_id: int,
+    req: DocumentShelveRequest = DocumentShelveRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = DocumentService.shelve_temporary_document(db, doc_id, current_user, reason=req.reason)
+    return success_response(data=_serialize_document(doc), msg="临时图纸已成功封存休眠！已暂停车间投料调用。")
+
+
+@router.post("/{doc_id}/reactivate", summary="临时图纸同类非标再来单【唤醒再启用】")
+def reactivate_document(
+    doc_id: int,
+    req: DocumentReactivateRequest = DocumentReactivateRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = DocumentService.reactivate_temporary_document(
+        db,
+        doc_id=doc_id,
+        user=current_user,
+        project_id=req.project_id,
+        project_no=req.project_no,
+        customer_name=req.customer_name,
+        notes=req.notes
+    )
+    return success_response(data=_serialize_document(doc), msg="临时图纸已成功唤醒并重新启用！")
+
+
+@router.post("/{doc_id}/promote", summary="试制图纸验证合格【申请转定型】")
+def promote_document(
+    doc_id: int,
+    req: DocumentPromoteRequest = DocumentPromoteRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = DocumentService.promote_prototype_to_standard(
+        db,
+        doc_id=doc_id,
+        user=current_user,
+        new_doc_code=req.new_doc_code,
+        notes=req.notes,
+        auto_link_material=req.auto_link_material if req.auto_link_material is not None else True
+    )
+    return success_response(data=_serialize_document(doc), msg="试制图纸已成功转为定型量产图纸！")
+
+
+@router.post("/{doc_id}/clone-project", summary="以图改图【派生新项目临时非标图】")
+def clone_document_for_project(
+    doc_id: int,
+    req: DocumentCloneForProjectRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:create"))
+):
+    new_doc = DocumentService.clone_temporary_document_for_project(
+        db,
+        source_doc_id=doc_id,
+        user=current_user,
+        target_project_id=req.target_project_id,
+        target_project_no=req.target_project_no,
+        target_customer_name=req.target_customer_name,
+        new_doc_code=req.new_doc_code,
+        new_doc_name=req.new_doc_name,
+        notes=req.notes
+    )
+    return success_response(data=_serialize_document(new_doc), msg="成功派生新项目临时图纸！")
 
 
 @router.post("/{doc_id}/revisions/{rev_id}/release", summary="发布图文档版本 (冻结锁定)")
@@ -432,6 +556,10 @@ def release_document_revision(
     doc.current_revision_id = rev.id
     doc.updated_by = current_user.name
     doc.updated_at = datetime.utcnow()
+
+    # 图物同码自动关联
+    DocumentService.auto_link_material_by_code(db, doc, rev)
+
     db.commit()
     db.refresh(doc)
 

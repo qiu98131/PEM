@@ -191,7 +191,7 @@ def init_seed_data():
     core_users = [
         {
             "username": "admin",
-            "name": "张工",
+            "name": "邱富彬",
             "dingtalk_userid": "ding_001",
             "organize_id": rd_dept.id if rd_dept else None,
             "position_id": pos_cto.id if pos_cto else None,
@@ -545,7 +545,7 @@ def init_seed_data():
             target_material_id=m_product.id,
             bom_id=bom_root.id,
             manager_id=u_admin.id,
-            manager_name='张工(系统管理/技术总监)',
+            manager_name='邱富彬(系统管理/技术总监)',
             notes='客户要求出具完整的保压600秒实测曲线及国家标准检测合格证'
         )
         db.add(proj)
@@ -621,7 +621,7 @@ def init_seed_data():
             result='PASS',
             curve_data=curve_points,
             operator_id=u_admin.id,
-            operator_name='张工(试验操作员/总工)',
+            operator_name='邱富彬(试验操作员/总工)',
             inspector_id=u_admin.id,
             inspector_name='赵主管(总检验收员)',
             dingtalk_userid=u_admin.dingtalk_userid,
@@ -640,7 +640,7 @@ def init_seed_data():
             change_reason='现场保压测试反馈：在100MPa极限工况下，原密封圈槽位存在微渗漏风险，需将密封槽公差由±0.05mm收紧至±0.02mm，并同步升级总装工程图与制造BOM。',
             urgency_level='URGENT',
             status='EXECUTING',
-            applicant_name='张工(技术总监)',
+            applicant_name='邱富彬(技术总监)',
             reviewer_name='总工程师(审批人)',
             review_opinion='同意变更方案。请CNC机加工段按新图纸执行，并做好首件打压测试。',
             apply_time=datetime.datetime.utcnow() - datetime.timedelta(days=2),

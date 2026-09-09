@@ -1,5 +1,47 @@
 <template>
   <div class="document-page">
+    <!-- 图纸三大阶段多维视界 Tab -->
+    <div class="stage-nav-bar">
+      <el-radio-group
+        v-model="currentStageTab"
+        size="large"
+        @change="handleStageTabChange"
+      >
+        <el-radio-button label="ALL">
+          <el-icon style="margin-right: 4px;">
+            <Files />
+          </el-icon> 全部图库
+        </el-radio-button>
+        <el-radio-button label="STANDARD">
+          <span style="font-weight: 600;">📐 定型图库 (成熟量产)</span>
+        </el-radio-button>
+        <el-radio-button label="TEMPORARY">
+          <span style="font-weight: 600;">📦 临时非标图库 (按单定制)</span>
+        </el-radio-button>
+        <el-radio-button label="PROTOTYPE">
+          <span style="font-weight: 600;">🔬 试制图库 (研发样机)</span>
+        </el-radio-button>
+      </el-radio-group>
+    </div>
+
+    <!-- 阶段业务规则指引提示条 -->
+    <el-alert
+      v-if="currentStageTab === 'TEMPORARY'"
+      title="临时非标图管理规则：按单定制图纸在项目执行期间生效；产品交付结项后应执行【封存休眠】以防车间混淆投料。未来同类非标再订货时，可【唤醒再启用】或【以图改图派生新临时图】。"
+      type="warning"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 12px;"
+    />
+    <el-alert
+      v-if="currentStageTab === 'PROTOTYPE'"
+      title="研发试制样机图管理规则：试制图纸用于试验件试制与打压检验，非批量量产受控。样机经水压/气密试验验证合格后，技术主管点击【申请转定型】正式发布为量产定型图。"
+      type="error"
+      show-icon
+      :closable="false"
+      style="margin-bottom: 12px;"
+    />
+
     <el-card
       shadow="never"
       class="search-card"
@@ -13,16 +55,52 @@
             v-model="searchForm.keyword"
             placeholder="搜索图文档编码、名称、图号"
             clearable
-            style="width: 220px;"
+            style="width: 200px;"
             @keyup.enter="fetchDocuments"
           />
         </el-form-item>
+
+        <!-- 临时非标专属过滤 -->
+        <el-form-item
+          v-if="currentStageTab === 'TEMPORARY' || currentStageTab === 'ALL'"
+          label="临时图状态"
+        >
+          <el-select
+            v-model="searchForm.temp_status"
+            placeholder="全部状态"
+            clearable
+            style="width: 140px;"
+            @change="fetchDocuments"
+          >
+            <el-option
+              label="🟢 执行生效中"
+              value="ACTIVE"
+            />
+            <el-option
+              label="💤 交付已封存"
+              value="SHELVED"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-if="currentStageTab === 'TEMPORARY' || currentStageTab === 'ALL'"
+          label="项目合同号"
+        >
+          <el-input
+            v-model="searchForm.project_no"
+            placeholder="关联合同/项目号"
+            clearable
+            style="width: 160px;"
+            @keyup.enter="fetchDocuments"
+          />
+        </el-form-item>
+
         <el-form-item label="文档类型">
           <el-select
             v-model="searchForm.doc_type"
             placeholder="全部类型"
             clearable
-            style="width: 160px;"
+            style="width: 150px;"
           >
             <el-option
               label="二维工程图 (2D_CAD)"
@@ -51,7 +129,7 @@
             v-model="searchForm.security_level"
             placeholder="全部密级"
             clearable
-            style="width: 140px;"
+            style="width: 130px;"
           >
             <el-option
               label="内部公开 (PUBLIC)"
@@ -130,6 +208,87 @@
           min-width="190"
           show-overflow-tooltip
         />
+        <el-table-column
+          label="图样阶段 / 状态"
+          width="155"
+          align="center"
+        >
+          <template #default="{ row }">
+            <div style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+              <el-tag
+                v-if="row.drawing_stage === 'STANDARD'"
+                type="primary"
+                effect="light"
+                size="small"
+              >
+                📐 定型图 (量产)
+              </el-tag>
+              <el-tag
+                v-else-if="row.drawing_stage === 'TEMPORARY'"
+                type="warning"
+                effect="light"
+                size="small"
+              >
+                📦 临时非标
+              </el-tag>
+              <el-tag
+                v-else-if="row.drawing_stage === 'PROTOTYPE'"
+                type="danger"
+                effect="light"
+                size="small"
+              >
+                🔬 试制样机
+              </el-tag>
+              <el-tag
+                v-else
+                type="info"
+                size="small"
+              >
+                {{ row.drawing_stage || '定型图' }}
+              </el-tag>
+
+              <!-- 临时非标独有休眠/生效标记 -->
+              <template v-if="row.drawing_stage === 'TEMPORARY'">
+                <el-tag
+                  v-if="row.temp_status === 'SHELVED'"
+                  type="info"
+                  effect="dark"
+                  size="small"
+                >
+                  💤 交付已封存
+                </el-tag>
+                <el-tag
+                  v-else
+                  type="success"
+                  effect="plain"
+                  size="small"
+                >
+                  🟢 执行生效中
+                </el-tag>
+              </template>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="项目合同 / 客户"
+          min-width="150"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            <div v-if="row.project_no || row.customer_name">
+              <div style="font-weight: 600; color: #303133;">
+                {{ row.project_no || '-' }}
+              </div>
+              <div style="font-size: 12px; color: #909399;">
+                {{ row.customer_name || '非标定制' }}
+              </div>
+            </div>
+            <span
+              v-else
+              style="color: #c0c4cc;"
+            >-</span>
+          </template>
+        </el-table-column>
         <el-table-column
           prop="revision"
           label="工程版本"
@@ -272,7 +431,7 @@
         </el-table-column>
         <el-table-column
           label="操作"
-          width="380"
+          width="440"
           align="center"
           fixed="right"
         >
@@ -295,7 +454,52 @@
               size="small"
               @click="openPreviewDialog(row)"
             >
-              <el-icon><View /></el-icon> 在线查图
+              <el-icon><View /></el-icon> 查图
+            </el-button>
+
+            <!-- 临时非标专属：封存休眠 (生效中) / 唤醒再启用 (已封存) / 派生新图 -->
+            <template v-if="row.drawing_stage === 'TEMPORARY'">
+              <el-button
+                v-if="row.temp_status === 'ACTIVE'"
+                v-permission="['plm:doc:edit']"
+                link
+                type="info"
+                size="small"
+                @click="handleShelve(row)"
+              >
+                <el-icon><FolderRemove /></el-icon> 封存
+              </el-button>
+              <el-button
+                v-else-if="row.temp_status === 'SHELVED'"
+                v-permission="['plm:doc:edit']"
+                link
+                type="success"
+                size="small"
+                @click="openReactivateDialog(row)"
+              >
+                <el-icon><RefreshRight /></el-icon> 唤醒
+              </el-button>
+              <el-button
+                v-permission="['plm:doc:create']"
+                link
+                type="primary"
+                size="small"
+                @click="openCloneDialog(row)"
+              >
+                <el-icon><DocumentCopy /></el-icon> 派生
+              </el-button>
+            </template>
+
+            <!-- 试制图纸专属：申请转定型 -->
+            <el-button
+              v-else-if="row.drawing_stage === 'PROTOTYPE'"
+              v-permission="['plm:doc:edit']"
+              link
+              type="danger"
+              size="small"
+              @click="openPromoteDialog(row)"
+            >
+              <el-icon><CircleCheck /></el-icon> 转定型
             </el-button>
 
             <!-- 送审 (仅草稿状态) -->
@@ -469,6 +673,89 @@
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item
+              label="图样分类阶段"
+              prop="drawing_stage"
+            >
+              <el-select
+                v-model="formData.drawing_stage"
+                placeholder="请选择图样分类"
+                style="width: 100%;"
+                :disabled="isEdit"
+              >
+                <el-option
+                  label="📐 定型图纸 (成熟量产)"
+                  value="STANDARD"
+                />
+                <el-option
+                  label="📦 临时图纸 (非标订货)"
+                  value="TEMPORARY"
+                />
+                <el-option
+                  label="🔬 试制图纸 (研发样机)"
+                  value="PROTOTYPE"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item
+              label="密级受控"
+              prop="security_level"
+            >
+              <el-select
+                v-model="formData.security_level"
+                placeholder="请选择"
+                style="width: 100%;"
+              >
+                <el-option
+                  label="内部公开 (PUBLIC)"
+                  value="PUBLIC"
+                />
+                <el-option
+                  label="内部受控 (INTERNAL)"
+                  value="INTERNAL"
+                />
+                <el-option
+                  label="核心商密 (CONFIDENTIAL)"
+                  value="CONFIDENTIAL"
+                />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <!-- 临时非标图专属关联项目信息 -->
+        <el-row
+          v-if="formData.drawing_stage === 'TEMPORARY'"
+          :gutter="16"
+        >
+          <el-col :span="12">
+            <el-form-item
+              label="关联合同/项目"
+              prop="project_no"
+            >
+              <el-input
+                v-model="formData.project_no"
+                placeholder="如: PRJ-2026-HT01"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item
+              label="订货客户名称"
+              prop="customer_name"
+            >
+              <el-input
+                v-model="formData.customer_name"
+                placeholder="如: 航天某动力研究所"
+              />
+            </el-form-item>
+          </el-col>
+        </el-row>
+
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item
               label="CAD设计软件"
               prop="cad_software"
             >
@@ -502,25 +789,33 @@
           </el-col>
           <el-col :span="12">
             <el-form-item
-              label="密级受控"
-              prop="security_level"
+              label="文档技术类型"
+              prop="doc_type"
             >
               <el-select
-                v-model="formData.security_level"
-                placeholder="请选择"
+                v-model="formData.doc_type"
+                placeholder="选择类型"
                 style="width: 100%;"
               >
                 <el-option
-                  label="内部公开 (PUBLIC)"
-                  value="PUBLIC"
+                  label="二维工程图 (2D_CAD)"
+                  value="2D_CAD"
                 />
                 <el-option
-                  label="内部受控 (INTERNAL)"
-                  value="INTERNAL"
+                  label="三维数模 (3D_MODEL)"
+                  value="3D_MODEL"
                 />
                 <el-option
-                  label="核心商密 (CONFIDENTIAL)"
-                  value="CONFIDENTIAL"
+                  label="技术规范书 (TECH_SPEC)"
+                  value="TECH_SPEC"
+                />
+                <el-option
+                  label="压力试验报告 (TEST_REPORT)"
+                  value="TEST_REPORT"
+                />
+                <el-option
+                  label="工艺规程卡 (PROCESS_CARD)"
+                  value="PROCESS_CARD"
                 />
               </el-select>
             </el-form-item>
@@ -1730,6 +2025,174 @@
       :model-url="threeDModelUrl"
       :file-ext="threeDFileExt"
     />
+
+    <!-- 阶段二期深化: 临时图纸再次来单【唤醒再启用】弹窗 -->
+    <el-dialog
+      v-model="reactivateDialogVisible"
+      :title="`非标图纸再次来单【唤醒再启用】 — [${currentReactivateDoc?.doc_code}]`"
+      width="520px"
+      destroy-on-close
+    >
+      <el-alert
+        title="唤醒说明：该非标图纸将从【封存休眠】恢复为【执行生效中】，重新开放用于车间生产与投料流转。"
+        type="success"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 16px;"
+      />
+      <el-form label-width="110px">
+        <el-form-item label="复用项目号">
+          <el-input
+            v-model="reactivateForm.project_no"
+            placeholder="如: PRJ-2026-HT02"
+          />
+        </el-form-item>
+        <el-form-item label="订货客户名称">
+          <el-input
+            v-model="reactivateForm.customer_name"
+            placeholder="如: 中石化管道分公司"
+          />
+        </el-form-item>
+        <el-form-item label="再启用说明">
+          <el-input
+            v-model="reactivateForm.notes"
+            type="textarea"
+            :rows="2"
+            placeholder="填写本次同类非标来单复用说明"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="reactivateDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          @click="submitReactivate"
+        >
+          确认唤醒再启用
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 阶段二期深化: 以图改图派生新临时图弹窗 -->
+    <el-dialog
+      v-model="cloneDialogVisible"
+      :title="`以图改图【派生新项目临时非标图】 — 基准: [${currentCloneDoc?.doc_code}]`"
+      width="580px"
+      destroy-on-close
+    >
+      <el-alert
+        title="以图改图机制：基于既有非标图直接派生新项目专用的独立主档与首版草稿 (Rev A)，继承原 CAD 与 3D 几何特征以加速改型设计。"
+        type="info"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 16px;"
+      />
+      <el-form label-width="110px">
+        <el-form-item
+          label="新图文档编码"
+          required
+        >
+          <el-input
+            v-model="cloneForm.new_doc_code"
+            placeholder="如: JT75.1-NB02"
+          />
+        </el-form-item>
+        <el-form-item label="新图纸名称">
+          <el-input
+            v-model="cloneForm.new_doc_name"
+            placeholder="如: 机身75非标耐蚀接头"
+          />
+        </el-form-item>
+        <el-form-item
+          label="目标项目号"
+          required
+        >
+          <el-input
+            v-model="cloneForm.target_project_no"
+            placeholder="如: PRJ-2026-088"
+          />
+        </el-form-item>
+        <el-form-item label="目标客户全称">
+          <el-input
+            v-model="cloneForm.target_customer_name"
+            placeholder="如: 中国航发商发"
+          />
+        </el-form-item>
+        <el-form-item label="改图设计说明">
+          <el-input
+            v-model="cloneForm.notes"
+            type="textarea"
+            :rows="2"
+            placeholder="简述本次非标改动内容与工程要求"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="cloneDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          @click="submitClone"
+        >
+          确认派生新临时图
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 阶段二期深化: 试制图纸转定型弹窗 -->
+    <el-dialog
+      v-model="promoteDialogVisible"
+      :title="`试制图纸验证合格【申请转定型量产】 — [${currentPromoteDoc?.doc_code}]`"
+      width="540px"
+      destroy-on-close
+    >
+      <el-alert
+        title="试制转定型：样机通过水压/气密试验验证合格后，将试制图晋升为定型图 (STANDARD)，并自动关联同编码物料主档。"
+        type="warning"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 16px;"
+      />
+      <el-form label-width="110px">
+        <el-form-item label="定型图纸编码">
+          <el-input
+            v-model="promoteForm.new_doc_code"
+            placeholder="若沿用原试制编码则无需修改"
+          />
+        </el-form-item>
+        <el-form-item
+          label="试验验收说明"
+          required
+        >
+          <el-input
+            v-model="promoteForm.notes"
+            type="textarea"
+            :rows="3"
+            placeholder="如: 经70MPa保压30min水压试验合格，尺寸公差合格，正式转定型量产"
+          />
+        </el-form-item>
+        <el-form-item label="自动关联物料">
+          <el-switch
+            v-model="promoteForm.auto_link_material"
+            active-text="若存在同编码物料自动挂载受控图档"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="promoteDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="success"
+          @click="submitPromote"
+        >
+          确认转为定型图
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -1762,7 +2225,10 @@ import {
   Tickets,
   Share,
   WarningFilled,
-  Box
+  Box,
+  FolderRemove,
+  RefreshRight,
+  CircleCheck
 } from '@element-plus/icons-vue'
 import api from '@/api'
 import ThreeDViewerDialog from '@/components/ThreeDViewerDialog.vue'
@@ -2000,10 +2466,14 @@ const pagination = ref({
   total: 0
 })
 
+const currentStageTab = ref('ALL')
+
 const searchForm = ref({
   keyword: '',
   doc_type: '',
-  security_level: ''
+  security_level: '',
+  temp_status: '',
+  project_no: ''
 })
 
 const uploadHeaders = computed(() => {
@@ -2016,6 +2486,10 @@ const formData = ref<any>({
   doc_code: '',
   doc_name: '',
   doc_type: '2D_CAD',
+  drawing_stage: 'STANDARD',
+  temp_status: 'ACTIVE',
+  project_no: '',
+  customer_name: '',
   security_level: 'INTERNAL',
   cad_software: 'CAXA',
   cad_drawing_type: 'PART_DRAWING',
@@ -2035,6 +2509,145 @@ const formRules = {
   doc_code: [{ required: true, message: '请输入图文档编码', trigger: 'blur' }],
   doc_name: [{ required: true, message: '请输入文档名称', trigger: 'blur' }],
   cad_software: [{ required: true, message: '请选择CAD设计软件', trigger: 'change' }]
+}
+
+// 阶段二期深化: 临时图纸休眠/再启用/派生/转定型状态
+const reactivateDialogVisible = ref(false)
+const currentReactivateDoc = ref<any>(null)
+const reactivateForm = ref({
+  project_no: '',
+  customer_name: '',
+  notes: '同类非标订货再次启用'
+})
+
+const cloneDialogVisible = ref(false)
+const currentCloneDoc = ref<any>(null)
+const cloneForm = ref({
+  target_project_no: '',
+  target_customer_name: '',
+  new_doc_code: '',
+  new_doc_name: '',
+  notes: ''
+})
+
+const promoteDialogVisible = ref(false)
+const currentPromoteDoc = ref<any>(null)
+const promoteForm = ref({
+  new_doc_code: '',
+  notes: '样机试验验收合格，正式转定型量产图纸',
+  auto_link_material: true
+})
+
+// 封存休眠
+const handleShelve = (row: any) => {
+  ElMessageBox.prompt('请输入项目交付结项封存休眠原因：', `非标图纸封存休眠 [${row.doc_code}]`, {
+    confirmButtonText: '确定封存',
+    cancelButtonText: '取消',
+    inputValue: '项目产品已按单验收交付，图纸封存休眠备用',
+    inputPattern: /\S+/,
+    inputErrorMessage: '原因不能为空'
+  }).then(async ({ value }) => {
+    try {
+      await api.post(`/documents/${row.id}/shelve`, { reason: value })
+      ElMessage.success(`图纸 [${row.doc_code}] 已成功封存休眠，已暂停车间生产投料调用！`)
+      fetchDocuments()
+    } catch (e: any) {
+      ElMessage.error(e.response?.data?.msg || e.response?.data?.detail || '封存操作失败')
+    }
+  }).catch(() => {})
+}
+
+// 唤醒再启用
+const openReactivateDialog = (row: any) => {
+  currentReactivateDoc.value = row
+  reactivateForm.value = {
+    project_no: '',
+    customer_name: row.customer_name || '',
+    notes: '同类非标订货再次启用'
+  }
+  reactivateDialogVisible.value = true
+}
+
+const submitReactivate = async () => {
+  if (!currentReactivateDoc.value) return
+  try {
+    await api.post(`/documents/${currentReactivateDoc.value.id}/reactivate`, {
+      project_no: reactivateForm.value.project_no || undefined,
+      customer_name: reactivateForm.value.customer_name || undefined,
+      notes: reactivateForm.value.notes
+    })
+    ElMessage.success(`非标图纸 [${currentReactivateDoc.value.doc_code}] 已成功唤醒并重新启用！`)
+    reactivateDialogVisible.value = false
+    fetchDocuments()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.response?.data?.detail || '再启用失败')
+  }
+}
+
+// 以图改图派生新临时图
+const openCloneDialog = (row: any) => {
+  currentCloneDoc.value = row
+  cloneForm.value = {
+    target_project_no: '',
+    target_customer_name: '',
+    new_doc_code: `${row.doc_code}-01`,
+    new_doc_name: `${row.doc_name} (非标改制)`,
+    notes: `以图纸 [${row.doc_code}] 为基线改制派生`
+  }
+  cloneDialogVisible.value = true
+}
+
+const submitClone = async () => {
+  if (!currentCloneDoc.value) return
+  if (!cloneForm.value.target_project_no) {
+    ElMessage.warning('请输入目标项目号')
+    return
+  }
+  if (!cloneForm.value.new_doc_code) {
+    ElMessage.warning('请输入新图纸编码')
+    return
+  }
+  try {
+    await api.post(`/documents/${currentCloneDoc.value.id}/clone-project`, {
+      target_project_no: cloneForm.value.target_project_no,
+      target_customer_name: cloneForm.value.target_customer_name,
+      new_doc_code: cloneForm.value.new_doc_code,
+      new_doc_name: cloneForm.value.new_doc_name,
+      notes: cloneForm.value.notes
+    })
+    ElMessage.success(`成功从 [${currentCloneDoc.value.doc_code}] 派生新项目临时图 [${cloneForm.value.new_doc_code}]！`)
+    cloneDialogVisible.value = false
+    fetchDocuments()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.response?.data?.detail || '派生失败')
+  }
+}
+
+// 试制转定型
+const openPromoteDialog = (row: any) => {
+  currentPromoteDoc.value = row
+  promoteForm.value = {
+    new_doc_code: row.doc_code,
+    notes: '样机试验验收合格，正式转定型量产图纸',
+    auto_link_material: true
+  }
+  promoteDialogVisible.value = true
+}
+
+const submitPromote = async () => {
+  if (!currentPromoteDoc.value) return
+  try {
+    await api.post(`/documents/${currentPromoteDoc.value.id}/promote`, {
+      new_doc_code: promoteForm.value.new_doc_code,
+      notes: promoteForm.value.notes,
+      auto_link_material: promoteForm.value.auto_link_material
+    })
+    ElMessage.success(`试制图纸 [${currentPromoteDoc.value.doc_code}] 已成功转为定型量产图纸！`)
+    promoteDialogVisible.value = false
+    fetchDocuments()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.response?.data?.detail || '转定型失败')
+  }
 }
 
 // 预览相关
@@ -2088,6 +2701,9 @@ const fetchDocuments = async () => {
         keyword: searchForm.value.keyword || undefined,
         doc_type: searchForm.value.doc_type || undefined,
         security_level: searchForm.value.security_level || undefined,
+        drawing_stage: currentStageTab.value !== 'ALL' ? currentStageTab.value : undefined,
+        temp_status: searchForm.value.temp_status || undefined,
+        project_no: searchForm.value.project_no || undefined,
         page: pagination.value.page,
         size: pagination.value.size
       }
@@ -2101,10 +2717,17 @@ const fetchDocuments = async () => {
   }
 }
 
+const handleStageTabChange = () => {
+  pagination.value.page = 1
+  fetchDocuments()
+}
+
 const handleReset = () => {
   searchForm.value.keyword = ''
   searchForm.value.doc_type = ''
   searchForm.value.security_level = ''
+  searchForm.value.temp_status = ''
+  searchForm.value.project_no = ''
   pagination.value.page = 1
   fetchDocuments()
 }
@@ -2450,6 +3073,10 @@ const openAddDialog = () => {
     doc_code: '',
     doc_name: '',
     doc_type: '2D_CAD',
+    drawing_stage: currentStageTab.value !== 'ALL' ? currentStageTab.value : 'STANDARD',
+    temp_status: 'ACTIVE',
+    project_no: '',
+    customer_name: '',
     cad_software: 'CAXA',
     cad_drawing_type: 'PART_DRAWING',
     security_level: 'INTERNAL',
@@ -3049,5 +3676,14 @@ onMounted(() => {
 
 .uploaded-badge {
   margin-top: 6px;
+}
+
+.stage-nav-bar {
+  margin-bottom: 14px;
+}
+
+.stage-nav-bar :deep(.el-radio-button__inner) {
+  padding: 10px 22px;
+  font-size: 14px;
 }
 </style>

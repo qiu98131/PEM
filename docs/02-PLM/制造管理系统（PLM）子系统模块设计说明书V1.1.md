@@ -1,7 +1,7 @@
 # 制造管理系统（PLM）子系统模块设计说明书
 
 > **文档编号**：MMS-DOC-PLM-2026-003  
-> **版 本 号**：V1.1（二期深化与架构升级实施版）  
+> **版 本 号**：V1.2（图纸三阶段管理与全生命周期协同深化版）  
 > **密    级**：内部受控资料 · 商密(C)  
 > **主导部门**：研发技术中心 / 信息化推进办公室  
 > **联合编制**：高压泵研发室、工艺技术科、生产装配部、售后服务科  
@@ -27,6 +27,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **V1.0** | 2026-08-28 | PLM架构组 | 初始编制发布，包含物料主数据字典、多级BOM树基础CRUD、图文档管理、基础ECN单据。 | 项目负责人 |
 | **V1.1** | 2026-09-09 | 系统架构组 | 1. **全站外键统一为 BigInteger**：消除与 BIGINT 主键关联时的类型失配与溢出风险；<br>2. **细粒度权限守卫**：补齐前端路由 `meta.permissions` 与 `beforeEach` 403 鉴权拦截机制；<br>3. **核心视图收敛**：前端业务页面全面归位至 `frontend/src/views/plm/`；<br>4. **后端领域分包**：落地 `backend/app/plm/` 渐进式分包，对外挂载统一 `plm_router`；<br>5. **功能深化同步**：增加 CAPP 工艺路线、ECN 红线比对打补丁、超级 BOM 选配、CAD/3D 轻量化伴生模型、出厂机台一机一码与维保备件包设计。 | 技术副总 |
+| **V1.2** | 2026-09-09 | 系统架构组 | **图纸三阶段管理与全生命周期协同深化**：<br>1. **图样阶段模型扩展**：`mm_plm_document` 与 `mm_plm_document_revision` 引入 `drawing_stage`（定型 STANDARD、临时非标 TEMPORARY、试制 PROTOTYPE）与 `temp_status`（生效启用 ACTIVE、交付封存休眠 SHELVED）；<br>2. **非标项目锁定与派生**：支持按项目合同绑定 (`project_id`, `project_no`, `customer_name`)，支持非标图交付封存休眠、下次来单唤醒再启用或以图改图克隆派生；<br>3. **试制转定型与图物同码闭环**：试制阶段图纸通过试验验证后支持升版转定型主图，并自动触发图物同码挂载机制；<br>4. **API 与前端视界**：新增 `/shelve`、`/reactivate`、`/promote`、`/clone-project` 等全生命周期控制接口，前端提供多阶段 Tab 过滤视界。 | 技术副总 |
 
 ---
 
@@ -64,6 +65,7 @@
   - [4.2 EBOM ➔ MBOM 派生与跨层级行对齐机制](#42-ebom--mbom-派生与跨层级行对齐机制)
   - [4.3 150% 超级 BOM 参数化选配引擎](#43-150-超级-bom-参数化选配引擎)
   - [4.4 ECN 闭环工程变更与红线打补丁流转](#44-ecn-闭环工程变更与红线打补丁流转)
+  - [4.5 图纸三阶段（定型/临时非标/试制）协同与图物同码闭环](#45-图纸三阶段定型临时非标试制协同与图物同码闭环)
 - [第五章 架构分包演进与协作规范](#第五章-架构分包演进与协作规范)
   - [5.1 前端 PLM 核心视图目录归位](#51-前端-plm-核心视图目录归位)
   - [5.2 后端 app/plm/ 渐进式领域分包](#52-后端-appplm-渐进式领域分包)
@@ -182,28 +184,46 @@ PLM（Product Lifecycle Management，产品全生命周期管理）是公司制�
 | `mutex_group` | VARCHAR(50) | NULL | NULL | 互斥组标识 (同一互斥组仅能命中选配一项) |
 
 ### 2.6 受控图文档主档表 (mm_plm_document)
-**表功能定位**：工程图样、工艺文件、技术协议等图文档一等对象，严格支持检入检出版本链锁控。
+**表功能定位**：工程图样、工艺文件、技术协议等图文档一等对象，严格支持检入检出版本链锁控。全面支持“定型图纸、临时非标图纸、试制图纸”三阶段管控。
 
 | 字段名 | 数据类型 | 约束/索引 | 默认值 | 字段中文说明与业务含义 |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | BIGINT | PK, 自增 | - | 图文档全局主键 ID |
-| `doc_code` | VARCHAR(100) | UNIQUE, INDEX | - | 图文档编码 (如 DOC-2026-DWG-001) |
-| `doc_name` | VARCHAR(200) | NOT NULL | - | 图文档标准名称 (如 液力端部装总图) |
-| `doc_type` | VARCHAR(50) | INDEX | 'DWG' | 文档类型: DWG(图纸), 3D(模型), SPEC(规范), MANUAL(手册) |
-| `current_revision_id`| BIGINT | FK, NULL | NULL | 当前生效的图纸版本 ID |
+| `doc_code` | VARCHAR(50) | UNIQUE, INDEX | - | 图文档编码 (如 DOC-DWG-2026-088) |
+| `doc_name` | VARCHAR(100) | INDEX | - | 图文档标准名称 (如 液力端柱塞连杆总成图) |
+| `doc_type` | VARCHAR(30) | NOT NULL | '2D_CAD' | 文档类型: 2D_CAD(工程图), 3D_MODEL(三维数模), TECH_SPEC(规范), TEST_REPORT(报告), PROCESS_CARD(工艺卡) |
+| `drawing_stage` | VARCHAR(30) | INDEX, NOT NULL| 'STANDARD' | 图样生命周期阶段: STANDARD(定型图纸), TEMPORARY(临时非标图), PROTOTYPE(试制图纸) |
+| `temp_status` | VARCHAR(30) | INDEX, NULL | 'ACTIVE' | 临时图纸生效状态: ACTIVE(生效启用中), SHELVED(交付封存休眠) |
+| `security_level` | VARCHAR(20) | NOT NULL | 'INTERNAL' | 密级: PUBLIC(内部公开), INTERNAL(技术受控), CONFIDENTIAL(核心商密) |
+| `current_revision_id`| BIGINT | FK, NULL | NULL | 当前生效的图纸版本 ID (关联 mm_plm_document_revision.id) |
+| `project_id` | BIGINT | FK, INDEX, NULL| NULL | 关联销售项目/订单 ID (临时非标专用，关联 mm_erp_project.id) |
+| `project_no` | VARCHAR(50) | INDEX, NULL | NULL | 关联合同/项目编号快照 (如 PRJ-2026-088) |
+| `customer_name` | VARCHAR(100) | NULL | NULL | 订货客户单位名称快照 |
+| `prototype_source_id`| BIGINT | NULL | NULL | 转定型来源: 记录原试制图文档 ID (定型溯源) |
 | `status` | INTEGER | INDEX | 1 | 文档状态: 1有效 0废止 |
+| `notes` | TEXT | NULL | NULL | 技术说明与非标订货技术要求备注 |
 
 ### 2.7 图文档物理版本与三维伴生表 (mm_plm_document_revision)
-**表功能定位**：承载图纸物理存储路径、SolidWorks CAD 原生文件锁控、三维伴生模型 (GLTF) 挂载。
+**表功能定位**：承载图纸物理存储路径、CAXA/SolidWorks CAD 原生文件锁控、三维伴生模型 (GLTF) 挂载与版本级阶段快照。
 
 | 字段名 | 数据类型 | 约束/索引 | 默认值 | 字段中文说明与业务含义 |
 | :--- | :--- | :--- | :--- | :--- |
 | `id` | BIGINT | PK, 自增 | - | 版本文件主键 ID |
 | `document_id` | BIGINT | FK, INDEX | - | 所属图文档 ID (关联 mm_plm_document.id) |
-| `revision` | VARCHAR(20) | NOT NULL | 'A' | 图纸工程版本号 (如 A, B, C) |
-| `file_path` | VARCHAR(500) | NOT NULL | - | 物理文件服务器存储相对路径 (PDF预览件) |
-| `cad_type` | VARCHAR(30) | NULL | NULL | CAD 软件类型 (SOLIDWORKS, AUTOCAD) |
-| `cad_native_path` | VARCHAR(500) | NULL | NULL | CAD 原始受控工程文件路径 (SLDPRT/SLDASM) |
+| `revision` | VARCHAR(20) | NOT NULL | 'A' | 图纸工程版本号 (如 A, B, C, V1.0) |
+| `lifecycle_state` | VARCHAR(30) | NOT NULL | 'DRAFT' | 生命周期状态: DRAFT(草稿), IN_REVIEW(审核中), RELEASED(已发布), OBSOLETE(废除) |
+| `drawing_stage` | VARCHAR(30) | NOT NULL | 'STANDARD' | 本版本图样阶段快照: STANDARD / TEMPORARY / PROTOTYPE |
+| `temp_status` | VARCHAR(30) | NULL | 'ACTIVE' | 本版本临时图状态快照: ACTIVE / SHELVED |
+| `project_no` | VARCHAR(50) | NULL | NULL | 关联合同/项目编号快照 |
+| `customer_name` | VARCHAR(100) | NULL | NULL | 客户名称快照 |
+| `file_name` | VARCHAR(255) | NULL | NULL | 原始文件全名 (如 70MPa_Valve_Block.dwg) |
+| `file_path` | VARCHAR(255) | NULL | NULL | 物理文件服务器存储相对路径 |
+| `file_size` | BIGINT | NOT NULL | 0 | 文件字节大小 (Bytes) |
+| `file_ext` | VARCHAR(20) | NULL | NULL | 文件扩展名 (.dwg, .exb, .pdf, .step) |
+| `file_hash` | VARCHAR(64) | NULL | NULL | 源文件 SHA256 完整性哈希校验码 |
+| `cad_software` | VARCHAR(50) | NULL | 'CAXA' | CAD 软件类型: CAXA, SOLIDWORKS, AUTOCAD, OTHER |
+| `cad_drawing_type`| VARCHAR(50) | NULL | 'PART_DRAWING' | 图纸类型: PART_DRAWING(零件图), ASSEMBLY_DRAWING(装配图) |
+| `preview_url` | VARCHAR(500) | NULL | NULL | 衍生在线轻量化预览件路径 (PDF/SVG/PNG) |
 | `companion_3d_url` | VARCHAR(500) | NULL | NULL | 轻量化三维伴生模型路径 (Three.js/GLTF格式，支持Web免插件查看) |
 | `checkout_user_id` | BIGINT | FK, NULL | NULL | 当前检出锁定的工程师用户 ID |
 | `checkout_user_name`| VARCHAR(50) | NULL | NULL | 检出锁定人姓名 |
@@ -400,8 +420,18 @@ PLM（Product Lifecycle Management，产品全生命周期管理）是公司制�
 
 | 方法与路径 | 接口功能摘要 | 参数 / 请求体 | 返回数据 (data) | 权限点点位 |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET /api/v1/documents` | 分页检索受控图文档 | keyword, doc_type, page, size | `{ items: [], total: n }` | `plm:doc:view` |
-| `POST /api/v1/documents/upload` | 物理图纸文件上传 | Multipart FormData (PDF/CAD) | `{ file_path, file_size }` | `plm:doc:create` |
+| `GET /api/v1/documents` | 分页检索受控图文档 | keyword, doc_type, drawing_stage, temp_status, project_no, page, size | `{ items: [], total: n }` | `plm:doc:view` |
+| `POST /api/v1/documents` | 创建图文档主档与首版 | Body: DocumentCreate (含阶段、项目号与图物同码自动绑定) | `DocumentOut` | `plm:doc:create` |
+| `GET /api/v1/documents/{id}` | 获取图文档主档详情 | Path: doc_id | `DocumentOut` (含当前生效版及所有版本流) | `plm:doc:view` |
+| `PUT /api/v1/documents/{id}` | 修改图文档主档属性 | Path: doc_id, Body: DocumentUpdate | `DocumentOut` | `plm:doc:edit` |
+| `DELETE /api/v1/documents/{id}` | 软删除图文档单据 | Path: doc_id | `{ success: true }` | `plm:doc:delete` |
+| `POST /api/v1/documents/{id}/revise` | 图文档升版派生新版本 | Path: doc_id, Body: DocumentReviseRequest | `DocumentOut` (产生新版次) | `plm:doc:edit` |
+| `POST /api/v1/documents/{id}/revisions/{rev_id}/release`| 终审发布图纸版本 (冻结)| Path: doc_id, rev_id | `{ released: true }` | `plm:doc:audit` |
+| `POST /api/v1/documents/{id}/shelve` | 临时非标图交付封存休眠 | Path: doc_id, Body: DocumentShelveRequest (reason) | `DocumentOut` (temp_status='SHELVED') | `plm:doc:edit` |
+| `POST /api/v1/documents/{id}/reactivate` | 临时非标图唤醒再启用 | Path: doc_id, Body: DocumentReactivateRequest (project_no) | `DocumentOut` (temp_status='ACTIVE') | `plm:doc:edit` |
+| `POST /api/v1/documents/{id}/promote` | 试制图纸试验合格转定型 | Path: doc_id, Body: DocumentPromoteRequest (target_code) | `DocumentOut` (转为STANDARD并自动关联物料) | `plm:doc:edit` |
+| `POST /api/v1/documents/{id}/clone-project` | 以图改图派生新临时图 | Path: doc_id, Body: DocumentCloneForProjectRequest | `DocumentOut` (克隆派生新项目临时图) | `plm:doc:create` |
+| `POST /api/v1/documents/upload` | 物理图纸文件上传 | Multipart FormData (DWG/EXB/PDF/CAD) | `{ file_path, file_size, preview_url }` | `plm:doc:create` |
 | `POST /api/v1/documents/cad/check-out` | CAD 锁定检出 (防并发) | Body: `{ document_id }` | `{ checkout_status, locked_by }` | `plm:doc:edit` |
 | `POST /api/v1/documents/cad/check-in` | CAD 检入更新并解锁 | Body: `{ document_id, file_path }`| 更新后的图纸版本 | `plm:doc:edit` |
 | `POST /api/v1/documents/{id}/revisions/{r_id}/companion-3d`| 挂载轻量化三维模型 | Path: id, r_id, Body: `{ url }` | `{ companion_3d_url }` | `plm:doc:edit` |
@@ -471,6 +501,23 @@ PLM（Product Lifecycle Management，产品全生命周期管理）是公司制�
 2. **红线比对编制**：在变更单内直接编辑受控 BOM 的修改项，新增(`ADD`)、修改(`MODIFY`)、删除(`DELETE`)、替换(`REPLACE`)均录入 `mm_plm_ecn_bom_redline` 表。
 3. **会签审批流转**：经过技术负责人、工艺工程师、生产主管会签批准后，单据达到 `APPROVED` 状态。
 4. **一键打补丁生效**：管理员触发 `apply-redline`，系统自动克隆目标 BOM 生成新版草稿，并将红线记录作为变更 Patch 自动应用到新版子项行中，杜绝人工修改遗漏风险。
+
+### 4.5 图纸三阶段（定型/临时非标/试制）协同与图物同码闭环
+针对公司高压泵与试压装备业务特征（标准成熟品、按单定制非标件、研发新样机并存），系统建立了图纸三阶段独立生命周期闭环：
+1. **定型图纸 (`STANDARD`)**：
+   - 面向成熟量产的标准零部件与整机；
+   - 处于长期受控状态，版本变更必须严格经过 CMII 工程变更流程（ECN/ECO），不可任意修改。
+2. **临时非标图纸 (`TEMPORARY`)**：
+   - 专为客户定制订单/项目出图，强绑定项目编号 (`project_no`)、项目 ID 与客户名称 (`customer_name`)；
+   - **交付封存休眠**：产品交付验收完成后，工程师执行【封存休眠 (`shelve`)】，图纸状态变为 `SHELVED`，车间排产系统防呆拦截该图纸直接投料；
+   - **同类非标唤醒**：下次再有相同或高度相似非标订货时，工程师可检索历史休眠图纸，执行【唤醒再启用 (`reactivate`)】，更新绑定新项目合同号并恢复生效；
+   - **以图改图克隆派生**：若新订单在原非标基础上微调，可执行【以图改图派生 (`clone-project`)】，系统快速克隆图纸文件与版本属性生成新项目临时图，大幅缩减设计周期。
+3. **试制图纸 (`PROTOTYPE`)**：
+   - 面向研发新品样机与小批量试验试制件，标识显眼“试制件”防呆标签，车间严格限定样件投料批次；
+   - **试验合格转定型**：在水压、气密、连续运转考核合格后，工程师执行【转定型 (`promote`)】，填写试验报告编号，系统将阶段升级为 `STANDARD` 并升版转为主物料定型图纸；
+4. **图物同码自动关联机制**：
+   - 无论新图入库、图纸改版发布、以图改图派生，还是试制转定型，系统自动检索物料主库中编码相同的物料（`Material.code == Document.doc_code`）；
+   - 一旦匹配，自动在 `ItemRevision` 中挂接 `document_id`，并在关联表 `mm_plm_item_document` 中记录双向绑定关系，实现物料卡片穿透看图、图纸卡片反查物料。
 
 ---
 

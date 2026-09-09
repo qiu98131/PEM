@@ -1707,6 +1707,38 @@ export type DocumentApprovalRequest = {
 };
 
 /**
+ * DocumentCloneForProjectRequest
+ *
+ * 以已有临时图/定型图为基线，派生新项目的非标临时图
+ */
+export type DocumentCloneForProjectRequest = {
+    /**
+     * Target Project Id
+     */
+    target_project_id?: number | null;
+    /**
+     * Target Project No
+     */
+    target_project_no: string;
+    /**
+     * Target Customer Name
+     */
+    target_customer_name?: string | null;
+    /**
+     * New Doc Code
+     */
+    new_doc_code: string;
+    /**
+     * New Doc Name
+     */
+    new_doc_name?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
  * DocumentCreate
  */
 export type DocumentCreate = {
@@ -1722,6 +1754,30 @@ export type DocumentCreate = {
      * Doc Type
      */
     doc_type?: string | null;
+    /**
+     * Drawing Stage
+     */
+    drawing_stage?: string | null;
+    /**
+     * Temp Status
+     */
+    temp_status?: string | null;
+    /**
+     * Project Id
+     */
+    project_id?: number | null;
+    /**
+     * Project No
+     */
+    project_no?: string | null;
+    /**
+     * Customer Name
+     */
+    customer_name?: string | null;
+    /**
+     * Prototype Source Id
+     */
+    prototype_source_id?: number | null;
     /**
      * Security Level
      */
@@ -1790,6 +1846,50 @@ export type DocumentCreate = {
      * Effective Date
      */
     effective_date?: string | null;
+};
+
+/**
+ * DocumentPromoteRequest
+ *
+ * 试制图纸验证合格申请转定型请求
+ */
+export type DocumentPromoteRequest = {
+    /**
+     * New Doc Code
+     */
+    new_doc_code?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Auto Link Material
+     */
+    auto_link_material?: boolean | null;
+};
+
+/**
+ * DocumentReactivateRequest
+ *
+ * 临时图纸再次来单唤醒再启用请求
+ */
+export type DocumentReactivateRequest = {
+    /**
+     * Project Id
+     */
+    project_id?: number | null;
+    /**
+     * Project No
+     */
+    project_no?: string | null;
+    /**
+     * Customer Name
+     */
+    customer_name?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
 };
 
 /**
@@ -1865,6 +1965,18 @@ export type DocumentReviseRequest = {
 };
 
 /**
+ * DocumentShelveRequest
+ *
+ * 临时非标图纸交付封存休眠请求
+ */
+export type DocumentShelveRequest = {
+    /**
+     * Reason
+     */
+    reason?: string | null;
+};
+
+/**
  * DocumentUpdate
  */
 export type DocumentUpdate = {
@@ -1876,6 +1988,26 @@ export type DocumentUpdate = {
      * Doc Type
      */
     doc_type?: string | null;
+    /**
+     * Drawing Stage
+     */
+    drawing_stage?: string | null;
+    /**
+     * Temp Status
+     */
+    temp_status?: string | null;
+    /**
+     * Project Id
+     */
+    project_id?: number | null;
+    /**
+     * Project No
+     */
+    project_no?: string | null;
+    /**
+     * Customer Name
+     */
+    customer_name?: string | null;
     /**
      * Security Level
      */
@@ -9076,6 +9208,18 @@ export type ListDocumentsApiV1DocumentsGetData = {
          */
         doc_type?: string | null;
         /**
+         * Drawing Stage
+         */
+        drawing_stage?: string | null;
+        /**
+         * Temp Status
+         */
+        temp_status?: string | null;
+        /**
+         * Project No
+         */
+        project_no?: string | null;
+        /**
          * Security Level
          */
         security_level?: string | null;
@@ -9300,6 +9444,118 @@ export type ReviseDocumentApiV1DocumentsDocIdRevisePostErrors = {
 export type ReviseDocumentApiV1DocumentsDocIdRevisePostError = ReviseDocumentApiV1DocumentsDocIdRevisePostErrors[keyof ReviseDocumentApiV1DocumentsDocIdRevisePostErrors];
 
 export type ReviseDocumentApiV1DocumentsDocIdRevisePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ShelveDocumentApiV1DocumentsDocIdShelvePostData = {
+    body?: DocumentShelveRequest;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/shelve';
+};
+
+export type ShelveDocumentApiV1DocumentsDocIdShelvePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ShelveDocumentApiV1DocumentsDocIdShelvePostError = ShelveDocumentApiV1DocumentsDocIdShelvePostErrors[keyof ShelveDocumentApiV1DocumentsDocIdShelvePostErrors];
+
+export type ShelveDocumentApiV1DocumentsDocIdShelvePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReactivateDocumentApiV1DocumentsDocIdReactivatePostData = {
+    body?: DocumentReactivateRequest;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/reactivate';
+};
+
+export type ReactivateDocumentApiV1DocumentsDocIdReactivatePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReactivateDocumentApiV1DocumentsDocIdReactivatePostError = ReactivateDocumentApiV1DocumentsDocIdReactivatePostErrors[keyof ReactivateDocumentApiV1DocumentsDocIdReactivatePostErrors];
+
+export type ReactivateDocumentApiV1DocumentsDocIdReactivatePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type PromoteDocumentApiV1DocumentsDocIdPromotePostData = {
+    body?: DocumentPromoteRequest;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/promote';
+};
+
+export type PromoteDocumentApiV1DocumentsDocIdPromotePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PromoteDocumentApiV1DocumentsDocIdPromotePostError = PromoteDocumentApiV1DocumentsDocIdPromotePostErrors[keyof PromoteDocumentApiV1DocumentsDocIdPromotePostErrors];
+
+export type PromoteDocumentApiV1DocumentsDocIdPromotePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostData = {
+    body: DocumentCloneForProjectRequest;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/clone-project';
+};
+
+export type CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostError = CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostErrors[keyof CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostErrors];
+
+export type CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostResponses = {
     /**
      * Successful Response
      */
