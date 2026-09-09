@@ -493,6 +493,8 @@ class WorkflowService:
                     user_ids=[instance.initiator_id],
                     msg_type="SYSTEM",
                     priority="NORMAL",
+                    link_url="/workflow",
+                    push_dingtalk=True,
                     sender_name="流程引擎"
                 )
             except Exception as e:
@@ -549,17 +551,22 @@ class WorkflowService:
 
         # 触发待办消息通知与钉钉 Action Card 待办推送
         try:
+            props = node.get("properties", {}) if isinstance(node, dict) else {}
+            notice_station = props.get("noticeStation", True)
+            notice_dingtalk = props.get("noticeDingTalk", True)
             target_uids = [uid for uid, _ in assignees]
-            message_service.send_notification(
-                db=db,
-                title=f"待办审批：{instance.title}",
-                content=f"您有一笔新的待办审批任务【{node_name}】需要处理。\n- 流程名称：{instance.process_name}\n- 发起人：{instance.initiator_name}\n- 发起时间：{instance.start_time.strftime('%Y-%m-%d %H:%M')}",
-                user_ids=target_uids,
-                msg_type="TASK",
-                priority="URGENT",
-                push_dingtalk=True,
-                sender_name="流程引擎"
-            )
+            if notice_station and target_uids:
+                message_service.send_notification(
+                    db=db,
+                    title=f"待办审批：{instance.title}",
+                    content=f"您有一笔新的待办审批任务【{node_name}】需要处理。\n- 流程名称：{instance.process_name}\n- 发起人：{instance.initiator_name}\n- 发起时间：{instance.start_time.strftime('%Y-%m-%d %H:%M')}",
+                    user_ids=target_uids,
+                    msg_type="TASK",
+                    priority="URGENT",
+                    link_url="/workflow/tasks",
+                    push_dingtalk=bool(notice_dingtalk),
+                    sender_name="流程引擎"
+                )
         except Exception as e:
             logger.warning(f"工作流触发待办推送异常: {e}")
 
@@ -656,6 +663,8 @@ class WorkflowService:
                     user_ids=[instance.initiator_id],
                     msg_type="NOTICE",
                     priority="URGENT",
+                    link_url="/workflow",
+                    push_dingtalk=True,
                     sender_name="流程引擎"
                 )
             except Exception as e:
