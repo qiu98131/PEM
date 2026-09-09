@@ -411,7 +411,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import DynamicForm from '@/components/DynamicForm.vue'
-import { PRESET_FLOW_TEMPLATES } from './presetFlows'
 
 const router = useRouter()
 
@@ -468,32 +467,11 @@ const loadData = async () => {
       publishedCount.value = processList.value.filter(p => p.status === 'PUBLISHED').length
       plmCount.value = processList.value.filter(p => p.category === 'PLM').length
       mesCount.value = processList.value.filter(p => p.category === 'MES').length
-
-      // 若系统无任何流程，自动初始化3套智能制造预置模板
-      if (totalCount.value === 0 && !queryParams.keyword && !queryParams.category) {
-        await initPresetFlows()
-      }
     }
   } catch (err: any) {
     ElMessage.error(err.response?.data?.detail || err.message || '加载流程列表失败')
   } finally {
     loading.value = false
-  }
-}
-
-// 初始化预置模板
-const initPresetFlows = async () => {
-  for (const tpl of PRESET_FLOW_TEMPLATES) {
-    try {
-      await api.post('/workflow/process', tpl)
-    } catch {
-      // 忽略已存在
-    }
-  }
-  const res: any = await api.get('/workflow/process')
-  if (res) {
-    processList.value = res.items || []
-    totalCount.value = res.total || 0
   }
 }
 

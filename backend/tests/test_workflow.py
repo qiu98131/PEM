@@ -110,6 +110,10 @@ def test_process_definition_lifecycle(client, admin_headers):
     del_res = client.delete(f"/api/v1/workflow/process/{dup_id}", headers=admin_headers)
     assert del_res.status_code == 200
 
+    # 7. 清理主测试流程定义
+    del_main_res = client.delete(f"/api/v1/workflow/process/{proc_id}", headers=admin_headers)
+    assert del_main_res.status_code == 200
+
 
 def test_workflow_execution_and_branching(client, admin_headers):
     """测试流程发起、条件分支流转、多级审批与办结"""
@@ -192,6 +196,9 @@ def test_workflow_execution_and_branching(client, admin_headers):
     timeline = timeline_res.json()["data"]
     assert timeline["instance"]["status"] == "PASSED"
     assert len(timeline["tasks"]) >= 2
+
+    # 清理测试流程定义
+    client.delete(f"/api/v1/workflow/process/{proc_id}", headers=admin_headers)
 
 
 def test_workflow_notifications_persisted_and_dispatched(client, admin_headers, test_db):
@@ -321,4 +328,7 @@ def test_workflow_notifications_persisted_and_dispatched(client, admin_headers, 
     assert any("待办审批" in t for t in titles), "收件箱中应能查到待办通知"
     assert any("流程审批通过" in t for t in titles), "收件箱中应能查到办结通知"
     assert any("流程已被驳回" in t for t in titles), "收件箱中应能查到驳回通知"
+
+    # 清理测试流程定义
+    client.delete(f"/api/v1/workflow/process/{proc_id}", headers=admin_headers)
 
