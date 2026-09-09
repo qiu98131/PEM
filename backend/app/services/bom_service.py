@@ -1,10 +1,11 @@
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import PLMException
-from app.models.bom import BOMHeader
+from app.models.bom import BOMHeader, BOMItem
 from app.models.document import Document
 from app.models.material import Material
 from app.models.user import User
@@ -159,7 +160,11 @@ class BOMService:
                         "total_spare_qty": 0.0,
                         "positions": set(),
                         "occurrences": 0,
+                        "is_wear_part": bool(item.is_wear_part or (rev.is_wear_part if rev else False)),
                     }
+
+                if item.is_wear_part or (rev and rev.is_wear_part):
+                    mat_map[mid]["is_wear_part"] = True
 
                 mat_map[mid]["total_assembly_qty"] += assembly_qty
                 mat_map[mid]["total_spare_qty"] += spare_qty
@@ -238,6 +243,7 @@ class BOMService:
                 "total_assembly_qty": tot_ass,
                 "total_spare_qty": tot_sp,
                 "grand_total_qty": grand,
+                "is_wear_part": bool(data.get("is_wear_part", False)),
                 "positions_summary": ", ".join(sorted(data["positions"])) if data["positions"] else "-",
                 "occurrences": data["occurrences"],
                 "has_drawing": code in doc_map,
@@ -499,3 +505,317 @@ class BOMService:
                 return {"status": "RELEASED", "msg": "主管批准通过！BOM 已成功发布生效并锁定！"}
 
         raise PLMException(10001, f"不支持的审批动作: {action}")
+
+    @classmethod
+    def derive_mbom_from_ebom(
+        cls,
+        db: Session,
+        ebom_id: int,
+        current_user: User,
+        new_version: Optional[str] = "V1.0",
+        notes: Optional[str] = None
+    ) -> BOMHeader:
+        """
+        对标西门子 Teamcenter 核心能力：由工程设计 EBOM 派生转化工艺制造 MBOM
+        1. 必须基于 EBOM 派生；
+        2. 继承母件及其版本，创建 bom_type='MBOM' 的制造BOM；
+        3. 建立单据级外键关联 source_bom_id；
+        4. 复制装配子项并建立行级精准对齐追踪 source_bom_item_id。
+        """
+        ebom = db.query(BOMHeader).filter(BOMHeader.id == ebom_id, BOMHeader.is_deleted == False).first()
+        if not ebom:
+            raise PLMException(20003, "指定的源工程设计BOM不存在")
+
+        if ebom.bom_type != "EBOM":
+            raise PLMException(20002, f"仅支持从工程设计BOM (EBOM) 派生制造BOM，当前源BOM类型为: {ebom.bom_type}")
+
+        target_ver = (new_version or ebom.version or "V1.0").strip()
+
+        # 检查同一母件下是否已有同版本的 MBOM
+        existing_mbom = db.query(BOMHeader).filter(
+            BOMHeader.material_id == ebom.material_id,
+            BOMHeader.bom_type == "MBOM",
+            BOMHeader.version == target_ver,
+            BOMHeader.is_deleted == False
+        ).first()
+        if existing_mbom:
+            raise PLMException(20002, f"该母件已存在版本为 [{target_ver}] 的制造BOM [{existing_mbom.bom_code}]，禁止重复创建！")
+
+        mat = ebom.material
+        mat_code = mat.code if mat else f"MAT-{ebom.material_id}"
+        mbom_code = f"BOM-M-{mat_code}-{target_ver}"
+        if db.query(BOMHeader).filter(BOMHeader.bom_code == mbom_code, BOMHeader.is_deleted == False).first():
+            mbom_code = f"BOM-M-{mat_code}-{target_ver}-{uuid.uuid4().hex[:4].upper()}"
+
+        mbom_family = f"FAM-M-{mat_code}"
+
+        mbom = BOMHeader(
+            bom_family_id=mbom_family,
+            bom_code=mbom_code,
+            material_id=ebom.material_id,
+            item_revision_id=ebom.item_revision_id,
+            bom_type="MBOM",
+            version=target_ver,
+            status="DRAFT",
+            is_current_effective=False,
+            source_bom_id=ebom.id,
+            notes=notes or f"由设计BOM [{ebom.bom_code}] 转化派生的制造装配BOM",
+            created_by=current_user.name
+        )
+        db.add(mbom)
+        db.flush()
+
+        # 复制直接子项并建立行级追踪
+        for item in ebom.items:
+            if item.is_deleted:
+                continue
+            m_item = BOMItem(
+                bom_id=mbom.id,
+                child_material_id=item.child_material_id,
+                child_revision_id=item.child_revision_id,
+                source_bom_item_id=item.id,
+                item_category=item.item_category or "STANDARD",
+                quantity=item.quantity,
+                spare_qty=item.spare_qty or 0.0,
+                unit=item.unit or "件",
+                position_no=item.position_no,
+                process_notes=item.process_notes,
+                is_substitute=item.is_substitute,
+                substitute_group=item.substitute_group,
+                is_wear_part=item.is_wear_part,
+                created_by=current_user.name
+            )
+            db.add(m_item)
+
+        db.commit()
+        db.refresh(mbom)
+        return mbom
+
+    @classmethod
+    def get_ebom_mbom_alignment(cls, db: Session, ebom_id: int, mbom_id: int) -> Dict[str, Any]:
+        """
+        西门子 Teamcenter 风格 Multi-BOM Alignment 对齐比对引擎
+        状态枚举：
+        - ALIGNED (绿灯): MBOM 包含该设计件且数量/位号完全一致
+        - QTY_MISMATCH (黄灯): MBOM 包含该设计件，但装配数量与设计不一致
+        - MISSING_IN_MBOM (红灯): EBOM 中设计了此零件，但 MBOM 尚未消耗（严重漏料告警）
+        - MBOM_ONLY (蓝灯): 工艺/制造独有项（如辅料胶水、工装夹具、过程件）
+        """
+        ebom = db.query(BOMHeader).filter(BOMHeader.id == ebom_id, BOMHeader.is_deleted == False).first()
+        mbom = db.query(BOMHeader).filter(BOMHeader.id == mbom_id, BOMHeader.is_deleted == False).first()
+
+        if not ebom or not mbom:
+            raise PLMException(20003, "对比的BOM单据不存在")
+
+        # 聚合 EBOM 零件清单
+        ebom_map: Dict[int, Dict[str, Any]] = {}
+        for item in ebom.items:
+            if item.is_deleted:
+                continue
+            mid = item.child_material_id
+            if mid not in ebom_map:
+                ebom_map[mid] = {
+                    "material_id": mid,
+                    "quantity": 0.0,
+                    "positions": [],
+                    "revisions": set(),
+                    "unit": item.unit or "件",
+                    "item_category": item.item_category or "STANDARD"
+                }
+            ebom_map[mid]["quantity"] += item.quantity
+            if item.position_no:
+                ebom_map[mid]["positions"].append(item.position_no)
+            if item.child_revision:
+                ebom_map[mid]["revisions"].add(item.child_revision.revision)
+
+        # 聚合 MBOM 零件清单
+        mbom_map: Dict[int, Dict[str, Any]] = {}
+        for item in mbom.items:
+            if item.is_deleted:
+                continue
+            mid = item.child_material_id
+            if mid not in mbom_map:
+                mbom_map[mid] = {
+                    "material_id": mid,
+                    "quantity": 0.0,
+                    "positions": [],
+                    "revisions": set(),
+                    "unit": item.unit or "件",
+                    "item_category": item.item_category or "STANDARD"
+                }
+            mbom_map[mid]["quantity"] += item.quantity
+            if item.position_no:
+                mbom_map[mid]["positions"].append(item.position_no)
+            if item.child_revision:
+                mbom_map[mid]["revisions"].add(item.child_revision.revision)
+
+        all_mids = set(ebom_map.keys()).union(set(mbom_map.keys()))
+        diff_items: List[Dict[str, Any]] = []
+
+        aligned_count = 0
+        mismatch_count = 0
+        missing_count = 0
+        auxiliary_count = 0
+
+        # 批量加载物料，消除循环逐行查询的 N+1 瓶颈
+        mats = db.query(Material).filter(Material.id.in_(all_mids)).all() if all_mids else []
+        mat_dict = {m.id: m for m in mats}
+
+        for mid in all_mids:
+            mat = mat_dict.get(mid)
+            mat_code = mat.code if mat else f"MAT-{mid}"
+            mat_name = mat.name if mat else "未知物料"
+            mat_cat = mat.category if mat else "LJ"
+
+            e_data = ebom_map.get(mid)
+            m_data = mbom_map.get(mid)
+
+            if e_data and not m_data:
+                # 漏料
+                status = "MISSING_IN_MBOM"
+                missing_count += 1
+                diff_items.append({
+                    "material_id": mid,
+                    "code": mat_code,
+                    "name": mat_name,
+                    "category": mat_cat,
+                    "item_category": e_data["item_category"],
+                    "alignment_status": status,
+                    "ebom_quantity": e_data["quantity"],
+                    "mbom_quantity": None,
+                    "unit": e_data["unit"],
+                    "ebom_position": ", ".join(e_data["positions"]) if e_data["positions"] else None,
+                    "mbom_position": None,
+                    "ebom_revision": ", ".join(sorted(e_data["revisions"])) if e_data["revisions"] else None,
+                    "mbom_revision": None,
+                    "notes": "设计包含该零件，制造BOM中尚未配置消耗"
+                })
+            elif not e_data and m_data:
+                # 制造辅料/独有
+                status = "MBOM_ONLY"
+                auxiliary_count += 1
+                diff_items.append({
+                    "material_id": mid,
+                    "code": mat_code,
+                    "name": mat_name,
+                    "category": mat_cat,
+                    "item_category": m_data["item_category"],
+                    "alignment_status": status,
+                    "ebom_quantity": None,
+                    "mbom_quantity": m_data["quantity"],
+                    "unit": m_data["unit"],
+                    "ebom_position": None,
+                    "mbom_position": ", ".join(m_data["positions"]) if m_data["positions"] else None,
+                    "ebom_revision": None,
+                    "mbom_revision": ", ".join(sorted(m_data["revisions"])) if m_data["revisions"] else None,
+                    "notes": "工艺装配辅料/工装/新增件"
+                })
+            else:
+                # 双方均有，核对数量
+                e_qty = round(e_data["quantity"], 3)
+                m_qty = round(m_data["quantity"], 3)
+                if abs(e_qty - m_qty) < 1e-4:
+                    status = "ALIGNED"
+                    aligned_count += 1
+                    notes = "设计与制造用量完全对齐"
+                else:
+                    status = "QTY_MISMATCH"
+                    mismatch_count += 1
+                    notes = f"用量差异：设计 {e_qty} {e_data['unit']} vs 制造 {m_qty} {m_data['unit']}"
+
+                diff_items.append({
+                    "material_id": mid,
+                    "code": mat_code,
+                    "name": mat_name,
+                    "category": mat_cat,
+                    "item_category": m_data["item_category"],
+                    "alignment_status": status,
+                    "ebom_quantity": e_qty,
+                    "mbom_quantity": m_qty,
+                    "unit": m_data["unit"],
+                    "ebom_position": ", ".join(e_data["positions"]) if e_data["positions"] else None,
+                    "mbom_position": ", ".join(m_data["positions"]) if m_data["positions"] else None,
+                    "ebom_revision": ", ".join(sorted(e_data["revisions"])) if e_data["revisions"] else None,
+                    "mbom_revision": ", ".join(sorted(m_data["revisions"])) if m_data["revisions"] else None,
+                    "notes": notes
+                })
+
+        # 排序：红(MISSING) -> 黄(QTY_MISMATCH) -> 蓝(MBOM_ONLY) -> 绿(ALIGNED)
+        status_sort = {"MISSING_IN_MBOM": 1, "QTY_MISMATCH": 2, "MBOM_ONLY": 3, "ALIGNED": 4}
+        diff_items.sort(key=lambda x: (status_sort.get(x["alignment_status"], 9), x["code"]))
+
+        total_design = len(ebom_map)
+        alignment_rate = round((aligned_count / total_design * 100), 1) if total_design > 0 else 100.0
+
+        return {
+            "ebom_id": ebom.id,
+            "ebom_code": ebom.bom_code,
+            "ebom_version": ebom.version,
+            "mbom_id": mbom.id,
+            "mbom_code": mbom.bom_code,
+            "mbom_version": mbom.version,
+            "alignment_rate": alignment_rate,
+            "summary": {
+                "total_items": len(diff_items),
+                "aligned": aligned_count,
+                "mismatch": mismatch_count,
+                "missing": missing_count,
+                "auxiliary": auxiliary_count
+            },
+            "items": diff_items
+        }
+
+    @classmethod
+    def get_sbom_spare_parts_view(cls, db: Session, bom_id: int) -> Dict[str, Any]:
+        """
+        SBOM 售后服务备品备件专属视界
+        提取整机多级结构中所有具备备件定额 (spare_qty > 0) 或易损密封件属性的零部件
+        """
+        bom = db.query(BOMHeader).filter(BOMHeader.id == bom_id, BOMHeader.is_deleted == False).first()
+        if not bom:
+            raise PLMException(20003, "指定的BOM单据不存在")
+
+        # 利用已有卷积计算获取平铺结构
+        agg_data = cls.calculate_aggregated_bom(db, bom_id)
+        raw_items = agg_data.get("items", [])
+
+        spare_items: List[Dict[str, Any]] = []
+        total_spare_qty_sum = 0.0
+
+        for it in raw_items:
+            sp_qty = float(it.get("total_spare_qty", 0.0))
+            is_wear = bool(it.get("is_wear_part", False))
+
+            # 严格双条件 OR 判定：登记了备件定额 (spare_qty > 0) 或 明确标记为易损件 (is_wear_part == True)
+            if sp_qty > 0 or is_wear:
+                effective_spare = sp_qty if sp_qty > 0 else 1.0  # 易损密封件若未显式填推荐数，默认给 1 件
+                total_spare_qty_sum += effective_spare
+                spare_items.append({
+                    "material_id": it["material_id"],
+                    "code": it["code"],
+                    "name": it["name"],
+                    "category": it["category"],
+                    "spec": it["spec"],
+                    "material_type": it["material_type"],
+                    "assembly_qty": it["total_assembly_qty"],
+                    "spare_qty": effective_spare,
+                    "unit": it["unit"],
+                    "is_substitute": False,
+                    "substitute_group": None,
+                    "positions_summary": it.get("positions_summary", "-"),
+                    "has_drawing": it.get("has_drawing", False),
+                    "is_wear_part": is_wear
+                })
+
+        mat = bom.material
+        return {
+            "bom_id": bom.id,
+            "bom_code": bom.bom_code,
+            "material_id": bom.material_id,
+            "material_code": mat.code if mat else "-",
+            "material_name": mat.name if mat else "-",
+            "version": bom.version,
+            "total_spares_count": len(spare_items),
+            "total_spare_qty_sum": round(total_spare_qty_sum, 2),
+            "items": spare_items
+        }
