@@ -206,7 +206,7 @@
             </el-tag>
           </el-descriptions-item>
           <el-descriptions-item label="质检工程师">
-            {{ authStore.user?.name || '张工' }}
+            {{ authStore.user?.name || '质检员' }}
           </el-descriptions-item>
           <el-descriptions-item label="检测日期">
             {{ new Date().toLocaleDateString() }}

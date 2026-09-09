@@ -194,7 +194,7 @@ uv run ruff check . --fix                # 检查并修复
 
 ```bash
 npm install          # 安装依赖
-npm run dev          # 开发服务（默认 5173）
+npm run dev          # 开发服务（端口 3000）
 npm run api:gen      # 从后端 OpenAPI 重新生成 API 客户端
 npm run build        # 构建
 npm run lint         # 检查

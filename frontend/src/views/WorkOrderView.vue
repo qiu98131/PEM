@@ -160,7 +160,7 @@
               <el-icon style="color: #409eff;">
                 <User />
               </el-icon>
-              <span>{{ row.manager_name || '张工' }}</span>
+              <span>{{ row.manager_name || '-' }}</span>
             </div>
           </template>
         </el-table-column>
