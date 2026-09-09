@@ -8,11 +8,12 @@ logger = logging.getLogger(__name__)
 
 class AppException(Exception):
     """系统基础业务异常"""
-    def __init__(self, code: int = 10000, msg: str = "系统业务异常", data: any = None):
+    def __init__(self, code: int = 10000, msg: str = "系统业务异常", data: any = None, message: str = None):
+        final_msg = message if message is not None else msg
         self.code = code
-        self.msg = msg
+        self.msg = final_msg
         self.data = data
-        super().__init__(msg)
+        super().__init__(final_msg)
 
 class BasePlatformException(AppException):
     """基础平台异常 1xxxx"""
@@ -21,8 +22,8 @@ class BasePlatformException(AppException):
 
 class PLMException(AppException):
     """PLM 业务模块异常 2xxxx"""
-    def __init__(self, code: int = 20001, msg: str = "PLM 业务处理异常", data: any = None):
-        super().__init__(code=code, msg=msg, data=data)
+    def __init__(self, code: int = 20001, msg: str = "PLM 业务处理异常", data: any = None, message: str = None):
+        super().__init__(code=code, msg=msg, data=data, message=message)
 
 class ERPException(AppException):
     """ERP 业务模块异常 3xxxx"""
