@@ -2,7 +2,7 @@ import hashlib
 import os
 import re
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,7 @@ from app.core.exceptions import PLMException
 from app.models.document import Document, DocumentRevision
 from app.models.user import User
 from app.models.workflow import ProcessDefinition, ProcessInstance, ProcessTask
+from app.services.message_service import message_service
 
 
 class DocumentService:
@@ -26,6 +27,8 @@ class DocumentService:
         ".step": ("SOLIDWORKS", "PART_DRAWING", "3D_MODEL"),
         ".stp": ("SOLIDWORKS", "PART_DRAWING", "3D_MODEL"),
         ".pdf": ("PDF", "PART_DRAWING", "2D_CAD"),
+        ".glb": ("GLTF", "PART_DRAWING", "3D_MODEL"),
+        ".gltf": ("GLTF", "PART_DRAWING", "3D_MODEL"),
     }
 
     # 预置图文档会签与发布审批流编码
@@ -43,7 +46,7 @@ class DocumentService:
         ext_lower = ext.lower()
 
         # 针对 CAD 实体图纸 (.exb, .dwg, .sldprt, .sldasm 等) 检查是否违规带版次命名
-        cad_formats = [".exb", ".dwg", ".dxf", ".sldprt", ".sldasm", ".slddrw", ".step", ".stp"]
+        cad_formats = [".exb", ".dwg", ".dxf", ".sldprt", ".sldasm", ".slddrw", ".step", ".stp", ".glb", ".gltf"]
         if ext_lower in cad_formats:
             illegal_patterns = [
                 r"[-_]rev[a-z0-9]+$",
@@ -71,7 +74,7 @@ class DocumentService:
             "suggested_doc_type": doc_type,
             "suggested_doc_code": base_name.upper().strip(),
             "is_cad": ext_lower in cls.CAD_EXT_MAP,
-            "is_previewable": ext_lower in [".pdf", ".png", ".jpg", ".jpeg", ".svg"]
+            "is_previewable": ext_lower in [".pdf", ".png", ".jpg", ".jpeg", ".svg", ".glb", ".gltf"]
         }
 
     @staticmethod
@@ -171,6 +174,49 @@ class DocumentService:
         return new_proc
 
     @classmethod
+    def _resolve_flow_node_info(
+        cls,
+        db: Session,
+        node_id: str,
+        flow_schema: Optional[Dict[str, Any]],
+        fallback_user: User
+    ) -> Tuple[List[Tuple[int, str]], Dict[str, Any]]:
+        """从流程定义中解析指定审批节点的处理人列表与通知配置"""
+        schema = flow_schema or {}
+        nodes = schema.get("nodes", [])
+        node = next((n for n in nodes if n.get("id") == node_id), None)
+        props = node.get("properties", {}) if node else {}
+
+        assignees: List[Tuple[int, str]] = []
+        user_ids = props.get("userIds") or []
+        if user_ids:
+            users = db.query(User).filter(
+                User.id.in_(user_ids),
+                User.is_deleted == False,
+                User.is_active == True
+            ).all()
+            for u in users:
+                assignees.append((u.id, u.name))
+
+        if not assignees and props.get("approverType") == "ROLE":
+            role_code = props.get("roleCode")
+            if role_code:
+                from app.models.organize import Role, UserRole
+                role = db.query(Role).filter(Role.role_code == role_code, Role.is_deleted == False).first()
+                if role:
+                    user_roles = db.query(UserRole).filter(UserRole.role_id == role.id).all()
+                    uids = [ur.user_id for ur in user_roles]
+                    if uids:
+                        role_users = db.query(User).filter(User.id.in_(uids), User.is_deleted == False, User.is_active == True).all()
+                        for ru in role_users:
+                            assignees.append((ru.id, ru.name))
+
+        if not assignees:
+            assignees.append((fallback_user.id, fallback_user.name))
+
+        return assignees, props
+
+    @classmethod
     def submit_for_approval(
         cls,
         db: Session,
@@ -183,7 +229,8 @@ class DocumentService:
         发起图文档版本审批流接入工作流引擎：
         1. 检查版本是否为草稿 DRAFT
         2. 确保预设流程已存在
-        3. 启动流程实例并将版本状态置为 IN_REVIEW
+        3. 解析首个待办节点处理人与通知渠道 (站内信/钉钉)
+        4. 启动流程实例并将版本状态置为 IN_REVIEW 并派发通知
         """
         if rev.lifecycle_state != "DRAFT":
             raise PLMException(
@@ -216,6 +263,11 @@ class DocumentService:
             "submit_notes": notes or rev.notes or "发起图纸正式发布审批"
         }
 
+        # 从流程定义解析首个审批节点 (node_review_craft) 处理人与通知配置
+        first_node_id = "node_review_craft"
+        assignees, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+        first_node_name = "工艺与标准化审查"
+
         # 启动工作流实例
         instance_code = f"FLOW_DOC_{doc.doc_code}_REV{rev.revision}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
         instance = ProcessInstance(
@@ -229,26 +281,28 @@ class DocumentService:
             initiator_id=user.id,
             initiator_name=user.name,
             initiator_dept=user.dept.dept_name if getattr(user, "dept", None) else "技术部",
-            current_node_id="node_review_craft",
-            current_node_name="工艺与标准化审查",
+            current_node_id=first_node_id,
+            current_node_name=first_node_name,
             status="RUNNING",
             start_time=datetime.now()
         )
         db.add(instance)
         db.flush()
 
-        # 生成首个待办任务节点 (工艺与标准化审查)
-        task = ProcessTask(
-            instance_id=instance.id,
-            process_id=proc.id,
-            node_id="node_review_craft",
-            node_name="工艺与标准化审查",
-            node_type="APPROVER",
-            assignee_id=user.id,  # 演示环境指定当前用户或主管
-            assignee_name=user.name,
-            status="PENDING"
-        )
-        db.add(task)
+        # 生成首个待办任务节点
+        for uid, uname in assignees:
+            task = ProcessTask(
+                instance_id=instance.id,
+                process_id=proc.id,
+                node_id=first_node_id,
+                node_name=first_node_name,
+                node_type="APPROVER",
+                assignee_id=uid,
+                assignee_name=uname,
+                status="PENDING",
+                claim_time=datetime.now()
+            )
+            db.add(task)
 
         # 锁定版本为签审中
         rev.lifecycle_state = "IN_REVIEW"
@@ -259,10 +313,41 @@ class DocumentService:
         db.commit()
         db.refresh(rev)
 
+        # 触发站内信与钉钉工作通知
+        notice_station = props.get("noticeStation", True)
+        notice_dingtalk = props.get("noticeDingTalk", True)
+        target_uids = [uid for uid, _ in assignees]
+
+        if notice_station and target_uids:
+            try:
+                message_service.send_notification(
+                    db=db,
+                    title=f"图纸会签审批待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    content=(
+                        f"您有一笔图纸会签审查待办任务【{first_node_name}】需要处理。\n\n"
+                        f"- 图纸代号：{doc.doc_code}\n"
+                        f"- 图纸名称：{doc.doc_name}\n"
+                        f"- 设计版本：Rev {rev.revision}\n"
+                        f"- 送审人员：{user.name}\n"
+                        f"- 送审时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                        f"- 送审说明：{notes or rev.notes or '发起图纸正式发布审批'}\n\n"
+                        f"请点击下方按钮直接进入图文档中心查阅并签署意见。"
+                    ),
+                    user_ids=target_uids,
+                    msg_type="TASK",
+                    priority="URGENT",
+                    link_url="/documents",
+                    push_dingtalk=bool(notice_dingtalk),
+                    sender_name="PLM图文档引擎"
+                )
+            except Exception as e:
+                pass
+
         return {
             "instance_id": instance.id,
             "instance_code": instance.instance_code,
             "title": instance.title,
+            "initiator_name": instance.initiator_name,
             "current_node": instance.current_node_name,
             "status": "RUNNING"
         }
@@ -337,7 +422,12 @@ class DocumentService:
             "instance": {
                 "id": instance.id,
                 "instance_code": instance.instance_code,
+                "title": instance.title,
+                "initiator_id": instance.initiator_id,
+                "initiator_name": instance.initiator_name,
+                "initiator_dept": instance.initiator_dept,
                 "status": instance.status,
+                "current_node_id": instance.current_node_id,
                 "current_node_name": instance.current_node_name,
                 "start_time": instance.start_time.strftime("%Y-%m-%d %H:%M:%S") if instance.start_time else None,
                 "end_time": instance.end_time.strftime("%Y-%m-%d %H:%M:%S") if instance.end_time else None,
@@ -410,6 +500,29 @@ class DocumentService:
             rev.updated_by = user.name
             rev.updated_at = datetime.utcnow()
             db.commit()
+
+            # 触发给发起人的驳回通知 (站内信与钉钉双推)
+            if instance.initiator_id:
+                try:
+                    message_service.send_notification(
+                        db=db,
+                        title=f"图纸会签驳回通知：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                        content=(
+                            f"您送审的图纸【{doc.doc_code}】《{doc.doc_name}》[Rev {rev.revision}] 在环节【{task.node_name}】被【{user.name}】驳回。\n\n"
+                            f"- 驳回时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                            f"- 驳回原因：{comment or '驳回修改'}\n\n"
+                            f"图文档版本已退回草稿 (DRAFT) 状态，请修改后重新送审。"
+                        ),
+                        user_ids=[instance.initiator_id],
+                        msg_type="NOTICE",
+                        priority="URGENT",
+                        link_url="/documents",
+                        push_dingtalk=True,
+                        sender_name="PLM图文档引擎"
+                    )
+                except Exception as e:
+                    pass
+
             return {
                 "instance_id": instance.id,
                 "status": "REJECTED",
@@ -425,17 +538,55 @@ class DocumentService:
             next_node_name = "技术部主管批准发布"
             instance.current_node_id = next_node_id
             instance.current_node_name = next_node_name
-            next_task = ProcessTask(
-                instance_id=instance.id,
-                process_id=instance.process_id,
-                node_id=next_node_id,
-                node_name=next_node_name,
-                node_type="APPROVER",
-                assignee_id=user.id,
-                assignee_name="技术部主管",
-                status="PENDING"
-            )
-            db.add(next_task)
+
+            proc = db.query(ProcessDefinition).filter(ProcessDefinition.id == instance.process_id).first()
+            flow_schema = proc.flow_schema if proc else {}
+            assignees, props = cls._resolve_flow_node_info(db, next_node_id, flow_schema, user)
+
+            for uid, uname in assignees:
+                next_task = ProcessTask(
+                    instance_id=instance.id,
+                    process_id=instance.process_id,
+                    node_id=next_node_id,
+                    node_name=next_node_name,
+                    node_type="APPROVER",
+                    assignee_id=uid,
+                    assignee_name=uname,
+                    status="PENDING",
+                    claim_time=datetime.now()
+                )
+                db.add(next_task)
+
+            db.commit()
+
+            # 触发下一环节待办通知
+            notice_station = props.get("noticeStation", True)
+            notice_dingtalk = props.get("noticeDingTalk", True)
+            target_uids = [uid for uid, _ in assignees]
+
+            if notice_station and target_uids:
+                try:
+                    message_service.send_notification(
+                        db=db,
+                        title=f"图纸终审批准待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                        content=(
+                            f"图纸【{doc.doc_code}】已通过工艺审查，现进入【{next_node_name}】终审环节。\n\n"
+                            f"- 图纸代号：{doc.doc_code}\n"
+                            f"- 图纸名称：{doc.doc_name}\n"
+                            f"- 设计版本：Rev {rev.revision}\n"
+                            f"- 送审人员：{instance.initiator_name}\n"
+                            f"- 工艺意见：{comment or '会签合格，同意发布'}\n\n"
+                            f"请点击下方按钮直接前往图文档中心进行最终发布核准。"
+                        ),
+                        user_ids=target_uids,
+                        msg_type="TASK",
+                        priority="URGENT",
+                        link_url="/documents",
+                        push_dingtalk=bool(notice_dingtalk),
+                        sender_name="PLM图文档引擎"
+                    )
+                except Exception as e:
+                    pass
 
         elif task.node_id == "node_approve_lead":
             # 终审批准通过 -> 归档生效 (自动置为 RELEASED 并物理锁定)
@@ -459,8 +610,31 @@ class DocumentService:
             doc.current_revision_id = rev.id
             doc.updated_by = user.name
             doc.updated_at = datetime.utcnow()
+            db.commit()
 
-        db.commit()
+            # 触发给发起人的办结与发布生效通知
+            if instance.initiator_id:
+                try:
+                    message_service.send_notification(
+                        db=db,
+                        title=f"图纸发布生效通知：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                        content=(
+                            f"恭喜！您送审的图纸【{doc.doc_code}】《{doc.doc_name}》[Rev {rev.revision}] 已全部会签审查通过并正式归档发布生效！\n\n"
+                            f"- 生效时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                            f"- 终审批准：{user.name}\n"
+                            f"- 批准意见：{comment or '同意发布'}\n\n"
+                            f"图纸版本已物理锁定生效，可前往图文档中心查阅。"
+                        ),
+                        user_ids=[instance.initiator_id],
+                        msg_type="SYSTEM",
+                        priority="NORMAL",
+                        link_url="/documents",
+                        push_dingtalk=True,
+                        sender_name="PLM图文档引擎"
+                    )
+                except Exception as e:
+                    pass
+
         db.refresh(instance)
         db.refresh(rev)
 

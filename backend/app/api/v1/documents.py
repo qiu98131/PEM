@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import shutil
 import uuid
@@ -13,11 +14,20 @@ from app.core.database import get_db
 from app.core.deps import get_current_user_flexible, require_permission
 from app.core.exceptions import PLMException
 from app.core.response import success_response
-from app.models.document import Document, DocumentRevision
+from app.models.document import Document, DocumentAnnotation, DocumentRevision
 from app.models.user import User
-from app.models.workflow import ProcessInstance, ProcessTask
 from app.schemas.document import (
+    CADBOMExtractOut,
+    CADBOMExtractRequest,
+    CADCheckInRequest,
+    CADCheckOutRequest,
+    CADUndoCheckOutRequest,
+    DocumentAnnotationCreate,
+    DocumentAnnotationOut,
+    DocumentAnnotationUpdate,
     DocumentApprovalRequest,
+    DocumentCompareOut,
+    DocumentCompareVersionItem,
     DocumentCreate,
     DocumentReleaseRequest,
     DocumentReviseRequest,
@@ -56,9 +66,13 @@ def _serialize_document(doc: Document) -> dict:
         "cad_software": rev.cad_software if rev else "CAXA",
         "cad_drawing_type": rev.cad_drawing_type if rev else "PART_DRAWING",
         "preview_url": rev.preview_url if rev else None,
+        "companion_3d_url": rev.companion_3d_url if rev else None,
         "flow_instance_id": rev.flow_instance_id if rev else None,
         "change_order_no": rev.change_order_no if rev else None,
         "effective_date": rev.effective_date if rev else None,
+        "is_locked": rev.is_locked if rev else False,
+        "locked_by": rev.locked_by if rev else None,
+        "locked_at": rev.locked_at if rev else None,
         "created_at": doc.created_at,
         "updated_at": doc.updated_at,
         "created_by": doc.created_by,
@@ -170,6 +184,7 @@ def create_document(
         cad_software=doc_in.cad_software or "CAXA",
         cad_drawing_type=doc_in.cad_drawing_type or "PART_DRAWING",
         preview_url=doc_in.preview_url,
+        companion_3d_url=doc_in.companion_3d_url,
         flow_instance_id=doc_in.flow_instance_id,
         change_order_no=doc_in.change_order_no,
         effective_date=doc_in.effective_date or (datetime.utcnow() if initial_state == "RELEASED" else None),
@@ -259,6 +274,7 @@ def update_document(
         doc_in.cad_software is not None,
         doc_in.cad_drawing_type is not None,
         doc_in.preview_url is not None,
+        doc_in.companion_3d_url is not None,
         doc_in.change_order_no is not None,
     ])
 
@@ -298,6 +314,8 @@ def update_document(
             rev.cad_drawing_type = doc_in.cad_drawing_type
         if doc_in.preview_url is not None:
             rev.preview_url = doc_in.preview_url
+        if doc_in.companion_3d_url is not None:
+            rev.companion_3d_url = doc_in.companion_3d_url
         if doc_in.change_order_no is not None:
             rev.change_order_no = doc_in.change_order_no
         rev.updated_by = current_user.name
@@ -347,6 +365,7 @@ def revise_document(
         cad_software=req.cad_software if req.cad_software is not None else (base_rev.cad_software if base_rev else "CAXA"),
         cad_drawing_type=req.cad_drawing_type if req.cad_drawing_type is not None else (base_rev.cad_drawing_type if base_rev else "PART_DRAWING"),
         preview_url=req.preview_url if req.preview_url is not None else (base_rev.preview_url if base_rev else None),
+        companion_3d_url=req.companion_3d_url if req.companion_3d_url is not None else (base_rev.companion_3d_url if base_rev else None),
         change_order_no=req.change_order_no or f"ECO-{datetime.now().strftime('%Y%m%d%H%M')}",
         notes=req.notes or f"基于版本 Rev {base_rev.revision if base_rev else 'A'} 改版派生",
         is_current=True,
@@ -520,9 +539,13 @@ def download_file(
     # 2. 检查密级卡控: 若图文档密级为 CONFIDENTIAL，非管理员不可下载与查阅
     matched_rev = db.query(DocumentRevision).filter(
         (DocumentRevision.file_path.like(f"%{safe_filename}")) |
-        (DocumentRevision.preview_url.like(f"%{safe_filename}")),
+        (DocumentRevision.preview_url.like(f"%{safe_filename}")) |
+        (DocumentRevision.companion_3d_url.like(f"%{safe_filename}")),
         DocumentRevision.is_deleted == False
     ).first()
+
+    _, safe_ext = os.path.splitext(safe_filename)
+    safe_ext_lower = safe_ext.lower()
 
     real_download_name = safe_filename
     if matched_rev and matched_rev.document:
@@ -533,12 +556,104 @@ def download_file(
                 detail="该图纸为核心商密 (CONFIDENTIAL) 级文件，您的账号权限受控，禁止直接查看或下载原始文件！请联系技术主管。"
             )
         if matched_rev.file_name:
-            real_download_name = matched_rev.file_name
+            base_orig_name, orig_ext = os.path.splitext(matched_rev.file_name)
+            # 若请求的是伴生预览文件 (如 .pdf)，必须保持其实际文件扩展名，防止因原图纸 .exb 导致浏览器识别为二进制下载流
+            if safe_ext_lower == ".pdf":
+                real_download_name = f"{base_orig_name}.pdf"
+            elif safe_ext_lower in (".glb", ".gltf"):
+                real_download_name = f"{base_orig_name}{safe_ext_lower}"
+            elif safe_ext_lower == orig_ext.lower():
+                real_download_name = matched_rev.file_name
+            else:
+                real_download_name = f"{base_orig_name}{safe_ext_lower}"
+
+    # 显式推断并设置正确的 Content-Type，确保浏览器预览与下载行为符合预期
+    media_type = None
+    if safe_ext_lower == ".pdf":
+        media_type = "application/pdf"
+    elif safe_ext_lower == ".png":
+        media_type = "image/png"
+    elif safe_ext_lower in (".jpg", ".jpeg"):
+        media_type = "image/jpeg"
+    elif safe_ext_lower == ".svg":
+        media_type = "image/svg+xml"
+    elif safe_ext_lower == ".webp":
+        media_type = "image/webp"
+    elif safe_ext_lower == ".glb":
+        media_type = "model/gltf-binary"
+    elif safe_ext_lower == ".gltf":
+        media_type = "model/gltf+json"
+    elif safe_ext_lower in (".html", ".htm"):
+        media_type = "text/html; charset=utf-8"
+    elif safe_ext_lower == ".json":
+        media_type = "application/json"
+    else:
+        guessed, _ = mimetypes.guess_type(safe_filename)
+        media_type = guessed or "application/octet-stream"
+
+    disp_type = disposition if disposition in ("inline", "attachment") else "inline"
 
     return FileResponse(
         file_path,
         filename=real_download_name,
-        content_disposition_type=disposition if disposition in ("inline", "attachment") else "inline"
+        media_type=media_type,
+        content_disposition_type=disp_type
+    )
+
+
+@router.post("/{doc_id}/revisions/{rev_id}/companion-3d", summary="上传并绑定伴生 3D 轻量化模型 (.glb/.gltf)")
+async def upload_companion_3d_model(
+    doc_id: int,
+    rev_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, "指定的图文档未找到或已被删除")
+
+    rev = db.query(DocumentRevision).filter(
+        DocumentRevision.id == rev_id,
+        DocumentRevision.document_id == doc_id,
+        DocumentRevision.is_deleted == False
+    ).first()
+    if not rev:
+        raise PLMException(20007, "指定的图文档版本未找到")
+
+    if rev.lifecycle_state == "RELEASED":
+        raise PLMException(20005, f"图文档版本 [Rev {rev.revision}] 已发布锁定，禁止更改伴生模型！")
+
+    original_name = file.filename or "model.glb"
+    _, ext = os.path.splitext(original_name)
+    ext = ext.lower()
+    if ext not in [".glb", ".gltf"]:
+        raise PLMException(20010, "伴生 3D 轻量化模型格式不合规，仅支持 .glb 或 .gltf")
+
+    unique_name = f"3d_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:8]}{ext}"
+    dest_path = os.path.join(UPLOAD_DIR, unique_name)
+    with open(dest_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    file_size = os.path.getsize(dest_path)
+    secure_url = f"/api/v1/documents/file/{unique_name}"
+
+    rev.companion_3d_url = secure_url
+    if not rev.preview_url:
+        rev.preview_url = secure_url
+    rev.updated_by = current_user.name
+    rev.updated_at = datetime.utcnow()
+    db.commit()
+
+    return success_response(
+        data={
+            "doc_id": doc.id,
+            "rev_id": rev.id,
+            "companion_3d_url": secure_url,
+            "file_name": original_name,
+            "file_size": file_size,
+        },
+        msg="伴生 3D 轻量化模型上传并关联成功！"
     )
 
 
@@ -589,7 +704,7 @@ def get_document_approval_status(
     return success_response(data=status_data)
 
 
-@router.post("/{doc_id}/revisions/{rev_id}/approve-flow", summary="模拟/快速流转图文档审批节点通过 (终审自动发布生效)")
+@router.post("/{doc_id}/revisions/{rev_id}/approve-flow", summary="流转图文档审批节点通过或驳回 (终审自动发布生效)")
 def approve_document_flow(
     doc_id: int,
     rev_id: int,
@@ -598,87 +713,15 @@ def approve_document_flow(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("plm:doc:edit"))
 ):
-    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
-    if not doc:
-        raise PLMException(20002, "指定的图文档未找到或已被删除")
-
-    rev = db.query(DocumentRevision).filter(
-        DocumentRevision.id == rev_id,
-        DocumentRevision.document_id == doc_id,
-        DocumentRevision.is_deleted == False
-    ).first()
-    if not rev:
-        raise PLMException(20007, "指定的图文档版本未找到")
-
-    if not rev.flow_instance_id:
-        raise PLMException(20013, "该版本尚未关联审批工作流实例")
-
-    instance = db.query(ProcessInstance).filter(ProcessInstance.id == rev.flow_instance_id).first()
-    if not instance:
-        raise PLMException(20014, "审批实例未找到")
-
-    if instance.status != "RUNNING":
-        return success_response(data=_serialize_document(doc), msg=f"该审批流已处于 [{instance.status}] 状态，无需重复审批")
-
-    # 推进待办节点
-    pending_task = db.query(ProcessTask).filter(
-        ProcessTask.instance_id == instance.id,
-        ProcessTask.status == "PENDING"
-    ).order_by(ProcessTask.id.asc()).first()
-
-    if not pending_task:
-        raise PLMException(20015, "未找到待处理的审批节点")
-
-    if action == "REJECT":
-        pending_task.status = "REJECTED"
-        pending_task.action = "REJECT"
-        pending_task.comment = comment
-        pending_task.finish_time = datetime.now()
-        instance.status = "REJECTED"
-        instance.end_time = datetime.now()
-        db.commit()
-        DocumentService.sync_workflow_status(db, doc, rev)
-        return success_response(data=_serialize_document(doc), msg="已执行驳回，版本已回退至草稿状态")
-
-    # 节点通过
-    pending_task.status = "AGREED"
-    pending_task.action = "PASS"
-    pending_task.comment = comment
-    pending_task.finish_time = datetime.now()
-
-    if pending_task.node_id == "node_review_craft":
-        # 工艺审查通过，流转至技术主管终审
-        instance.current_node_id = "node_approve_lead"
-        instance.current_node_name = "技术部主管批准发布"
-        lead_task = ProcessTask(
-            instance_id=instance.id,
-            process_id=instance.process_id,
-            node_id="node_approve_lead",
-            node_name="技术部主管批准发布",
-            node_type="APPROVER",
-            assignee_id=current_user.id,
-            assignee_name=current_user.name,
-            status="PENDING"
-        )
-        db.add(lead_task)
-        db.commit()
-        return success_response(
-            data={"current_node": "技术部主管批准发布", "status": "RUNNING"},
-            msg="工艺与标准化审查已通过，已流转至技术部主管批准节点"
-        )
-    else:
-        # 终审通过，办结
-        instance.status = "PASSED"
-        instance.current_node_id = "node_end"
-        instance.current_node_name = "发布归档生效"
-        instance.end_time = datetime.now()
-        db.commit()
-        # 自动触发版本生效发布
-        DocumentService.sync_workflow_status(db, doc, rev)
-        return success_response(
-            data=_serialize_document(doc),
-            msg=f"技术部主管已批准通过！图文档版本 [Rev {rev.revision}] 自动发布生效并已锁定！"
-        )
+    res = DocumentService.approve_workflow_node(
+        db=db,
+        doc_id=doc_id,
+        rev_id=rev_id,
+        action=action,
+        comment=comment,
+        user=current_user
+    )
+    return success_response(data=res, msg=res.get("msg", "审批操作执行成功"))
 
 
 @router.delete("/{doc_id}", summary="软删除图文档对象及其全部版本")
@@ -703,3 +746,339 @@ def delete_document(
 
     db.commit()
     return success_response(data={"deleted_id": doc_id}, msg="图文档已成功软删除")
+
+# ==================== 阶段 2.3: 图纸在线审图标注 (Drawing Markup / Annotation) ====================
+
+@router.get("/{doc_id}/annotations", summary="获取指定图纸版本的审图标注列表")
+def list_document_annotations(
+    doc_id: int,
+    doc_revision_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:view"))
+):
+    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, "指定的图文档未找到")
+
+    query = db.query(DocumentAnnotation).filter(
+        DocumentAnnotation.document_id == doc_id,
+        DocumentAnnotation.is_deleted == False
+    )
+    if doc_revision_id:
+        query = query.filter(DocumentAnnotation.doc_revision_id == doc_revision_id)
+    else:
+        if doc.current_revision_id:
+            query = query.filter(DocumentAnnotation.doc_revision_id == doc.current_revision_id)
+
+    annotations = query.order_by(DocumentAnnotation.id.asc()).all()
+    return success_response(
+        data=[DocumentAnnotationOut.model_validate(a).model_dump() for a in annotations],
+        msg=f"已成功加载 {len(annotations)} 条图面审图标注"
+    )
+
+
+@router.post("/{doc_id}/annotations", summary="在图面指定位置新增审图标注 (画圈/框选/批注)")
+def create_document_annotation(
+    doc_id: int,
+    req: DocumentAnnotationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, "指定的图文档未找到")
+
+    rev = db.query(DocumentRevision).filter(
+        DocumentRevision.id == req.doc_revision_id,
+        DocumentRevision.document_id == doc_id,
+        DocumentRevision.is_deleted == False
+    ).first()
+    if not rev:
+        raise PLMException(20002, "指定的图纸版本未找到")
+
+    if rev.lifecycle_state in ["RELEASED", "OBSOLETE"]:
+        raise PLMException(20005, f"图纸版本 [Rev {rev.revision}] 处于 [{rev.lifecycle_state}] 归档锁定状态，禁止追加或修改图面批注！")
+
+    anno = DocumentAnnotation(
+        document_id=doc.id,
+        doc_revision_id=rev.id,
+        annotation_type=req.annotation_type or "RECT",
+        coord_x=req.coord_x,
+        coord_y=req.coord_y,
+        width=req.width or 0.1,
+        height=req.height or 0.05,
+        content=req.content,
+        color=req.color or "#F56C6C",
+        status=req.status or "OPEN",
+        created_by=current_user.name
+    )
+    db.add(anno)
+    db.commit()
+    db.refresh(anno)
+
+    return success_response(data=DocumentAnnotationOut.model_validate(anno).model_dump(), msg="图面批注已成功登记")
+
+
+@router.put("/annotations/{annotation_id}", summary="修改审图标注或标记整改已闭环 (RESOLVED)")
+def update_document_annotation(
+    annotation_id: int,
+    req: DocumentAnnotationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    anno = db.query(DocumentAnnotation).filter(
+        DocumentAnnotation.id == annotation_id,
+        DocumentAnnotation.is_deleted == False
+    ).first()
+    if not anno:
+        raise PLMException(20002, "指定的审图标注未找到")
+
+    rev = db.query(DocumentRevision).filter(DocumentRevision.id == anno.doc_revision_id).first()
+    if rev and rev.lifecycle_state in ["RELEASED", "OBSOLETE"]:
+        raise PLMException(20005, "所属图纸版本已发布锁定，批注历史只读不可修改！")
+
+    if req.content is not None:
+        anno.content = req.content
+    if req.color is not None:
+        anno.color = req.color
+    if req.status is not None:
+        anno.status = req.status
+    if req.coord_x is not None:
+        anno.coord_x = req.coord_x
+    if req.coord_y is not None:
+        anno.coord_y = req.coord_y
+    if req.width is not None:
+        anno.width = req.width
+    if req.height is not None:
+        anno.height = req.height
+
+    anno.updated_by = current_user.name
+    anno.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(anno)
+
+    return success_response(data=DocumentAnnotationOut.model_validate(anno).model_dump(), msg="标注更新成功")
+
+
+@router.delete("/annotations/{annotation_id}", summary="删除图面审图标注")
+def delete_document_annotation(
+    annotation_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    anno = db.query(DocumentAnnotation).filter(
+        DocumentAnnotation.id == annotation_id,
+        DocumentAnnotation.is_deleted == False
+    ).first()
+    if not anno:
+        raise PLMException(20002, "指定的审图标注未找到")
+
+    rev = db.query(DocumentRevision).filter(DocumentRevision.id == anno.doc_revision_id).first()
+    if rev and rev.lifecycle_state in ["RELEASED", "OBSOLETE"]:
+        raise PLMException(20005, "所属图纸版本已发布锁定，历史批注不可删除！")
+
+    anno.is_deleted = True
+    anno.updated_by = current_user.name
+    anno.updated_at = datetime.utcnow()
+    db.commit()
+    return success_response(data={"deleted_id": annotation_id}, msg="标注已删除")
+
+
+# ==================== 阶段 2.3: 图纸多版本比对 (Drawing Version Comparison) ====================
+
+@router.get("/{doc_id}/compare", summary="获取图文档两个版本的并排比对数据 (Side-by-Side & Overlay Diff)")
+def compare_document_versions(
+    doc_id: int,
+    base_rev_id: Optional[int] = Query(None, description="基准版本ID (如 Rev A)"),
+    compare_rev_id: Optional[int] = Query(None, description="对比版本ID (如 Rev B)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:view"))
+):
+    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, "指定的图文档未找到")
+
+    all_revs = db.query(DocumentRevision).filter(
+        DocumentRevision.document_id == doc_id,
+        DocumentRevision.is_deleted == False
+    ).order_by(DocumentRevision.id.desc()).all()
+
+    if len(all_revs) < 2 and (not base_rev_id or not compare_rev_id):
+        raise PLMException(20008, "该图文档历史版本少于 2 个，无法执行多版本并排比对！")
+
+    if compare_rev_id:
+        rev_compare = next((r for r in all_revs if r.id == compare_rev_id), None)
+    else:
+        rev_compare = all_revs[0]
+
+    if base_rev_id:
+        rev_base = next((r for r in all_revs if r.id == base_rev_id), None)
+    else:
+        rev_base = all_revs[1] if len(all_revs) > 1 else all_revs[0]
+
+    if not rev_base or not rev_compare:
+        raise PLMException(20002, "指定的比对版本不存在")
+
+    def _to_version_item(r: DocumentRevision) -> DocumentCompareVersionItem:
+        return DocumentCompareVersionItem(
+            revision_id=r.id,
+            revision=r.revision,
+            lifecycle_state=r.lifecycle_state,
+            file_name=r.file_name,
+            file_path=r.file_path,
+            preview_url=r.preview_url,
+            companion_3d_url=r.companion_3d_url,
+            file_ext=r.file_ext,
+            change_order_no=r.change_order_no,
+            effective_date=r.effective_date,
+            notes=r.notes,
+            created_at=r.created_at,
+            created_by=r.created_by
+        )
+
+    out = DocumentCompareOut(
+        document_id=doc.id,
+        doc_code=doc.doc_code,
+        doc_name=doc.doc_name,
+        base_version=_to_version_item(rev_base),
+        compare_version=_to_version_item(rev_compare)
+    )
+    return success_response(data=out.model_dump(), msg="版本比对元数据获取成功")
+
+
+# ==================== 阶段 2.3: CAD 客户端集成预留接口 (CAD Integration Ready) ====================
+
+@router.post("/cad/check-out", summary="CAD客户端集成: 独占检出锁定图纸版本 (防并发修改冲突)")
+def cad_check_out(
+    req: CADCheckOutRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = db.query(Document).filter(Document.doc_code == req.doc_code, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, f"图纸编码 [{req.doc_code}] 不存在")
+
+    rev = doc.current_revision
+    if not rev:
+        raise PLMException(20002, "该图纸尚未初始化任何工程版本")
+
+    if rev.is_locked and rev.locked_by != current_user.name:
+        raise PLMException(20005, f"图纸已被设计员 [{rev.locked_by}] 于 {rev.locked_at} 独占检出锁定，请勿并发冲突改图！")
+
+    rev.is_locked = True
+    rev.locked_by = current_user.name
+    rev.locked_at = datetime.utcnow()
+    rev.updated_by = current_user.name
+    rev.updated_at = datetime.utcnow()
+    db.commit()
+
+    return success_response(
+        data={
+            "doc_code": doc.doc_code,
+            "revision": rev.revision,
+            "file_name": rev.file_name,
+            "file_path": rev.file_path,
+            "locked_by": rev.locked_by,
+            "locked_at": rev.locked_at
+        },
+        msg=f"图纸 [{doc.doc_code}] (Rev {rev.revision}) 检出锁定成功！您可以安全在 CAD 本地编辑。"
+    )
+
+
+@router.post("/cad/check-in", summary="CAD客户端集成: 检入图纸并解除锁定 (上传新图样并自动关联)")
+def cad_check_in(
+    req: CADCheckInRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:create"))
+):
+    doc = db.query(Document).filter(Document.doc_code == req.doc_code, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, f"图纸编码 [{req.doc_code}] 不存在")
+
+    rev = doc.current_revision
+    if not rev:
+        raise PLMException(20002, "该图纸缺少基础版本")
+
+    rev.is_locked = False
+    rev.locked_by = None
+    rev.locked_at = None
+    rev.file_name = req.file_name
+    rev.file_path = req.file_path
+    rev.file_size = req.file_size or rev.file_size
+    rev.file_ext = req.file_ext or rev.file_ext
+    rev.file_hash = req.file_hash or rev.file_hash
+    rev.cad_software = req.cad_software or rev.cad_software
+    if req.preview_url:
+        rev.preview_url = req.preview_url
+    if req.companion_3d_url:
+        rev.companion_3d_url = req.companion_3d_url
+    if req.notes:
+        rev.notes = (rev.notes or "") + f"\n[CAD检入说明]: {req.notes}"
+
+    rev.updated_by = current_user.name
+    rev.updated_at = datetime.utcnow()
+    db.commit()
+
+    return success_response(
+        data=_serialize_document(doc),
+        msg=f"图纸 [{doc.doc_code}] 已由 CAD 客户端成功检入！独占锁已释放。"
+    )
+
+
+@router.post("/cad/undo-check-out", summary="CAD客户端集成: 放弃检出并解锁")
+def cad_undo_check_out(
+    req: CADUndoCheckOutRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = db.query(Document).filter(Document.doc_code == req.doc_code, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, f"图纸编码 [{req.doc_code}] 不存在")
+
+    rev = doc.current_revision
+    if not rev:
+        raise PLMException(20002, "该图纸缺少基础版本")
+
+    rev.is_locked = False
+    rev.locked_by = None
+    rev.locked_at = None
+    rev.updated_by = current_user.name
+    rev.updated_at = datetime.utcnow()
+    db.commit()
+
+    return success_response(data={"doc_code": doc.doc_code, "is_locked": False}, msg="已撤销检出并成功释放独占锁")
+
+
+@router.post("/cad/bom-extract", summary="CAD客户端集成: 逆向解析装配 CAD 清单为标准 BOM 候选树")
+def cad_bom_extract(
+    req: CADBOMExtractRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:view"))
+):
+    from app.models.material import Material
+    matched_count = 0
+    unmatched_count = 0
+
+    for item in req.items:
+        clean_code = item.item_code.strip()
+        mat = db.query(Material).filter(Material.code == clean_code, Material.is_deleted == False).first()
+        if mat:
+            matched_count += 1
+            if not item.item_name:
+                item.item_name = mat.name
+            if not item.unit:
+                item.unit = mat.unit or "件"
+        else:
+            unmatched_count += 1
+
+    out = CADBOMExtractOut(
+        total_extracted=len(req.items),
+        matched_materials=matched_count,
+        unmatched_materials=unmatched_count,
+        items=req.items
+    )
+    return success_response(
+        data=out.model_dump(),
+        msg=f"CAD 装配清单提取完成！共解析 {len(req.items)} 项子件，匹配存量物料库 {matched_count} 项，引导规范建档 {unmatched_count} 项。"
+    )
+

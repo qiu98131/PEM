@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Column, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.models.base import BaseModel
@@ -99,6 +99,12 @@ class ECN(BaseModel):
         cascade="all, delete-orphan",
         order_by="ECNAffectedItem.sort_order.asc(), ECNAffectedItem.id.asc()"
     )
+    redline_items = relationship(
+        "ECNBOMRedlineItem",
+        back_populates="ecn",
+        cascade="all, delete-orphan",
+        order_by="ECNBOMRedlineItem.id.asc()"
+    )
 
 
 class ECNAffectedItem(BaseModel):
@@ -134,3 +140,54 @@ class ECNAffectedItem(BaseModel):
     change_desc = Column(Text, nullable=True, comment="具体改版要点说明")
 
     ecn = relationship("ECN", back_populates="affected_items")
+    redline_items = relationship(
+        "ECNBOMRedlineItem",
+        back_populates="affected_item",
+        cascade="all, delete-orphan",
+        order_by="ECNBOMRedlineItem.id.asc()"
+    )
+
+
+class RedlineAction(str, enum.Enum):
+    ADD = "ADD"          # 新增零件
+    DELETE = "DELETE"    # 移除零件
+    MODIFY = "MODIFY"    # 修改用量/位号
+    REPLACE = "REPLACE"  # 替换替代零件
+
+
+class ECNBOMRedlineItem(BaseModel):
+    """
+    ECN BOM 变更红线明细表 (Redline BOM Item)
+    用于精确记录工程变更对装配 BOM 子项的差异变更（增删改替）
+    """
+    __tablename__ = "mm_plm_ecn_bom_redline"
+
+    ecn_id = Column(BigInteger, ForeignKey("mm_plm_ecn.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属ECN主单ID")
+    affected_item_id = Column(BigInteger, ForeignKey("mm_plm_ecn_affected_item.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属受影响项明细ID")
+    bom_id = Column(BigInteger, ForeignKey("mm_plm_bom_header.id", ondelete="RESTRICT"), nullable=False, index=True, comment="所属原BOM主档ID")
+
+    action = Column(String(20), nullable=False, comment="红线动作: ADD, DELETE, MODIFY, REPLACE")
+    bom_item_id = Column(BigInteger, ForeignKey("mm_plm_bom_item.id", ondelete="SET NULL"), nullable=True, comment="原BOM子项行ID (针对 DELETE, MODIFY, REPLACE)")
+
+    # 零件信息 (被变更零件 / ADD 零件 / REPLACE 旧零件)
+    child_material_id = Column(BigInteger, ForeignKey("mm_plm_item.id", ondelete="RESTRICT"), nullable=False, index=True, comment="子件物料ID")
+    child_revision_id = Column(BigInteger, ForeignKey("mm_plm_item_revision.id", ondelete="SET NULL"), nullable=True, comment="子件物料版本ID")
+
+    # 替代料信息 (针对 REPLACE 替换后的新零件)
+    replace_material_id = Column(BigInteger, ForeignKey("mm_plm_item.id", ondelete="RESTRICT"), nullable=True, index=True, comment="替换后的新物料ID")
+    replace_revision_id = Column(BigInteger, ForeignKey("mm_plm_item_revision.id", ondelete="SET NULL"), nullable=True, comment="替换后的新物料版本ID")
+
+    before_qty = Column(Float, default=0.0, nullable=False, comment="变更前单台用量")
+    after_qty = Column(Float, default=0.0, nullable=False, comment="变更后单台用量")
+    unit = Column(String(20), default="件", nullable=False, comment="计量单位")
+    position_no = Column(String(100), nullable=True, comment="装配位号/图纸标记")
+    process_notes = Column(Text, nullable=True, comment="装配工艺说明与变更要点")
+    disposition_req = Column(String(100), default="用完为止", nullable=True, comment="在制品与库存处置要求: 用完为止, 报废, 返工")
+
+    # 关系映射
+    ecn = relationship("ECN", back_populates="redline_items")
+    affected_item = relationship("ECNAffectedItem", back_populates="redline_items")
+    child_material = relationship("Material", foreign_keys=[child_material_id])
+    replace_material = relationship("Material", foreign_keys=[replace_material_id])
+    bom = relationship("BOMHeader", foreign_keys=[bom_id])
+

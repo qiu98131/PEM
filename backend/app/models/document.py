@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -77,7 +78,51 @@ class DocumentRevision(BaseModel):
     notes = Column(Text, nullable=True, comment="本版本改版履历说明")
     is_current = Column(Boolean, default=False, comment="是否当前生效版本")
 
+    # 阶段 2.3: CAD 客户端独占检出锁定控制与伴生 3D 轻量化支持
+    is_locked = Column(Boolean, default=False, nullable=False, comment="是否被 CAD 客户端独占检出锁定")
+    locked_by = Column(String(50), nullable=True, comment="检出锁定人用户名/工号")
+    locked_at = Column(DateTime, nullable=True, comment="检出锁定时间")
+    companion_3d_url = Column(String(255), nullable=True, comment="伴生 3D 轻量化模型文件路径或 URL (.glb/.gltf)")
+
     document = relationship("Document", back_populates="revisions", foreign_keys=[document_id])
+    annotations = relationship(
+        "DocumentAnnotation",
+        back_populates="doc_revision",
+        cascade="all, delete-orphan",
+        order_by="DocumentAnnotation.id.asc()"
+    )
+
+
+class AnnotationType(str, enum.Enum):
+    RECT = "RECT"          # 矩形框选
+    CLOUD = "CLOUD"        # 审图云线
+    ARROW = "ARROW"        # 尺寸/指示箭头
+    TEXT = "TEXT"          # 文字批注
+    STAMP = "STAMP"        # 签审工程图章
+
+
+class DocumentAnnotation(BaseModel):
+    """
+    PLM 图纸在线审图标注标记表 (Drawing Markup / Annotation)
+    支持审查人员在图纸任意位置画圈、框选、标箭头并记录技术整改意见
+    """
+    __tablename__ = "mm_plm_document_annotation"
+
+    document_id = Column(BigInteger, ForeignKey("mm_plm_document.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属图文档ID")
+    doc_revision_id = Column(BigInteger, ForeignKey("mm_plm_document_revision.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属图纸版本ID")
+
+    annotation_type = Column(String(30), default=AnnotationType.RECT.value, nullable=False, comment="标注类型: RECT, CLOUD, ARROW, TEXT, STAMP")
+    coord_x = Column(Float, default=0.0, nullable=False, comment="图面归一化坐标 X (0.0 ~ 1.0)")
+    coord_y = Column(Float, default=0.0, nullable=False, comment="图面归一化坐标 Y (0.0 ~ 1.0)")
+    width = Column(Float, default=0.1, nullable=False, comment="标注归一化宽度比例")
+    height = Column(Float, default=0.05, nullable=False, comment="标注归一化高度比例")
+    content = Column(Text, nullable=False, comment="审图意见或技术要求批注内容")
+    color = Column(String(20), default="#F56C6C", nullable=False, comment="标注呈现颜色 (默认红色 #F56C6C)")
+    status = Column(String(20), default="OPEN", nullable=False, index=True, comment="状态: OPEN (待处理), RESOLVED (已整改闭环)")
+
+    # 关系
+    document = relationship("Document", foreign_keys=[document_id])
+    doc_revision = relationship("DocumentRevision", back_populates="annotations", foreign_keys=[doc_revision_id])
 
 
 class ItemDocument(BaseModel):
@@ -95,3 +140,4 @@ class ItemDocument(BaseModel):
     item = relationship("Material", foreign_keys=[item_id])
     document = relationship("Document", foreign_keys=[document_id])
     doc_revision = relationship("DocumentRevision", foreign_keys=[doc_revision_id])
+
