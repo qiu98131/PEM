@@ -74,7 +74,7 @@ def test_codegen_unauthorized_access(client):
     assert res.status_code == 401
 
 
-def test_datacenter_table_ddl_security_and_recycling(client, admin_headers):
+def test_datacenter_table_ddl_security_and_recycling(client, admin_headers, test_db):
     """
     验证数据中心 DDL 安全与物理表回收站机制：
     1. 恶意表名正则白名单拦截 (SQL 注入/引号逃逸/系统保留前缀)
@@ -86,8 +86,6 @@ def test_datacenter_table_ddl_security_and_recycling(client, admin_headers):
     import uuid
 
     from sqlalchemy import text
-
-    from app.core.database import SessionLocal
 
     # 1. 恶意表名拦截测试
     bad_table_names = [
@@ -104,53 +102,53 @@ def test_datacenter_table_ddl_security_and_recycling(client, admin_headers):
             "columns": [{"name": "id", "base_type": "bigint", "is_primary": True}]
         }, headers=admin_headers)
         assert res.status_code == 200
-        assert res.json()["code"] == 10032, f"表名 [{b_name}] 应被安全白名单拦截！"
+        assert res.json()["code"] == 10032, f"恶意表名 [{b_name}] 应被安全拦截！"
 
-    # 2. 恶意列名与非法默认值拦截测试
+    # 2. 恶意列名与非法默认值注入拦截测试
     res_bad_col = client.post("/api/v1/data-center/tables", json={
         "table_name": "dc_valid_tbl",
-        "comment": "正常表名",
+        "comment": "合法表名",
         "columns": [{"name": 'bad_col"; DROP TABLE users; --', "base_type": "varchar"}]
     }, headers=admin_headers)
     assert res_bad_col.json()["code"] == 10032
 
     res_bad_default = client.post("/api/v1/data-center/tables", json={
         "table_name": "dc_valid_tbl",
-        "comment": "正常表名",
+        "comment": "合法表名",
         "columns": [{"name": "status", "base_type": "varchar", "default_value": "1; DROP TABLE users; --"}]
     }, headers=admin_headers)
     assert res_bad_default.json()["code"] == 10032
 
-    # 3. 创建合法的自定义物理测试表 (测试单引号注释转义与安全默认值)
+    # 3. 合法包含单引号注释的安全建表 (验证参数转义与安全默认值)
     safe_table_name = f"dc_sec_{uuid.uuid4().hex[:6]}"
     res_create = client.post("/api/v1/data-center/tables", json={
         "table_name": safe_table_name,
-        "comment": "测试含有'单引号'的表注释",
+        "comment": "包含'单引号'的表注释测试",
         "columns": [
             {"name": "id", "base_type": "bigint", "is_primary": True},
-            {"name": "title", "base_type": "varchar", "length": 100, "comment": "标题'带引号", "default_value": "未命名"},
+            {"name": "title", "base_type": "varchar", "length": 100, "comment": "标题'带引号'", "default_value": "未命名"},
             {"name": "amount", "base_type": "decimal", "length": 10, "precision": 2, "default_value": "0.00"}
         ]
     }, headers=admin_headers)
     assert res_create.status_code == 200
-    assert res_create.json()["code"] == 0, f"创建合法自定义表失败: {res_create.json()}"
+    assert res_create.json()["code"] == 0, f"合法建表失败: {res_create.json()}"
 
-    # 4. 在线浏览数据接口：恶意表名防注入
+    # 4. 数据查询接口：防注入测试
     res_data_bad = client.get('/api/v1/data-center/tables/bad"; DROP TABLE users; --/data', headers=admin_headers)
     assert res_data_bad.status_code == 200 or res_data_bad.status_code == 400
 
-    # 正常浏览创建的物理表数据
+    # 正常查询刚创建的空表
     res_data_ok = client.get(f"/api/v1/data-center/tables/{safe_table_name}/data", headers=admin_headers)
     assert res_data_ok.status_code == 200
     assert "columns" in res_data_ok.json()["data"]
 
-    # 5. 尝试删除系统核心内置表 mm_base_user 必须被坚决拒绝
+    # 5. 试图删除系统保护业务表 mm_base_user 必须被拒绝
     res_del_system = client.delete("/api/v1/data-center/tables/mm_base_user", headers=admin_headers)
     assert res_del_system.status_code == 200
     assert res_del_system.json()["code"] == 10034
     assert "严禁删除或下线" in res_del_system.json()["msg"]
 
-    # 6. 安全下线/移入回收站：删除自定义表 safe_table_name
+    # 6. 安全删除/回收站归档自定义表 safe_table_name
     res_recycle = client.delete(f"/api/v1/data-center/tables/{safe_table_name}", headers=admin_headers)
     assert res_recycle.status_code == 200
     recycle_json = res_recycle.json()
@@ -159,7 +157,7 @@ def test_datacenter_table_ddl_security_and_recycling(client, admin_headers):
     assert recycle_table_name.startswith("_recycle_")
 
     # 7. 物理验证：验证原表名已不存在，而回收站物理表真实存在且未被 DROP
-    db = SessionLocal()
+    db = test_db
     orig_exist = db.execute(text("""
         SELECT count(*) FROM information_schema.tables 
         WHERE table_schema = 'public' AND table_name = :tbl;
@@ -174,8 +172,6 @@ def test_datacenter_table_ddl_security_and_recycling(client, admin_headers):
 
     # 8. 验证系统权限点完整性：确保 DELETE 接口不需要人工改动权限种子
     db.execute(text(f'DROP TABLE IF EXISTS "{recycle_table_name}";'))
-    db.commit()
-    db.close()
 
 
 def test_datacenter_drifted_routes_coverage(client, admin_headers):
@@ -251,22 +247,17 @@ def test_datacenter_drifted_routes_coverage(client, admin_headers):
 
     # 5. 契约 5: 动态调用低代码数据服务接口 (execute_dynamic_service)
     # 5.1 获取已有数据集或创建测试数据集
-    ds_list_res = client.get("/api/v1/data-center/datasets", headers=admin_headers)
-    assert ds_list_res.status_code == 200
-    datasets = ds_list_res.json()["data"]
-    if datasets:
-        target_ds_id = datasets[0]["id"]
-    else:
-        # 获取默认主数据源
-        ds_source_res = client.get("/api/v1/data-center/data-sources", headers=admin_headers)
-        source_id = ds_source_res.json()["data"][0]["id"]
-        create_ds = client.post("/api/v1/data-center/datasets", json={
-            "name": "用户摘要集",
-            "code": f"ds_users_{uuid.uuid4().hex[:4]}",
-            "data_source_id": source_id,
-            "sql_script": "SELECT id, username, role FROM mm_base_user"
-        }, headers=admin_headers)
-        target_ds_id = create_ds.json()["data"]["id"]
+    # 5.1 创建测试专用数据集 (显式指向 mm_base_user)
+    ds_source_res = client.get("/api/v1/data-center/data-sources", headers=admin_headers)
+    source_id = ds_source_res.json()["data"][0]["id"]
+    create_ds = client.post("/api/v1/data-center/datasets", json={
+        "name": f"用户摘要集_{uuid.uuid4().hex[:4]}",
+        "code": f"ds_users_{uuid.uuid4().hex[:6]}",
+        "data_source_id": source_id,
+        "sql_script": "SELECT id, username, role FROM mm_base_user LIMIT 5"
+    }, headers=admin_headers)
+    assert create_ds.status_code == 200
+    target_ds_id = create_ds.json()["data"]["id"]
 
     # 5.2 创建并发布低代码数据服务接口
     svc_code = f"svc_api_{uuid.uuid4().hex[:6]}"

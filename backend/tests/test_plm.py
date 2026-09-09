@@ -621,7 +621,7 @@ def test_coding_rules_and_part_master_v2(client, admin_headers):
     assert "禁止建档为成品物料" in res_reject_total.json()["msg"]
 
     # 5. 测试合法成品型号建档 (JT{rand_tag}75-120/35)
-    rand_tag = "".join([c for c in uuid.uuid4().hex if c.isalpha()]).upper()[:4]
+    rand_tag = ("".join([c for c in uuid.uuid4().hex if c.isalpha()]).upper() + "ABCDEF")[:6]
     cp_code = f"JT{rand_tag}75-120/35"
     cp_norm_code = f"JT{rand_tag}75-120-35"
 
@@ -668,6 +668,49 @@ def test_coding_rules_and_part_master_v2(client, admin_headers):
     }, headers=admin_headers)
     assert res_recreate.json()["code"] == 20001
     assert "已软删除档案" in res_recreate.json()["msg"]
+
+    # 7.1 部件(BJ)规格后缀规则 (规则 4.1(3) 增补)：{系列代号}.{层级序号}-{规格}
+    rand_seq_bj = int(uuid.uuid4().hex[:6], 16) % 80000 + 10000
+    res_bj_spec_h = client.post("/api/v1/materials", json={
+        "code": f"JT75.{rand_seq_bj}-H",
+        "name": "传动箱（高速）",
+        "category": "BJ"
+    }, headers=admin_headers)
+    assert res_bj_spec_h.status_code == 200
+
+    res_bj_spec_p = client.post("/api/v1/materials", json={
+        "code": f"JT75.{rand_seq_bj}.1-31.5",
+        "name": "液力端（压力31.5MPa）",
+        "category": "BJ"
+    }, headers=admin_headers)
+    assert res_bj_spec_p.status_code == 200
+
+    # 7.2 部件纯整数后缀拦截：-N 为零件序号命名空间 (属自制件 LJ)
+    res_bj_pure_int = client.post("/api/v1/materials", json={
+        "code": f"JT75.{rand_seq_bj}-1",
+        "name": "误将零件登为部件",
+        "category": "BJ"
+    }, headers=admin_headers)
+    assert res_bj_pure_int.json()["code"] == 20010
+    assert "零件序号" in res_bj_pure_int.json()["msg"]
+
+    # 7.3 带规格后缀的系列总图 (*.0-H) 同样封堵 (规则 3.1 注二)
+    res_total_spec = client.post("/api/v1/materials", json={
+        "code": "JT75.0-H",
+        "name": "总图带规格绕过尝试",
+        "category": "BJ"
+    }, headers=admin_headers)
+    assert res_total_spec.json()["code"] == 20010
+    assert "总图" in res_total_spec.json()["msg"]
+
+    # 7.4 坯料编码规则：零件编码后增加 M (如 JT75.1-1M 机身毛坯)
+    res_blank = client.post("/api/v1/materials", json={
+        "code": f"JT75.{rand_seq_bj}-1M",
+        "name": "机身毛坯",
+        "category": "LJ",
+        "material_type": "HT250"
+    }, headers=admin_headers)
+    assert res_blank.status_code == 200
 
     # 8. 测试 Where-Used BOM 反查与备件数量登记 (规则 4.4(3) 与附录B方案一)
     # 创建部件 JT75.1 与零件 JT75.1-1
@@ -1116,7 +1159,7 @@ def test_bom_revise_add_and_remove_items(client, admin_headers):
     assert children_v1[0]["code"] == part_a["code"]
 
 
-def test_document_issuance_multi_stage_workflow_lock(client, admin_headers: dict):
+def test_document_issuance_multi_stage_workflow_lock(client, admin_headers: dict, test_db):
     """
     业务测试（1）：图纸发行会签工作流
     编制送审 -> 工艺审查 -> 标准化审查 -> 主管批准发布 -> 图文档状态自动置为 RELEASED 并锁定
@@ -1140,14 +1183,11 @@ def test_document_issuance_multi_stage_workflow_lock(client, admin_headers: dict
 
     # 模拟挂载文件
     doc_data["current_revision"]["file_path"] = f"/uploads/documents/{doc_code}.pdf"
-    from app.core.database import SessionLocal
     from app.models.document import DocumentRevision
-    db = SessionLocal()
-    rev = db.query(DocumentRevision).filter(DocumentRevision.id == rev_id).first()
+    rev = test_db.query(DocumentRevision).filter(DocumentRevision.id == rev_id).first()
     rev.file_path = f"/uploads/documents/{doc_code}.pdf"
     rev.file_name = f"{doc_code}.pdf"
-    db.commit()
-    db.close()
+    test_db.commit()
 
     # 2. 发起送审 (DRAFT -> IN_REVIEW)
     submit_res = client.post(f"/api/v1/documents/{doc_id}/revisions/{rev_id}/submit-approval", json={
@@ -1182,7 +1222,7 @@ def test_document_issuance_multi_stage_workflow_lock(client, admin_headers: dict
     assert get_res["current_revision"]["is_current"] is True
 
 
-def test_ecn_cmii_four_step_closed_loop_and_change_order_writeback(client, admin_headers: dict):
+def test_ecn_cmii_four_step_closed_loop_and_change_order_writeback(client, admin_headers: dict, test_db):
     """
     业务测试（2）与（3）：工程变更 (ECN) 四步闭环与单号自动回写
     对标四川杰特纸质更改通知单 (JT/QR（7.5）-J05)
@@ -1283,17 +1323,15 @@ def test_ecn_cmii_four_step_closed_loop_and_change_order_writeback(client, admin
     # 验证新老版本生命周期隔离：
     # 新版本 Rev B 状态变为 RELEASED 且 is_current = True
     # 旧版本 Rev A 状态变为 OBSOLETE (作废) 且 is_current = False
-    from app.core.database import SessionLocal
     from app.models.material import ItemRevision
-    db = SessionLocal()
-    old_rev_obj = db.query(ItemRevision).filter(ItemRevision.id == old_mat_rev_id).first()
-    new_rev_obj = db.query(ItemRevision).filter(ItemRevision.id == new_rev_id).first()
+    test_db.expire_all()
+    old_rev_obj = test_db.query(ItemRevision).filter(ItemRevision.id == old_mat_rev_id).first()
+    new_rev_obj = test_db.query(ItemRevision).filter(ItemRevision.id == new_rev_id).first()
     assert old_rev_obj.lifecycle_state == "OBSOLETE", f"旧版本应被置为 OBSOLETE 作废，实际为: {old_rev_obj.lifecycle_state}"
     assert old_rev_obj.is_current is False
     assert new_rev_obj.lifecycle_state == "RELEASED"
     assert new_rev_obj.is_current is True
     assert new_rev_obj.change_order_no == ecn_no
-    db.close()
 
 
 def test_confidential_document_security_and_static_bypass_closure(client, admin_headers):
