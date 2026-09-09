@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     PROJECT_NAME: str = "PLM-ERP-MES 智能制造一体化平台"
     API_V1_STR: str = "/api/v1"
+    FRONTEND_BASE_URL: str = "http://192.168.0.2:3000"
 
     # 核心安全与鉴权密钥 (必须由环境变量或 .env 提供，无默认值，缺失即启动失败)
     SECRET_KEY: str
