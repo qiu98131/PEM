@@ -192,3 +192,133 @@ def test_workflow_execution_and_branching(client, admin_headers):
     timeline = timeline_res.json()["data"]
     assert timeline["instance"]["status"] == "PASSED"
     assert len(timeline["tasks"]) >= 2
+
+
+def test_workflow_notifications_persisted_and_dispatched(client, admin_headers, test_db):
+    """测试工作流通知链路完整落库：验证待办(TASK)、办结(SYSTEM)、驳回(NOTICE)三类消息全部成功写入数据库并能在收件箱中查到"""
+    from app.models.message import Message, MessageUser
+
+    proc_code = f"FLOW_NOTIF_TEST_{int(time.time() * 1000)}"
+    flow_schema = {
+        "nodeId": "root",
+        "nodeName": "发起申请",
+        "type": "START",
+        "childNode": {
+            "nodeId": "node_approver_1",
+            "nodeName": "工艺主管审批",
+            "type": "APPROVER",
+            "properties": {
+                "approverType": "ROLE",
+                "roleCode": "ADMIN",
+                "approvalMode": "ANY"
+            },
+            "childNode": {
+                "nodeId": "node_end",
+                "nodeName": "归档办结",
+                "type": "END"
+            }
+        }
+    }
+
+    # 1. 创建并发布流程
+    create_res = client.post(
+        "/api/v1/workflow/process",
+        headers=admin_headers,
+        json={
+            "process_code": proc_code,
+            "process_name": "通知链路验证流程",
+            "category": "PLM",
+            "flow_schema": flow_schema,
+            "status": "PUBLISHED"
+        }
+    )
+    assert create_res.status_code == 200
+    proc_id = create_res.json()["data"]["id"]
+
+    # 2. 发起流程实例 -> 触发【待办通知】
+    start_res = client.post(
+        "/api/v1/workflow/instance/start",
+        headers=admin_headers,
+        json={
+            "process_id": proc_id,
+            "form_data": {"test": "data"},
+            "title": "通知链路测试单-001"
+        }
+    )
+    assert start_res.status_code == 200
+    inst_1 = start_res.json()["data"]
+    inst_id_1 = inst_1["id"]
+
+    # 验证数据库中是否真实写入待办消息 (TASK)
+    task_msg = test_db.query(Message).filter(
+        Message.type == "TASK",
+        Message.title.like("%通知链路测试单-001%")
+    ).first()
+    assert task_msg is not None, "待办消息必须落库到 mm_base_message！"
+    assert task_msg.priority == "URGENT"
+
+    task_msg_user = test_db.query(MessageUser).filter(MessageUser.message_id == task_msg.id).first()
+    assert task_msg_user is not None, "待办消息必须分发到 mm_base_message_user 收件箱！"
+
+    # 3. 审批同意到办结 -> 触发【办结通知】
+    todo_res = client.get("/api/v1/workflow/tasks/todo", headers=admin_headers)
+    target_task = next(t for t in todo_res.json()["data"]["items"] if t["instance_id"] == inst_id_1)
+    pass_res = client.post(
+        f"/api/v1/workflow/tasks/{target_task['id']}/approve",
+        headers=admin_headers,
+        json={"action": "PASS", "comment": "同意通过"}
+    )
+    assert pass_res.status_code == 200
+
+    # 验证数据库中是否真实写入办结通知 (SYSTEM)
+    passed_msg = test_db.query(Message).filter(
+        Message.type == "SYSTEM",
+        Message.title.like("%流程审批通过%通知链路测试单-001%")
+    ).first()
+    assert passed_msg is not None, "办结通知必须落库到 mm_base_message！"
+
+    passed_msg_user = test_db.query(MessageUser).filter(MessageUser.message_id == passed_msg.id).first()
+    assert passed_msg_user is not None, "办结通知必须写入用户收件箱！"
+
+    # 4. 发起第二笔实例并驳回 -> 触发【驳回通知】
+    start_res2 = client.post(
+        "/api/v1/workflow/instance/start",
+        headers=admin_headers,
+        json={
+            "process_id": proc_id,
+            "form_data": {"test": "data"},
+            "title": "通知链路测试单-002"
+        }
+    )
+    assert start_res2.status_code == 200
+    inst_id_2 = start_res2.json()["data"]["id"]
+
+    todo_res2 = client.get("/api/v1/workflow/tasks/todo", headers=admin_headers)
+    target_task2 = next(t for t in todo_res2.json()["data"]["items"] if t["instance_id"] == inst_id_2)
+    reject_res = client.post(
+        f"/api/v1/workflow/tasks/{target_task2['id']}/approve",
+        headers=admin_headers,
+        json={"action": "REJECT", "comment": "技术参数不合格，予以驳回"}
+    )
+    assert reject_res.status_code == 200
+
+    # 验证数据库中是否真实写入驳回通知 (NOTICE)
+    reject_msg = test_db.query(Message).filter(
+        Message.type == "NOTICE",
+        Message.title.like("%流程已被驳回%通知链路测试单-002%")
+    ).first()
+    assert reject_msg is not None, "驳回通知必须落库到 mm_base_message！"
+    assert "技术参数不合格" in reject_msg.content
+
+    reject_msg_user = test_db.query(MessageUser).filter(MessageUser.message_id == reject_msg.id).first()
+    assert reject_msg_user is not None, "驳回通知必须写入用户收件箱！"
+
+    # 5. 前端个人收件箱 API 查询验证
+    my_msgs_res = client.get("/api/v1/messages/my?page=1&size=20", headers=admin_headers)
+    assert my_msgs_res.status_code == 200
+    items = my_msgs_res.json()["data"]["items"]
+    titles = [item["title"] for item in items]
+    assert any("待办审批" in t for t in titles), "收件箱中应能查到待办通知"
+    assert any("流程审批通过" in t for t in titles), "收件箱中应能查到办结通知"
+    assert any("流程已被驳回" in t for t in titles), "收件箱中应能查到驳回通知"
+

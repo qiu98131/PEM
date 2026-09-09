@@ -1,25 +1,30 @@
+import asyncio
+import concurrent.futures
+import logging
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.message import Message, MessageUser
 from app.models.user import User
 from app.schemas.message import MessageCreate
 from app.services.dingtalk_service import dingtalk_service
 
+logger = logging.getLogger(__name__)
+
 
 class MessageService:
     # ==================== 1. 消息发布与全员/定向分发 ====================
     @staticmethod
-    async def publish_message(
+    def _save_message_and_recipients(
         db: Session,
         data: MessageCreate,
         sender_id: int = 0,
         sender_name: str = "系统通知"
-    ) -> Message:
-        """发布消息并批量分发到目标用户的收件箱中 (可选同步推送钉钉工作通知)"""
-        # 1. 解析目标员工 ID 列表
+    ) -> Tuple[Message, List[str]]:
+        """核心持久化逻辑：解析目标员工、落库消息主体及批量生成收件箱记录"""
         target_user_ids: List[int] = []
         target_dingtalk_userids: List[str] = []
 
@@ -51,7 +56,7 @@ class MessageService:
         target_user_ids = list(set(target_user_ids))
         target_dingtalk_userids = list(set(target_dingtalk_userids))
 
-        # 2. 创建消息主体记录 (使用本地当前时间)
+        # 创建消息主体记录
         msg = Message(
             title=data.title,
             content=data.content,
@@ -68,7 +73,7 @@ class MessageService:
         db.add(msg)
         db.flush()
 
-        # 3. 批量生成用户收件箱记录
+        # 批量生成用户收件箱记录
         if target_user_ids:
             msg_users = [
                 MessageUser(
@@ -81,10 +86,101 @@ class MessageService:
             ]
             db.bulk_save_objects(msg_users)
 
-        # 4. 若开启钉钉推送，直接调用钉钉工作通知 API
-        if data.is_dingtalk_push:
+        return msg, target_dingtalk_userids
+
+    @staticmethod
+    def _dispatch_dingtalk_sync(
+        user_ids: List[str],
+        to_all_user: bool = False,
+        title: str = "",
+        text: str = "",
+        single_url: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """在同步调用上下文中安全触发钉钉工作通知异步推送"""
+        if not user_ids and not to_all_user:
+            return None
+
+        async def _call():
+            return await dingtalk_service.send_work_notice(
+                user_ids=user_ids,
+                to_all_user=to_all_user,
+                title=title,
+                text=text,
+                single_url=single_url
+            )
+
+        try:
             try:
-                action_url = data.link_url or "dingtalk://dingtalkclient/page/link"
+                loop = asyncio.get_running_loop()
+            except RuntimeError:
+                loop = None
+
+            if loop and loop.is_running():
+                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                    fut = executor.submit(asyncio.run, _call())
+                    return fut.result(timeout=10.0)
+            else:
+                return asyncio.run(_call())
+        except Exception as e:
+            logger.warning(f"[MessageService] 钉钉工作通知推送异常: {e}")
+            return None
+
+    @staticmethod
+    def _resolve_action_url(raw_url: Optional[str]) -> str:
+        """根据配置的前端根路径 FRONTEND_BASE_URL 将相对路由转换为完整跳转地址"""
+        base_url = (getattr(settings, "FRONTEND_BASE_URL", None) or "http://localhost:3000").rstrip("/")
+        if not raw_url or not raw_url.strip():
+            return f"{base_url}/"
+        clean = raw_url.strip()
+        if clean.startswith("http://") or clean.startswith("https://") or clean.startswith("dingtalk://"):
+            return clean
+        return f"{base_url}/{clean.lstrip('/')}"
+
+    @staticmethod
+    def publish_message_sync(
+        db: Session,
+        data: MessageCreate,
+        sender_id: int = 0,
+        sender_name: str = "系统通知"
+    ) -> Message:
+        """同步发布消息并批量分发到目标用户收件箱 (落库站内信并安全触发钉钉推送)"""
+        msg, target_dingtalk_userids = MessageService._save_message_and_recipients(
+            db=db, data=data, sender_id=sender_id, sender_name=sender_name
+        )
+
+        # 若开启钉钉推送，同步安全调用钉钉工作通知 API
+        if data.is_dingtalk_push and (target_dingtalk_userids or data.send_type == "ALL"):
+            action_url = MessageService._resolve_action_url(data.link_url)
+            dd_res = MessageService._dispatch_dingtalk_sync(
+                user_ids=target_dingtalk_userids,
+                to_all_user=(data.send_type == "ALL"),
+                title=f"【{data.type}】{data.title}",
+                text=data.content,
+                single_url=action_url
+            )
+            if dd_res and dd_res.get("task_id"):
+                msg.dingtalk_task_id = dd_res.get("task_id")
+
+        db.commit()
+        db.refresh(msg)
+        return msg
+
+    @staticmethod
+    async def publish_message(
+        db: Session,
+        data: MessageCreate,
+        sender_id: int = 0,
+        sender_name: str = "系统通知"
+    ) -> Message:
+        """发布消息并批量分发到目标用户的收件箱中 (支持异步环境原生 await 钉钉工作通知)"""
+        msg, target_dingtalk_userids = MessageService._save_message_and_recipients(
+            db=db, data=data, sender_id=sender_id, sender_name=sender_name
+        )
+
+        # 若开启钉钉推送，直接异步调用钉钉工作通知 API
+        if data.is_dingtalk_push and (target_dingtalk_userids or data.send_type == "ALL"):
+            try:
+                action_url = MessageService._resolve_action_url(data.link_url)
                 dd_res = await dingtalk_service.send_work_notice(
                     user_ids=target_dingtalk_userids,
                     to_all_user=(data.send_type == "ALL"),
@@ -95,7 +191,7 @@ class MessageService:
                 if dd_res and dd_res.get("task_id"):
                     msg.dingtalk_task_id = dd_res.get("task_id")
             except Exception as e:
-                print(f"[MessageService] 钉钉工作通知推送异常: {e}")
+                logger.warning(f"[MessageService] 钉钉工作通知推送异常: {e}")
 
         db.commit()
         db.refresh(msg)
@@ -113,7 +209,7 @@ class MessageService:
         push_dingtalk: bool = False,
         sender_name: str = "系统通知"
     ) -> Message:
-        """供全站其他业务模块（工单派发/打压预警/审批）快速调用的通知方法"""
+        """供全站其他业务模块（工作流/工单派发/打压预警）快速调用的同步通知方法，保证消息 100% 同步落库"""
         req = MessageCreate(
             title=title,
             content=content,
@@ -124,7 +220,7 @@ class MessageService:
             is_dingtalk_push=push_dingtalk,
             link_url=link_url
         )
-        return MessageService.publish_message(db, req, sender_id=0, sender_name=sender_name)
+        return MessageService.publish_message_sync(db, req, sender_id=0, sender_name=sender_name)
 
     # ==================== 2. 个人收件箱与已读操作 ====================
     @staticmethod

@@ -1,47 +1,86 @@
 <template>
   <div class="workflow-process-page">
     <!-- 顶部 4 大指标看板 -->
-    <el-row :gutter="16" class="stats-row">
+    <el-row
+      :gutter="16"
+      class="stats-row"
+    >
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-blue"><el-icon><Operation /></el-icon></div>
+            <div class="stat-icon icon-blue">
+              <el-icon><Operation /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">流程模型总数</div>
-              <div class="stat-value">{{ totalCount }}</div>
+              <div class="stat-label">
+                流程模型总数
+              </div>
+              <div class="stat-value">
+                {{ totalCount }}
+              </div>
             </div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-green"><el-icon><CircleCheck /></el-icon></div>
+            <div class="stat-icon icon-green">
+              <el-icon><CircleCheck /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">已发布上线</div>
-              <div class="stat-value">{{ publishedCount }}</div>
+              <div class="stat-label">
+                已发布上线
+              </div>
+              <div class="stat-value">
+                {{ publishedCount }}
+              </div>
             </div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-purple"><el-icon><Cpu /></el-icon></div>
+            <div class="stat-icon icon-purple">
+              <el-icon><Cpu /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">PLM 研发工程流</div>
-              <div class="stat-value">{{ plmCount }}</div>
+              <div class="stat-label">
+                PLM 研发工程流
+              </div>
+              <div class="stat-value">
+                {{ plmCount }}
+              </div>
             </div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-orange"><el-icon><Compass /></el-icon></div>
+            <div class="stat-icon icon-orange">
+              <el-icon><Compass /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">MES 质检制造流</div>
-              <div class="stat-value">{{ mesCount }}</div>
+              <div class="stat-label">
+                MES 质检制造流
+              </div>
+              <div class="stat-value">
+                {{ mesCount }}
+              </div>
             </div>
           </div>
         </el-card>
@@ -49,7 +88,10 @@
     </el-row>
 
     <!-- 主卡片：搜索过滤与表格 -->
-    <el-card shadow="never" class="main-card">
+    <el-card
+      shadow="never"
+      class="main-card"
+    >
       <div class="filter-toolbar">
         <div class="filter-left">
           <el-input
@@ -68,10 +110,22 @@
             style="width: 170px;"
             @change="handleSearch"
           >
-            <el-option label="PLM 研发工程" value="PLM" />
-            <el-option label="MES 车间制造与质检" value="MES" />
-            <el-option label="ERP 计划与项目" value="ERP" />
-            <el-option label="基础平台底座 (BASE)" value="BASE" />
+            <el-option
+              label="PLM 研发工程"
+              value="PLM"
+            />
+            <el-option
+              label="MES 车间制造与质检"
+              value="MES"
+            />
+            <el-option
+              label="ERP 计划与项目"
+              value="ERP"
+            />
+            <el-option
+              label="基础平台底座 (BASE)"
+              value="BASE"
+            />
           </el-select>
           <el-select
             v-model="queryParams.status"
@@ -80,61 +134,134 @@
             style="width: 130px;"
             @change="handleSearch"
           >
-            <el-option label="已发布上线" value="PUBLISHED" />
-            <el-option label="草稿状态" value="DRAFT" />
+            <el-option
+              label="已发布上线"
+              value="PUBLISHED"
+            />
+            <el-option
+              label="草稿状态"
+              value="DRAFT"
+            />
           </el-select>
-          <el-button type="primary" icon="Search" @click="handleSearch">查询</el-button>
-          <el-button icon="Refresh" @click="handleReset">重置</el-button>
+          <el-button
+            type="primary"
+            icon="Search"
+            @click="handleSearch"
+          >
+            查询
+          </el-button>
+          <el-button
+            icon="Refresh"
+            @click="handleReset"
+          >
+            重置
+          </el-button>
         </div>
 
         <div class="filter-right">
-          <el-button type="warning" plain icon="List" @click="router.push('/workflow/tasks')">
+          <el-button
+            type="warning"
+            plain
+            icon="List"
+            @click="router.push('/workflow/tasks')"
+          >
             审批工作台
           </el-button>
-          <el-button type="success" icon="Plus" @click="handleCreateProcess">
+          <el-button
+            type="success"
+            icon="Plus"
+            @click="handleCreateProcess"
+          >
             新建流程
           </el-button>
         </div>
       </div>
 
       <!-- 流程表格 -->
-      <el-table :data="processList" v-loading="loading" border stripe style="width: 100%; margin-top: 14px;">
-        <el-table-column label="流程名称" min-width="220" show-overflow-tooltip>
+      <el-table
+        v-loading="loading"
+        :data="processList"
+        border
+        stripe
+        style="width: 100%; margin-top: 14px;"
+      >
+        <el-table-column
+          label="流程名称"
+          min-width="220"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
             <div class="flow-name-cell">
-              <el-icon class="flow-icon"><component :is="row.icon || 'Operation'" /></el-icon>
+              <el-icon class="flow-icon">
+                <component :is="row.icon || 'Operation'" />
+              </el-icon>
               <div>
                 <span class="flow-name-title">{{ row.process_name }}</span>
-                <div class="flow-code-sub">{{ row.process_code }}</div>
+                <div class="flow-code-sub">
+                  {{ row.process_code }}
+                </div>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="category" label="业务子系统" width="130" align="center">
+        <el-table-column
+          prop="category"
+          label="业务子系统"
+          width="130"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag :type="getCategoryTag(row.category)" size="small">
+            <el-tag
+              :type="getCategoryTag(row.category)"
+              size="small"
+            >
               {{ row.category }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column label="关联动态表单" min-width="180" show-overflow-tooltip>
+        <el-table-column
+          label="关联动态表单"
+          min-width="180"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            <span v-if="row.form_name" style="color: #409eff;">
+            <span
+              v-if="row.form_name"
+              style="color: #409eff;"
+            >
               <el-icon><Document /></el-icon> {{ row.form_name }}
             </span>
-            <span v-else style="color: #909399;">未关联表单</span>
+            <span
+              v-else
+              style="color: #909399;"
+            >未关联表单</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="version" label="版本" width="90" align="center">
+        <el-table-column
+          prop="version"
+          label="版本"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ row.version || 'V1.0' }}</el-tag>
+            <el-tag
+              size="small"
+              type="info"
+            >
+              {{ row.version || 'V1.0' }}
+            </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="status" label="发布状态" width="120" align="center">
+        <el-table-column
+          prop="status"
+          label="发布状态"
+          width="120"
+          align="center"
+        >
           <template #default="{ row }">
             <el-switch
               :model-value="row.status === 'PUBLISHED'"
@@ -146,11 +273,27 @@
           </template>
         </el-table-column>
 
-        <el-table-column prop="updated_at" label="最后更新时间" width="165" align="center" />
+        <el-table-column
+          prop="updated_at"
+          label="最后更新时间"
+          width="165"
+          align="center"
+        />
 
-        <el-table-column label="操作" width="260" fixed="right" align="center">
+        <el-table-column
+          label="操作"
+          width="260"
+          fixed="right"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-button size="small" type="primary" link icon="Edit" @click="handleDesignProcess(row)">
+            <el-button
+              size="small"
+              type="primary"
+              link
+              icon="Edit"
+              @click="handleDesignProcess(row)"
+            >
               设计流程
             </el-button>
             <el-button
@@ -163,10 +306,22 @@
             >
               发起申请
             </el-button>
-            <el-button size="small" type="info" link icon="CopyDocument" @click="handleDuplicate(row)">
+            <el-button
+              size="small"
+              type="info"
+              link
+              icon="CopyDocument"
+              @click="handleDuplicate(row)"
+            >
               复制
             </el-button>
-            <el-button size="small" type="danger" link icon="Delete" @click="handleDeleteProcess(row)">
+            <el-button
+              size="small"
+              type="danger"
+              link
+              icon="Delete"
+              @click="handleDeleteProcess(row)"
+            >
               删除
             </el-button>
           </template>
@@ -195,27 +350,54 @@
       top="6vh"
       append-to-body
     >
-      <el-form label-position="top" size="default">
-        <el-form-item label="审批单标题" required>
-          <el-input v-model="startFormTitle" placeholder="请输入自定义审批标题，留空则自动生成" />
+      <el-form
+        label-position="top"
+        size="default"
+      >
+        <el-form-item
+          label="审批单标题"
+          required
+        >
+          <el-input
+            v-model="startFormTitle"
+            placeholder="请输入自定义审批标题，留空则自动生成"
+          />
         </el-form-item>
 
         <!-- 嵌入关联动态表单引擎 -->
-        <div v-if="startFormSchema" class="dynamic-form-embed-card">
+        <div
+          v-if="startFormSchema"
+          class="dynamic-form-embed-card"
+        >
           <DynamicForm
             ref="dynamicFormRef"
             v-model="startFormData"
             :schema="startFormSchema"
           />
         </div>
-        <div v-else class="no-form-alert">
-          <el-alert title="该流程未关联动态表单，将直接发起无表单审批" type="info" :closable="false" show-icon />
+        <div
+          v-else
+          class="no-form-alert"
+        >
+          <el-alert
+            title="该流程未关联动态表单，将直接发起无表单审批"
+            type="info"
+            :closable="false"
+            show-icon
+          />
         </div>
       </el-form>
 
       <template #footer>
-        <el-button @click="startModalVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" icon="Promotion" @click="handleSubmitStart">
+        <el-button @click="startModalVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="submitting"
+          icon="Promotion"
+          @click="handleSubmitStart"
+        >
           立即提交并流转
         </el-button>
       </template>

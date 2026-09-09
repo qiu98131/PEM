@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.models.base import BaseModel
@@ -9,8 +9,8 @@ class User(BaseModel):
 
     username = Column(String(50), unique=True, index=True, nullable=False, comment="工号/账号")
     name = Column(String(50), nullable=False, comment="姓名")
-    organize_id = Column(Integer, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), nullable=True, index=True, comment="所属部门ID")
-    position_id = Column(Integer, ForeignKey("mm_base_position.id", ondelete="SET NULL"), nullable=True, index=True, comment="所属岗位ID")
+    organize_id = Column(BigInteger, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), nullable=True, index=True, comment="所属部门ID")
+    position_id = Column(BigInteger, ForeignKey("mm_base_position.id", ondelete="SET NULL"), nullable=True, index=True, comment="所属岗位ID")
 
     dingtalk_userid = Column(String(100), unique=True, index=True, nullable=True, comment="钉钉UserID")
     dingtalk_unionid = Column(String(100), nullable=True, comment="钉钉UnionID")

@@ -3,16 +3,33 @@
     <!-- 1. 顶部主导航栏 (JNPF 风格) -->
     <div class="jnpf-header">
       <div class="header-left">
-        <el-button icon="ArrowLeft" circle @click="handleBack" title="返回列表" />
+        <el-button
+          icon="ArrowLeft"
+          circle
+          title="返回列表"
+          @click="handleBack"
+        />
         <div class="flow-brand-info">
           <span class="jnpf-logo-badge">JNPF</span>
-          <span class="flow-name-input" :title="currentProcess.process_name">
+          <span
+            class="flow-name-input"
+            :title="currentProcess.process_name"
+          >
             {{ currentProcess.process_name || '自定义流程' }}
           </span>
-          <el-tag size="small" type="primary" effect="plain" class="version-tag">
+          <el-tag
+            size="small"
+            type="primary"
+            effect="plain"
+            class="version-tag"
+          >
             ● 流程版本{{ currentProcess.version || 'V2.0' }}
           </el-tag>
-          <el-tag size="small" :type="currentProcess.status === 'PUBLISHED' ? 'success' : 'info'" style="margin-left: 6px;">
+          <el-tag
+            size="small"
+            :type="currentProcess.status === 'PUBLISHED' ? 'success' : 'info'"
+            style="margin-left: 6px;"
+          >
             {{ currentProcess.status === 'PUBLISHED' ? '已发布' : '草稿' }}
           </el-tag>
         </div>
@@ -39,81 +56,148 @@
       <!-- 右侧操作按钮组 -->
       <div class="header-right-actions">
         <!-- 载入预置模板下拉 -->
-        <el-dropdown trigger="click" @command="handleLoadPreset">
-          <el-button size="default" icon="FolderOpened">
-            载入工业模板 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+        <el-dropdown
+          trigger="click"
+          @command="handleLoadPreset"
+        >
+          <el-button
+            size="default"
+            icon="FolderOpened"
+          >
+            载入工业模板 <el-icon class="el-icon--right">
+              <ArrowDown />
+            </el-icon>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item v-for="(tpl, idx) in presetTemplates" :key="tpl.process_code" :command="tpl">
-                <el-icon><Cpu v-if="idx===0"/><Share v-else-if="idx===1"/><WarningFilled v-else/></el-icon>
+              <el-dropdown-item
+                v-for="(tpl, idx) in presetTemplates"
+                :key="tpl.process_code"
+                :command="tpl"
+              >
+                <el-icon><Cpu v-if="idx===0" /><Share v-else-if="idx===1" /><WarningFilled v-else /></el-icon>
                 {{ tpl.process_name }} ({{ tpl.category }})
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
 
-        <el-button size="default" icon="Delete" @click="handleClearCanvas">清空画布</el-button>
-        <el-button size="default" icon="Document" :loading="saving" @click="handleSave(false)">保存</el-button>
-        <el-button size="default" type="primary" icon="Promotion" :loading="saving" @click="handleSave(true)">
+        <el-button
+          size="default"
+          icon="Delete"
+          @click="handleClearCanvas"
+        >
+          清空画布
+        </el-button>
+        <el-button
+          size="default"
+          icon="Document"
+          :loading="saving"
+          @click="handleSave(false)"
+        >
+          保存
+        </el-button>
+        <el-button
+          size="default"
+          type="primary"
+          icon="Promotion"
+          :loading="saving"
+          @click="handleSave(true)"
+        >
           发布
         </el-button>
-        <el-button size="default" @click="handleBack">关闭</el-button>
+        <el-button
+          size="default"
+          @click="handleBack"
+        >
+          关闭
+        </el-button>
       </div>
     </div>
 
     <!-- 2. 流程建模主视口 (Flow Modeling Canvas) -->
-    <div class="jnpf-body" v-show="currentMode === 'designer'">
+    <div
+      v-show="currentMode === 'designer'"
+      class="jnpf-body"
+    >
       <!-- 左上角浮动节点工具栏 (JNPF Floating Palette) -->
       <div class="floating-palette-bar">
         <div
           class="palette-tool-item"
           :class="{ active: currentTool === 'select' }"
-          @click="currentTool = 'select'"
           title="选择模式 (移动与框选)"
+          @click="currentTool = 'select'"
         >
           <el-icon><Pointer /></el-icon>
         </div>
         <div
           class="palette-tool-item"
           :class="{ active: currentTool === 'pan' }"
-          @click="currentTool = 'pan'"
           title="抓手模式 (拖动画布)"
+          @click="currentTool = 'pan'"
         >
           <el-icon><Rank /></el-icon>
         </div>
-        <div class="palette-divider"></div>
+        <div class="palette-divider" />
 
         <!-- 节点快速创建按钮 -->
-        <div class="palette-tool-item node-tool start-tool" @click="createNodeAtCenter('START')" title="添加发起节点">
+        <div
+          class="palette-tool-item node-tool start-tool"
+          title="添加发起节点"
+          @click="createNodeAtCenter('START')"
+        >
           <el-icon><VideoPlay /></el-icon>
         </div>
-        <div class="palette-tool-item node-tool approver-tool" @click="createNodeAtCenter('APPROVER')" title="添加审批节点">
+        <div
+          class="palette-tool-item node-tool approver-tool"
+          title="添加审批节点"
+          @click="createNodeAtCenter('APPROVER')"
+        >
           <el-icon><UserFilled /></el-icon>
         </div>
-        <div class="palette-tool-item node-tool handler-tool" @click="createNodeAtCenter('HANDLER')" title="添加办理节点">
+        <div
+          class="palette-tool-item node-tool handler-tool"
+          title="添加办理节点"
+          @click="createNodeAtCenter('HANDLER')"
+        >
           <el-icon><Avatar /></el-icon>
         </div>
-        <div class="palette-tool-item node-tool subflow-tool" @click="createNodeAtCenter('SUBFLOW')" title="添加子流程节点">
+        <div
+          class="palette-tool-item node-tool subflow-tool"
+          title="添加子流程节点"
+          @click="createNodeAtCenter('SUBFLOW')"
+        >
           <el-icon><Share /></el-icon>
         </div>
-        <div class="palette-tool-item node-tool decision-tool" @click="createNodeAtCenter('DECISION')" title="添加决策判定节点">
+        <div
+          class="palette-tool-item node-tool decision-tool"
+          title="添加决策判定节点"
+          @click="createNodeAtCenter('DECISION')"
+        >
           <el-icon><Filter /></el-icon>
         </div>
-        <div class="palette-tool-item node-tool notifier-tool" @click="createNodeAtCenter('NOTIFIER')" title="添加抄送节点">
+        <div
+          class="palette-tool-item node-tool notifier-tool"
+          title="添加抄送节点"
+          @click="createNodeAtCenter('NOTIFIER')"
+        >
           <el-icon><Message /></el-icon>
         </div>
-        <div class="palette-tool-item node-tool end-tool" @click="createNodeAtCenter('END')" title="添加结束节点">
+        <div
+          class="palette-tool-item node-tool end-tool"
+          title="添加结束节点"
+          @click="createNodeAtCenter('END')"
+        >
           <el-icon><CircleCheckFilled /></el-icon>
         </div>
-        <div class="palette-divider"></div>
+        <div class="palette-divider" />
 
         <!-- 连线/划线工具 -->
         <div
           class="palette-tool-item line-tool"
           :class="{ active: currentTool === 'link' }"
-          @click="toggleLinkMode"
           title="划线模式 (点击开启后拖拽任意蓝色节点连线)"
+          @click="toggleLinkMode"
         >
           <el-icon><Connection /></el-icon>
         </div>
@@ -121,20 +205,67 @@
 
       <!-- 顶部居中画布缩放与辅助控制条 (Floating Canvas Controls) -->
       <div class="canvas-top-controls">
-        <div class="ctrl-btn" @click="handleUndo" title="撤销 (Ctrl+Z)"><el-icon><Back /></el-icon></div>
-        <div class="ctrl-btn" @click="handleRedo" title="重做 (Ctrl+Y)"><el-icon><Right /></el-icon></div>
-        <div class="ctrl-divider"></div>
-        <div class="ctrl-btn" @click="autoLayoutHoriz" title="自动横向排版 (自左向右)"><el-icon><Histogram /></el-icon></div>
-        <div class="ctrl-btn" @click="autoLayoutVert" title="自动纵向排版 (自上向下，连线自适应竖直)"><el-icon><Sort /></el-icon></div>
-        <div class="ctrl-divider"></div>
+        <div
+          class="ctrl-btn"
+          title="撤销 (Ctrl+Z)"
+          @click="handleUndo"
+        >
+          <el-icon><Back /></el-icon>
+        </div>
+        <div
+          class="ctrl-btn"
+          title="重做 (Ctrl+Y)"
+          @click="handleRedo"
+        >
+          <el-icon><Right /></el-icon>
+        </div>
+        <div class="ctrl-divider" />
+        <div
+          class="ctrl-btn"
+          title="自动横向排版 (自左向右)"
+          @click="autoLayoutHoriz"
+        >
+          <el-icon><Histogram /></el-icon>
+        </div>
+        <div
+          class="ctrl-btn"
+          title="自动纵向排版 (自上向下，连线自适应竖直)"
+          @click="autoLayoutVert"
+        >
+          <el-icon><Sort /></el-icon>
+        </div>
+        <div class="ctrl-divider" />
         <div class="zoom-dropdown">
           <span>{{ Math.round(zoomScale * 100) }}%</span>
         </div>
-        <div class="ctrl-btn" @click="zoomScale = Math.max(0.4, zoomScale - 0.1)" title="缩小"><el-icon><ZoomOut /></el-icon></div>
-        <div class="ctrl-btn" @click="zoomScale = Math.min(2.0, zoomScale + 0.1)" title="放大"><el-icon><ZoomIn /></el-icon></div>
-        <div class="ctrl-btn" @click="resetViewport" title="自适应画布居中"><el-icon><Aim /></el-icon></div>
-        <div class="ctrl-divider"></div>
-        <div class="ctrl-btn" :class="{ active: showGrid }" @click="showGrid = !showGrid" title="切换点阵网格">
+        <div
+          class="ctrl-btn"
+          title="缩小"
+          @click="zoomScale = Math.max(0.4, zoomScale - 0.1)"
+        >
+          <el-icon><ZoomOut /></el-icon>
+        </div>
+        <div
+          class="ctrl-btn"
+          title="放大"
+          @click="zoomScale = Math.min(2.0, zoomScale + 0.1)"
+        >
+          <el-icon><ZoomIn /></el-icon>
+        </div>
+        <div
+          class="ctrl-btn"
+          title="自适应画布居中"
+          @click="resetViewport"
+        >
+          <el-icon><Aim /></el-icon>
+        </div>
+        <div class="ctrl-divider" />
+        <div
+          class="ctrl-btn"
+          :class="{ active: showGrid }"
+          title="切换点阵网格"
+          @click="showGrid = !showGrid"
+        >
           <el-icon><Grid /></el-icon>
         </div>
       </div>
@@ -175,7 +306,10 @@
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#8c939d" />
+                <path
+                  d="M 0 1.5 L 8 5 L 0 8.5 z"
+                  fill="#8c939d"
+                />
               </marker>
               <!-- 激活/悬停高亮蓝色箭头 -->
               <marker
@@ -187,7 +321,10 @@
                 markerHeight="6"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#409eff" />
+                <path
+                  d="M 0 1.5 L 8 5 L 0 8.5 z"
+                  fill="#409eff"
+                />
               </marker>
             </defs>
 
@@ -248,13 +385,20 @@
               @click.stop="handleSelectLine(line)"
             >
               <!-- 连线说明标签 -->
-              <span v-if="line.label" class="badge-label" :title="line.label">
+              <span
+                v-if="line.label"
+                class="badge-label"
+                :title="line.label"
+              >
                 {{ line.label }}
               </span>
 
               <!-- 仅在 Hover 或 选中 时，才展示删除 ✕ 按钮 -->
               <template v-if="activeLine?.id === line.id || hoveredLineId === line.id">
-                <span v-if="!line.label" class="badge-label-empty">连线</span>
+                <span
+                  v-if="!line.label"
+                  class="badge-label-empty"
+                >连线</span>
                 <div
                   class="badge-btn delete-btn"
                   title="删除此连线 (或按 Delete 键)"
@@ -276,7 +420,7 @@
                 }"
                 title="起点端点 (按住拖拽可吸附至新源节点)"
                 @mousedown.stop="handleGreenHandleMouseDown($event, activeLine, 'start')"
-              ></div>
+              />
 
               <!-- 终点端绿色吸附控制点 (带箭头端) -->
               <div
@@ -287,7 +431,7 @@
                 }"
                 title="终点端点 (按住拖拽可吸附至新目标节点)"
                 @mousedown.stop="handleGreenHandleMouseDown($event, activeLine, 'end')"
-              ></div>
+              />
             </template>
           </div>
 
@@ -308,7 +452,9 @@
             >
               <!-- 节点头部 -->
               <div class="node-header-bar">
-                <el-icon class="node-icon"><component :is="getNodeIcon(node.type)" /></el-icon>
+                <el-icon class="node-icon">
+                  <component :is="getNodeIcon(node.type)" />
+                </el-icon>
                 <span class="node-title">{{ node.name }}</span>
               </div>
 
@@ -323,25 +469,25 @@
                 title="顶部连接点 (点击/按住拖拽连线)"
                 @mousedown.stop="handlePortMouseDown($event, node, 'top')"
                 @mouseup.stop="handlePortMouseUp($event, node, 'top')"
-              ></div>
+              />
               <div
                 class="port-dot port-right"
                 title="右侧连接点 (点击/按住拖拽连线)"
                 @mousedown.stop="handlePortMouseDown($event, node, 'right')"
                 @mouseup.stop="handlePortMouseUp($event, node, 'right')"
-              ></div>
+              />
               <div
                 class="port-dot port-bottom"
                 title="底部连接点 (纵向流转按住拖拽连线)"
                 @mousedown.stop="handlePortMouseDown($event, node, 'bottom')"
                 @mouseup.stop="handlePortMouseUp($event, node, 'bottom')"
-              ></div>
+              />
               <div
                 class="port-dot port-left"
                 title="左侧连接点 (点击/按住拖拽连线)"
                 @mousedown.stop="handlePortMouseDown($event, node, 'left')"
                 @mouseup.stop="handlePortMouseUp($event, node, 'left')"
-              ></div>
+              />
 
               <!-- 选中节点时的 JNPF 经典悬浮快捷操作菜单 -->
               <div
@@ -349,29 +495,63 @@
                 class="node-context-menu"
                 @click.stop
               >
-                <div class="menu-item" @click="quickAppendNode('APPROVER')">
-                  <el-icon class="color-blue"><UserFilled /></el-icon> 审批节点
+                <div
+                  class="menu-item"
+                  @click="quickAppendNode('APPROVER')"
+                >
+                  <el-icon class="color-blue">
+                    <UserFilled />
+                  </el-icon> 审批节点
                 </div>
-                <div class="menu-item" @click="quickAppendNode('HANDLER')">
-                  <el-icon class="color-orange"><Avatar /></el-icon> 办理节点
+                <div
+                  class="menu-item"
+                  @click="quickAppendNode('HANDLER')"
+                >
+                  <el-icon class="color-orange">
+                    <Avatar />
+                  </el-icon> 办理节点
                 </div>
-                <div class="menu-item" @click="quickAppendNode('DECISION')">
-                  <el-icon class="color-pink"><Filter /></el-icon> 决策判定
+                <div
+                  class="menu-item"
+                  @click="quickAppendNode('DECISION')"
+                >
+                  <el-icon class="color-pink">
+                    <Filter />
+                  </el-icon> 决策判定
                 </div>
-                <div class="menu-item" @click="quickAppendNode('NOTIFIER')">
-                  <el-icon class="color-green"><Message /></el-icon> 抄送节点
+                <div
+                  class="menu-item"
+                  @click="quickAppendNode('NOTIFIER')"
+                >
+                  <el-icon class="color-green">
+                    <Message />
+                  </el-icon> 抄送节点
                 </div>
-                <div class="menu-item" @click="quickAppendNode('END')">
-                  <el-icon class="color-gray"><CircleCheckFilled /></el-icon> 流程结束
+                <div
+                  class="menu-item"
+                  @click="quickAppendNode('END')"
+                >
+                  <el-icon class="color-gray">
+                    <CircleCheckFilled />
+                  </el-icon> 流程结束
                 </div>
-                <div class="menu-divider"></div>
-                <div class="menu-item" @click="startLinkingFromNode(node, 'bottom')">
+                <div class="menu-divider" />
+                <div
+                  class="menu-item"
+                  @click="startLinkingFromNode(node, 'bottom')"
+                >
                   <el-icon><Connection /></el-icon> 从此处划线
                 </div>
-                <div class="menu-item" @click="handleDuplicateNode(node)">
+                <div
+                  class="menu-item"
+                  @click="handleDuplicateNode(node)"
+                >
                   <el-icon><CopyDocument /></el-icon> 复制节点
                 </div>
-                <div class="menu-item text-danger" @click="handleDeleteNode(node)">
+                <div
+                  class="menu-item text-danger"
+                  @click="handleDeleteNode(node)"
+                >
                   <el-icon><Delete /></el-icon> 删除节点
                 </div>
               </div>
@@ -382,33 +562,74 @@
 
       <!-- 右侧 JNPF 6 大属性配置面板 (Right Property Drawer) -->
       <div class="jnpf-property-panel">
-        <div class="property-panel-header" v-if="activeNode">
+        <div
+          v-if="activeNode"
+          class="property-panel-header"
+        >
           <div class="panel-node-title">
-            <el-input v-model="activeNode.name" size="small" class="node-name-input" placeholder="节点名称" />
+            <el-input
+              v-model="activeNode.name"
+              size="small"
+              class="node-name-input"
+              placeholder="节点名称"
+            />
           </div>
-          <div class="panel-node-code">编码: {{ activeNode.id }}</div>
+          <div class="panel-node-code">
+            编码: {{ activeNode.id }}
+          </div>
         </div>
 
-        <el-tabs v-model="propertyTab" class="jnpf-property-tabs">
+        <el-tabs
+          v-model="propertyTab"
+          class="jnpf-property-tabs"
+        >
           <!-- Tab 1: 基础信息 -->
-          <el-tab-pane label="基础信息" name="basic">
+          <el-tab-pane
+            label="基础信息"
+            name="basic"
+          >
             <el-scrollbar>
-              <div class="tab-pane-container" v-if="activeNode">
+              <div
+                v-if="activeNode"
+                class="tab-pane-container"
+              >
                 <!-- 审批人设置 -->
-                <div class="property-section" v-if="activeNode.type === 'APPROVER' || activeNode.type === 'HANDLER'">
-                  <div class="section-heading">审批人指派规则</div>
-                  <el-form label-position="top" size="small">
+                <div
+                  v-if="activeNode.type === 'APPROVER' || activeNode.type === 'HANDLER'"
+                  class="property-section"
+                >
+                  <div class="section-heading">
+                    审批人指派规则
+                  </div>
+                  <el-form
+                    label-position="top"
+                    size="small"
+                  >
                     <el-form-item>
-                      <el-radio-group v-model="activeNode.properties.approverType" class="vertical-radio-group">
-                        <el-radio label="INITIATOR">发起者本人</el-radio>
-                        <el-radio label="USER">指定企业在册成员</el-radio>
-                        <el-radio label="ROLE">指定系统业务角色</el-radio>
-                        <el-radio label="LEADER">上级责任人 (直属部门主管)</el-radio>
+                      <el-radio-group
+                        v-model="activeNode.properties.approverType"
+                        class="vertical-radio-group"
+                      >
+                        <el-radio label="INITIATOR">
+                          发起者本人
+                        </el-radio>
+                        <el-radio label="USER">
+                          指定企业在册成员
+                        </el-radio>
+                        <el-radio label="ROLE">
+                          指定系统业务角色
+                        </el-radio>
+                        <el-radio label="LEADER">
+                          上级责任人 (直属部门主管)
+                        </el-radio>
                       </el-radio-group>
                     </el-form-item>
 
                     <!-- 指定成员 -->
-                    <el-form-item v-if="activeNode.properties.approverType === 'USER'" label="已选审批员工">
+                    <el-form-item
+                      v-if="activeNode.properties.approverType === 'USER'"
+                      label="已选审批员工"
+                    >
                       <div class="approver-tags-box">
                         <el-tag
                           v-for="u in activeNode.properties.selectedUsers || []"
@@ -419,109 +640,244 @@
                         >
                           {{ u.name }}
                         </el-tag>
-                        <el-button size="small" type="primary" plain icon="Plus" @click="userSelectVisible = true">
+                        <el-button
+                          size="small"
+                          type="primary"
+                          plain
+                          icon="Plus"
+                          @click="userSelectVisible = true"
+                        >
                           选择员工
                         </el-button>
                       </div>
                     </el-form-item>
 
                     <!-- 指定业务角色 -->
-                    <el-form-item v-if="activeNode.properties.approverType === 'ROLE'" label="选择目标角色">
-                      <el-select v-model="activeNode.properties.roleCode" style="width: 100%;">
-                        <el-option label="超级管理员 (ADMIN)" value="ADMIN" />
-                        <el-option label="研发责任工程师 (ENGINEER)" value="ENGINEER" />
-                        <el-option label="车间班组长/操作工 (OPERATOR)" value="OPERATOR" />
-                        <el-option label="质量检验工程师 (QC)" value="QC" />
-                        <el-option label="生产计划与销售主管 (SALES)" value="SALES" />
+                    <el-form-item
+                      v-if="activeNode.properties.approverType === 'ROLE'"
+                      label="选择目标角色"
+                    >
+                      <el-select
+                        v-model="activeNode.properties.roleCode"
+                        style="width: 100%;"
+                      >
+                        <el-option
+                          label="超级管理员 (ADMIN)"
+                          value="ADMIN"
+                        />
+                        <el-option
+                          label="研发责任工程师 (ENGINEER)"
+                          value="ENGINEER"
+                        />
+                        <el-option
+                          label="车间班组长/操作工 (OPERATOR)"
+                          value="OPERATOR"
+                        />
+                        <el-option
+                          label="质量检验工程师 (QC)"
+                          value="QC"
+                        />
+                        <el-option
+                          label="生产计划与销售主管 (SALES)"
+                          value="SALES"
+                        />
                       </el-select>
                     </el-form-item>
 
                     <!-- 审批方式 -->
                     <el-form-item label="审批方式">
-                      <el-radio-group v-model="activeNode.properties.approvalMode" class="vertical-radio-group">
-                        <el-radio label="ANY">或签 (一名审批人同意或拒绝即可)</el-radio>
-                        <el-radio label="ALL">会签 (所有审批人同意，流程通过)</el-radio>
-                        <el-radio label="SEQ">依次审批 (按指定人员顺序依次审批)</el-radio>
+                      <el-radio-group
+                        v-model="activeNode.properties.approvalMode"
+                        class="vertical-radio-group"
+                      >
+                        <el-radio label="ANY">
+                          或签 (一名审批人同意或拒绝即可)
+                        </el-radio>
+                        <el-radio label="ALL">
+                          会签 (所有审批人同意，流程通过)
+                        </el-radio>
+                        <el-radio label="SEQ">
+                          依次审批 (按指定人员顺序依次审批)
+                        </el-radio>
                       </el-radio-group>
                     </el-form-item>
 
                     <!-- 审批意见与签名 -->
                     <el-form-item label="审批意见与签批控制">
                       <div class="checkbox-col">
-                        <el-checkbox v-model="activeNode.properties.enableComment">启用审批意见输入</el-checkbox>
-                        <el-checkbox v-model="activeNode.properties.commentRequired">审批意见设为必填</el-checkbox>
-                        <el-checkbox v-model="activeNode.properties.enableSignature">启用电子手写签名</el-checkbox>
+                        <el-checkbox v-model="activeNode.properties.enableComment">
+                          启用审批意见输入
+                        </el-checkbox>
+                        <el-checkbox v-model="activeNode.properties.commentRequired">
+                          审批意见设为必填
+                        </el-checkbox>
+                        <el-checkbox v-model="activeNode.properties.enableSignature">
+                          启用电子手写签名
+                        </el-checkbox>
                       </div>
                     </el-form-item>
                   </el-form>
                 </div>
 
                 <!-- 决策节点条件设置 -->
-                <div class="property-section" v-else-if="activeNode.type === 'DECISION'">
-                  <div class="section-heading">决策判定说明</div>
+                <div
+                  v-else-if="activeNode.type === 'DECISION'"
+                  class="property-section"
+                >
+                  <div class="section-heading">
+                    决策判定说明
+                  </div>
                   <div style="font-size: 12px; color: #606266;">
                     决策节点根据连线上的条件规则进行智能分流。请在画布中点击由该节点引出的连线即可配置具体判定表达式。
                   </div>
                 </div>
 
                 <!-- 发起节点设置 -->
-                <div class="property-section" v-else-if="activeNode.type === 'START'">
-                  <div class="section-heading">发起权限</div>
-                  <el-radio-group v-model="activeNode.properties.initiatorType" size="small">
-                    <el-radio label="ALL">全员在册员工</el-radio>
-                    <el-radio label="ROLE">指定角色权限</el-radio>
+                <div
+                  v-else-if="activeNode.type === 'START'"
+                  class="property-section"
+                >
+                  <div class="section-heading">
+                    发起权限
+                  </div>
+                  <el-radio-group
+                    v-model="activeNode.properties.initiatorType"
+                    size="small"
+                  >
+                    <el-radio label="ALL">
+                      全员在册员工
+                    </el-radio>
+                    <el-radio label="ROLE">
+                      指定角色权限
+                    </el-radio>
                   </el-radio-group>
                 </div>
 
                 <!-- 抄送设置 -->
                 <div class="property-section">
-                  <div class="section-heading">抄送设置 (通知)</div>
-                  <el-button size="small" type="primary" plain icon="Plus" @click="userSelectVisible = true">
+                  <div class="section-heading">
+                    抄送设置 (通知)
+                  </div>
+                  <el-button
+                    size="small"
+                    type="primary"
+                    plain
+                    icon="Plus"
+                    @click="userSelectVisible = true"
+                  >
                     + 添加抄送人
                   </el-button>
                 </div>
               </div>
 
               <!-- 连线属性设置 (当选中连线时) -->
-              <div class="tab-pane-container" v-else-if="activeLine">
+              <div
+                v-else-if="activeLine"
+                class="tab-pane-container"
+              >
                 <div class="property-section">
-                  <div class="section-heading">连线流转与方向配置</div>
-                  <el-form label-position="top" size="small">
+                  <div class="section-heading">
+                    连线流转与方向配置
+                  </div>
+                  <el-form
+                    label-position="top"
+                    size="small"
+                  >
                     <el-form-item label="连线说明文本 (如：试验压力≥70MPa)">
-                      <el-input v-model="activeLine.label" placeholder="输入连线标签" />
+                      <el-input
+                        v-model="activeLine.label"
+                        placeholder="输入连线标签"
+                      />
                     </el-form-item>
 
                     <el-form-item label="连线端口方向 (自动或指定)">
                       <div style="display: flex; gap: 8px;">
-                        <el-select v-model="activeLine.fromPort" placeholder="起点端口" style="width: 50%;">
-                          <el-option label="自动最佳" value="auto" />
-                          <el-option label="底部 (纵向)" value="bottom" />
-                          <el-option label="右侧 (横向)" value="right" />
-                          <el-option label="顶部" value="top" />
-                          <el-option label="左侧" value="left" />
+                        <el-select
+                          v-model="activeLine.fromPort"
+                          placeholder="起点端口"
+                          style="width: 50%;"
+                        >
+                          <el-option
+                            label="自动最佳"
+                            value="auto"
+                          />
+                          <el-option
+                            label="底部 (纵向)"
+                            value="bottom"
+                          />
+                          <el-option
+                            label="右侧 (横向)"
+                            value="right"
+                          />
+                          <el-option
+                            label="顶部"
+                            value="top"
+                          />
+                          <el-option
+                            label="左侧"
+                            value="left"
+                          />
                         </el-select>
-                        <el-select v-model="activeLine.toPort" placeholder="终点端口" style="width: 50%;">
-                          <el-option label="自动最佳" value="auto" />
-                          <el-option label="顶部 (纵向)" value="top" />
-                          <el-option label="左侧 (横向)" value="left" />
-                          <el-option label="底部" value="bottom" />
-                          <el-option label="右侧" value="right" />
+                        <el-select
+                          v-model="activeLine.toPort"
+                          placeholder="终点端口"
+                          style="width: 50%;"
+                        >
+                          <el-option
+                            label="自动最佳"
+                            value="auto"
+                          />
+                          <el-option
+                            label="顶部 (纵向)"
+                            value="top"
+                          />
+                          <el-option
+                            label="左侧 (横向)"
+                            value="left"
+                          />
+                          <el-option
+                            label="底部"
+                            value="bottom"
+                          />
+                          <el-option
+                            label="右侧"
+                            value="right"
+                          />
                         </el-select>
                       </div>
                     </el-form-item>
 
                     <el-form-item label="是否为默认兜底分支">
-                      <el-switch v-model="activeLine.isDefault" active-text="默认分支 (未命中其他规则时走此流向)" />
+                      <el-switch
+                        v-model="activeLine.isDefault"
+                        active-text="默认分支 (未命中其他规则时走此流向)"
+                      />
                     </el-form-item>
 
                     <template v-if="!activeLine.isDefault">
                       <div class="cond-rules-wrapper">
                         <div class="cond-head">
                           <span>字段逻辑判定规则</span>
-                          <el-button type="primary" link size="small" icon="Plus" @click="addLineCondition">增加条件</el-button>
+                          <el-button
+                            type="primary"
+                            link
+                            size="small"
+                            icon="Plus"
+                            @click="addLineCondition"
+                          >
+                            增加条件
+                          </el-button>
                         </div>
-                        <div v-for="(cond, cIdx) in activeLine.conditions || []" :key="cIdx" class="cond-item-row">
-                          <el-select v-model="cond.field" placeholder="表单字段" style="width: 38%;">
+                        <div
+                          v-for="(cond, cIdx) in activeLine.conditions || []"
+                          :key="cIdx"
+                          class="cond-item-row"
+                        >
+                          <el-select
+                            v-model="cond.field"
+                            placeholder="表单字段"
+                            style="width: 38%;"
+                          >
                             <el-option
                               v-for="f in boundFormFields"
                               :key="f.field"
@@ -529,46 +885,109 @@
                               :value="f.field"
                             />
                           </el-select>
-                          <el-select v-model="cond.operator" placeholder="操作符" style="width: 28%;">
-                            <el-option label="≥" value=">=" />
-                            <el-option label="≤" value="<=" />
-                            <el-option label=">" value=">" />
-                            <el-option label="<" value="<" />
-                            <el-option label="=" value="==" />
-                            <el-option label="≠" value="!=" />
-                            <el-option label="包含" value="contains" />
+                          <el-select
+                            v-model="cond.operator"
+                            placeholder="操作符"
+                            style="width: 28%;"
+                          >
+                            <el-option
+                              label="≥"
+                              value=">="
+                            />
+                            <el-option
+                              label="≤"
+                              value="<="
+                            />
+                            <el-option
+                              label=">"
+                              value=">"
+                            />
+                            <el-option
+                              label="<"
+                              value="<"
+                            />
+                            <el-option
+                              label="="
+                              value="=="
+                            />
+                            <el-option
+                              label="≠"
+                              value="!="
+                            />
+                            <el-option
+                              label="包含"
+                              value="contains"
+                            />
                           </el-select>
-                          <el-input v-model="cond.value" placeholder="目标值" style="width: 28%;" />
-                          <el-button icon="Close" circle size="small" type="danger" link @click="removeLineCondition(cIdx)" />
+                          <el-input
+                            v-model="cond.value"
+                            placeholder="目标值"
+                            style="width: 28%;"
+                          />
+                          <el-button
+                            icon="Close"
+                            circle
+                            size="small"
+                            type="danger"
+                            link
+                            @click="removeLineCondition(cIdx)"
+                          />
                         </div>
                       </div>
                     </template>
                   </el-form>
 
                   <div style="margin-top: 16px; display: flex; gap: 8px;">
-                    <el-button type="danger" plain size="small" icon="Delete" @click="handleDeleteLineDirect(activeLine)">
+                    <el-button
+                      type="danger"
+                      plain
+                      size="small"
+                      icon="Delete"
+                      @click="handleDeleteLineDirect(activeLine)"
+                    >
                       删除此连线 (按Delete键)
                     </el-button>
                   </div>
                 </div>
               </div>
 
-              <div class="no-selection-tip" v-else>
-                <el-empty description="点击画布中的节点或连线进行属性配置" :image-size="60" />
+              <div
+                v-else
+                class="no-selection-tip"
+              >
+                <el-empty
+                  description="点击画布中的节点或连线进行属性配置"
+                  :image-size="60"
+                />
               </div>
             </el-scrollbar>
           </el-tab-pane>
 
           <!-- Tab 2: 高级设置 -->
-          <el-tab-pane label="高级设置" name="advanced">
+          <el-tab-pane
+            label="高级设置"
+            name="advanced"
+          >
             <el-scrollbar>
-              <div class="tab-pane-container" v-if="activeNode">
-                <el-form label-position="top" size="small">
+              <div
+                v-if="activeNode"
+                class="tab-pane-container"
+              >
+                <el-form
+                  label-position="top"
+                  size="small"
+                >
                   <el-form-item label="审批操作权限">
                     <div class="checkbox-col">
-                      <el-checkbox v-model="activeNode.properties.allowTransfer">允许转办给他人</el-checkbox>
-                      <el-checkbox v-model="activeNode.properties.allowReject">允许驳回流程</el-checkbox>
-                      <el-checkbox v-model="activeNode.properties.allowCancel">允许发起人撤销</el-checkbox>
+                      <el-checkbox v-model="activeNode.properties.allowTransfer">
+                        允许转办给他人
+                      </el-checkbox>
+                      <el-checkbox v-model="activeNode.properties.allowReject">
+                        允许驳回流程
+                      </el-checkbox>
+                      <el-checkbox v-model="activeNode.properties.allowCancel">
+                        允许发起人撤销
+                      </el-checkbox>
                     </div>
                   </el-form-item>
                 </el-form>
@@ -577,41 +996,89 @@
           </el-tab-pane>
 
           <!-- Tab 3: 表单权限 -->
-          <el-tab-pane label="表单权限" name="formPerm">
+          <el-tab-pane
+            label="表单权限"
+            name="formPerm"
+          >
             <el-scrollbar>
-              <div class="tab-pane-container" v-if="activeNode">
+              <div
+                v-if="activeNode"
+                class="tab-pane-container"
+              >
                 <div v-if="boundFormFields.length > 0">
-                  <el-table :data="boundFormFields" size="small" border>
-                    <el-table-column prop="label" label="字段名称" min-width="100" show-overflow-tooltip />
-                    <el-table-column label="权限" width="160" align="center">
+                  <el-table
+                    :data="boundFormFields"
+                    size="small"
+                    border
+                  >
+                    <el-table-column
+                      prop="label"
+                      label="字段名称"
+                      min-width="100"
+                      show-overflow-tooltip
+                    />
+                    <el-table-column
+                      label="权限"
+                      width="160"
+                      align="center"
+                    >
                       <template #default="{ row }">
                         <el-radio-group
                           :model-value="activeNode.properties.fieldPermissions?.[row.field] || 'READONLY'"
                           size="small"
                           @update:model-value="setFieldPerm(row.field, $event)"
                         >
-                          <el-radio-button label="READONLY">只读</el-radio-button>
-                          <el-radio-button label="EDIT">编辑</el-radio-button>
-                          <el-radio-button label="HIDDEN">隐藏</el-radio-button>
+                          <el-radio-button label="READONLY">
+                            只读
+                          </el-radio-button>
+                          <el-radio-button label="EDIT">
+                            编辑
+                          </el-radio-button>
+                          <el-radio-button label="HIDDEN">
+                            隐藏
+                          </el-radio-button>
                         </el-radio-group>
                       </template>
                     </el-table-column>
                   </el-table>
                 </div>
-                <el-empty v-else description="未关联动态表单设计" :image-size="50" />
+                <el-empty
+                  v-else
+                  description="未关联动态表单设计"
+                  :image-size="50"
+                />
               </div>
             </el-scrollbar>
           </el-tab-pane>
 
           <!-- Tab 4: 流程通知 -->
-          <el-tab-pane label="流程通知" name="notice">
+          <el-tab-pane
+            label="流程通知"
+            name="notice"
+          >
             <el-scrollbar>
-              <div class="tab-pane-container" v-if="activeNode">
-                <el-form label-position="top" size="small">
+              <div
+                v-if="activeNode"
+                class="tab-pane-container"
+              >
+                <el-form
+                  label-position="top"
+                  size="small"
+                >
                   <el-form-item label="待办到达通知渠道">
                     <div class="checkbox-col">
-                      <el-checkbox v-model="activeNode.properties.noticeStation" :checked="true">系统站内信提醒</el-checkbox>
-                      <el-checkbox v-model="activeNode.properties.noticeDingTalk" :checked="true">钉钉工作通知 (action_card 卡片双推)</el-checkbox>
+                      <el-checkbox
+                        v-model="activeNode.properties.noticeStation"
+                        :checked="true"
+                      >
+                        系统站内信提醒
+                      </el-checkbox>
+                      <el-checkbox
+                        v-model="activeNode.properties.noticeDingTalk"
+                        :checked="true"
+                      >
+                        钉钉工作通知 (action_card 卡片双推)
+                      </el-checkbox>
                     </div>
                   </el-form-item>
                 </el-form>
@@ -623,24 +1090,61 @@
     </div>
 
     <!-- 3. 流程全局设置视口 (Flow Global Settings) -->
-    <div class="jnpf-settings-view" v-show="currentMode === 'settings'">
-      <el-card shadow="never" class="settings-card">
+    <div
+      v-show="currentMode === 'settings'"
+      class="jnpf-settings-view"
+    >
+      <el-card
+        shadow="never"
+        class="settings-card"
+      >
         <template #header>
           <span style="font-weight: 600;">流程基础与全局配置</span>
         </template>
-        <el-form label-position="top" size="default" style="max-width: 680px;">
-          <el-form-item label="流程唯一编码" required>
-            <el-input v-model="currentProcess.process_code" placeholder="如 FLOW_PLM_RD_APPLY" />
+        <el-form
+          label-position="top"
+          size="default"
+          style="max-width: 680px;"
+        >
+          <el-form-item
+            label="流程唯一编码"
+            required
+          >
+            <el-input
+              v-model="currentProcess.process_code"
+              placeholder="如 FLOW_PLM_RD_APPLY"
+            />
           </el-form-item>
-          <el-form-item label="流程名称" required>
-            <el-input v-model="currentProcess.process_name" placeholder="请输入流程名称" />
+          <el-form-item
+            label="流程名称"
+            required
+          >
+            <el-input
+              v-model="currentProcess.process_name"
+              placeholder="请输入流程名称"
+            />
           </el-form-item>
           <el-form-item label="所属子系统/业务分类">
-            <el-select v-model="currentProcess.category" style="width: 100%;">
-              <el-option label="PLM 研发工程" value="PLM" />
-              <el-option label="MES 车间制造与质检" value="MES" />
-              <el-option label="ERP 计划与项目" value="ERP" />
-              <el-option label="基础平台底座 (BASE)" value="BASE" />
+            <el-select
+              v-model="currentProcess.category"
+              style="width: 100%;"
+            >
+              <el-option
+                label="PLM 研发工程"
+                value="PLM"
+              />
+              <el-option
+                label="MES 车间制造与质检"
+                value="MES"
+              />
+              <el-option
+                label="ERP 计划与项目"
+                value="ERP"
+              />
+              <el-option
+                label="基础平台底座 (BASE)"
+                value="BASE"
+              />
             </el-select>
           </el-form-item>
           <el-form-item label="关联动态业务表单">
@@ -660,7 +1164,10 @@
             </el-select>
           </el-form-item>
           <el-form-item label="流程版本号">
-            <el-input v-model="currentProcess.version" placeholder="V2.0" />
+            <el-input
+              v-model="currentProcess.version"
+              placeholder="V2.0"
+            />
           </el-form-item>
           <el-form-item label="流程功能说明">
             <el-input

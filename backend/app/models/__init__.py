@@ -1,17 +1,33 @@
 from app.models.base import BaseModel
-from app.models.bom import BOMHeader, BOMItem
+from app.models.bom import (
+    BOMHeader,
+    BOMItem,
+    SuperBOMRule,
+    VariantFeature,
+    VariantOption,
+)
 from app.models.codegen import CodegenConfig
 from app.models.data_center import BaseDataType, DataServiceApi, Dataset, DataSource, StandardField, WidgetMapping
 from app.models.dictionary import DictionaryData, DictionaryType
-from app.models.document import Document, DocumentRevision, DocumentType, ItemDocument, SecurityLevel
+from app.models.document import (
+    AnnotationType,
+    Document,
+    DocumentAnnotation,
+    DocumentRevision,
+    DocumentType,
+    ItemDocument,
+    SecurityLevel,
+)
 from app.models.ecn import (
     ECN,
     AffectedObjectType,
     ChangeAction,
     ECNAffectedItem,
+    ECNBOMRedlineItem,
     ECNChangeType,
     ECNStatus,
     ExecutionStatus,
+    RedlineAction,
     UrgencyLevel,
 )
 from app.models.form_design import FormDataRecord, FormDesign
@@ -23,6 +39,8 @@ from app.models.partner import Customer, StorageLocation, Supplier, Warehouse
 from app.models.permission import Permission, RoleDept, RolePermission
 from app.models.pressure_test import PressureTestRecord
 from app.models.project import Project
+from app.models.routing import RoutingHeader, RoutingStep, RoutingStepMaterial
+from app.models.service_kit import EquipmentAsset, ServiceKit, ServiceKitItem
 from app.models.stock_movement import StockMovement, StockMovementType
 from app.models.user import User
 from app.models.work_order import Operation, WorkOrder, WorkReport
@@ -49,8 +67,13 @@ __all__ = [
     "MaterialCategory",
     "BOMHeader",
     "BOMItem",
+    "VariantFeature",
+    "VariantOption",
+    "SuperBOMRule",
     "Document",
     "DocumentRevision",
+    "DocumentAnnotation",
+    "AnnotationType",
     "ItemDocument",
     "DocumentType",
     "SecurityLevel",
@@ -60,11 +83,13 @@ __all__ = [
     "StorageLocation",
     "ECN",
     "ECNAffectedItem",
+    "ECNBOMRedlineItem",
     "ECNStatus",
     "ECNChangeType",
     "UrgencyLevel",
     "AffectedObjectType",
     "ChangeAction",
+    "RedlineAction",
     "ExecutionStatus",
     "Project",
     "StockMovement",
@@ -84,5 +109,11 @@ __all__ = [
     "OperationLog",
     "LoginLog",
     "Message",
-    "MessageUser"
+    "MessageUser",
+    "RoutingHeader",
+    "RoutingStep",
+    "RoutingStepMaterial",
+    "ServiceKit",
+    "ServiceKitItem",
+    "EquipmentAsset",
 ]

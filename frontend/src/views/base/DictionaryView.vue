@@ -7,8 +7,12 @@
           <el-icon><Notebook /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">字典分类与类型</div>
-          <div class="stat-value">{{ totalTypes }} <span class="stat-unit">类</span></div>
+          <div class="stat-title">
+            字典分类与类型
+          </div>
+          <div class="stat-value">
+            {{ totalTypes }} <span class="stat-unit">类</span>
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -16,8 +20,12 @@
           <el-icon><Collection /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">当前字典数据项</div>
-          <div class="stat-value">{{ pagination.total }} <span class="stat-unit">条</span></div>
+          <div class="stat-title">
+            当前字典数据项
+          </div>
+          <div class="stat-value">
+            {{ pagination.total }} <span class="stat-unit">条</span>
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -25,8 +33,12 @@
           <el-icon><Select /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">当前选定字典</div>
-          <div class="stat-value selected-type-name">{{ selectedType ? selectedType.name : '全部字典项' }}</div>
+          <div class="stat-title">
+            当前选定字典
+          </div>
+          <div class="stat-value selected-type-name">
+            {{ selectedType ? selectedType.name : '全部字典项' }}
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -34,8 +46,12 @@
           <el-icon><Connection /></el-icon>
         </div>
         <div class="stat-info">
-          <div class="stat-title">全系统复用状态</div>
-          <div class="stat-value">在线动态注入</div>
+          <div class="stat-title">
+            全系统复用状态
+          </div>
+          <div class="stat-value">
+            在线动态注入
+          </div>
         </div>
       </div>
     </div>
@@ -50,11 +66,27 @@
             <span>字典分类体系</span>
           </div>
           <div class="panel-actions">
-            <el-tooltip content="新建字典类型/分类" placement="top">
-              <el-button type="primary" link icon="Plus" @click="handleCreateType" />
+            <el-tooltip
+              content="新建字典类型/分类"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                link
+                icon="Plus"
+                @click="handleCreateType"
+              />
             </el-tooltip>
-            <el-tooltip content="刷新分类树" placement="top">
-              <el-button type="primary" link icon="Refresh" @click="fetchTypeTree" />
+            <el-tooltip
+              content="刷新分类树"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                link
+                icon="Refresh"
+                @click="fetchTypeTree"
+              />
             </el-tooltip>
           </div>
         </div>
@@ -69,7 +101,10 @@
           />
         </div>
 
-        <div class="tree-content" v-loading="treeLoading">
+        <div
+          v-loading="treeLoading"
+          class="tree-content"
+        >
           <el-tree
             ref="typeTreeRef"
             :data="typeTreeData"
@@ -82,22 +117,51 @@
             @node-click="handleNodeClick"
           >
             <template #default="{ node, data }">
-              <div class="custom-tree-node" :class="{ 'is-active': selectedType && selectedType.id === data.id }">
+              <div
+                class="custom-tree-node"
+                :class="{ 'is-active': selectedType && selectedType.id === data.id }"
+              >
                 <span class="node-label">
-                  <el-icon class="node-icon" v-if="data.parent_id === null"><FolderOpened /></el-icon>
-                  <el-icon class="node-icon" v-else><Document /></el-icon>
+                  <el-icon
+                    v-if="data.parent_id === null"
+                    class="node-icon"
+                  ><FolderOpened /></el-icon>
+                  <el-icon
+                    v-else
+                    class="node-icon"
+                  ><Document /></el-icon>
                   <span class="text">{{ data.name }}</span>
                   <span class="node-code">({{ data.code }})</span>
                 </span>
-                <span class="node-badge" v-if="data.item_count > 0">{{ data.item_count }}</span>
-                <span class="node-actions" @click.stop>
-                  <el-dropdown trigger="click" @command="(cmd: string) => handleTypeCommand(cmd, data)">
+                <span
+                  v-if="data.item_count > 0"
+                  class="node-badge"
+                >{{ data.item_count }}</span>
+                <span
+                  class="node-actions"
+                  @click.stop
+                >
+                  <el-dropdown
+                    trigger="click"
+                    @command="(cmd: string) => handleTypeCommand(cmd, data)"
+                  >
                     <el-icon class="more-icon"><MoreFilled /></el-icon>
                     <template #dropdown>
                       <el-dropdown-menu>
-                        <el-dropdown-item command="create_sub" icon="Plus">添加子分类/类型</el-dropdown-item>
-                        <el-dropdown-item command="edit" icon="Edit">编辑字典类型</el-dropdown-item>
-                        <el-dropdown-item command="delete" icon="Delete" divided class="danger-item">删除类型</el-dropdown-item>
+                        <el-dropdown-item
+                          command="create_sub"
+                          icon="Plus"
+                        >添加子分类/类型</el-dropdown-item>
+                        <el-dropdown-item
+                          command="edit"
+                          icon="Edit"
+                        >编辑字典类型</el-dropdown-item>
+                        <el-dropdown-item
+                          command="delete"
+                          icon="Delete"
+                          divided
+                          class="danger-item"
+                        >删除类型</el-dropdown-item>
                       </el-dropdown-menu>
                     </template>
                   </el-dropdown>
@@ -120,26 +184,72 @@
               style="width: 320px"
               @keyup.enter="handleSearch"
             />
-            <el-select v-model="queryParams.status" placeholder="项状态" clearable style="width: 140px" @change="handleSearch">
-              <el-option label="全部状态" :value="undefined" />
-              <el-option label="启用" :value="1" />
-              <el-option label="停用" :value="0" />
+            <el-select
+              v-model="queryParams.status"
+              placeholder="项状态"
+              clearable
+              style="width: 140px"
+              @change="handleSearch"
+            >
+              <el-option
+                label="全部状态"
+                :value="undefined"
+              />
+              <el-option
+                label="启用"
+                :value="1"
+              />
+              <el-option
+                label="停用"
+                :value="0"
+              />
             </el-select>
-            <el-button type="primary" icon="Search" @click="handleSearch">查询</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="handleSearch"
+            >
+              查询
+            </el-button>
+            <el-button
+              icon="Refresh"
+              @click="resetQuery"
+            >
+              重置
+            </el-button>
           </div>
 
           <div class="action-row">
-            <div class="current-type-tag" v-if="selectedType">
+            <div
+              v-if="selectedType"
+              class="current-type-tag"
+            >
               <span class="label">当前字典:</span>
-              <el-tag type="primary" size="large" effect="plain">
+              <el-tag
+                type="primary"
+                size="large"
+                effect="plain"
+              >
                 <strong>{{ selectedType.name }}</strong>
                 <span class="code-suffix">[{{ selectedType.code }}]</span>
               </el-tag>
-              <el-button type="info" link size="small" @click="clearSelectedType">查看全部项</el-button>
+              <el-button
+                type="info"
+                link
+                size="small"
+                @click="clearSelectedType"
+              >
+                查看全部项
+              </el-button>
             </div>
             <div class="spacer" />
-            <el-button type="primary" icon="Plus" @click="handleCreateData">新增字典数据项</el-button>
+            <el-button
+              type="primary"
+              icon="Plus"
+              @click="handleCreateData"
+            >
+              新增字典数据项
+            </el-button>
           </div>
         </div>
 
@@ -153,31 +263,68 @@
             border
             style="width: 100%"
           >
-            <el-table-column prop="sort_order" label="排序" width="80" align="center" />
-            <el-table-column prop="label" label="字典项名称 (Label)" min-width="160">
+            <el-table-column
+              prop="sort_order"
+              label="排序"
+              width="80"
+              align="center"
+            />
+            <el-table-column
+              prop="label"
+              label="字典项名称 (Label)"
+              min-width="160"
+            >
               <template #default="{ row }">
                 <span class="item-label">{{ row.label }}</span>
-                <el-tag v-if="row.is_default" size="small" type="success" effect="dark" class="default-badge">默认</el-tag>
+                <el-tag
+                  v-if="row.is_default"
+                  size="small"
+                  type="success"
+                  effect="dark"
+                  class="default-badge"
+                >
+                  默认
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="value" label="字典项键值 (Value)" min-width="160">
+            <el-table-column
+              prop="value"
+              label="字典项键值 (Value)"
+              min-width="160"
+            >
               <template #default="{ row }">
                 <code class="item-value-code">{{ row.value }}</code>
               </template>
             </el-table-column>
-            <el-table-column prop="type_name" label="所属字典类型" min-width="150">
+            <el-table-column
+              prop="type_name"
+              label="所属字典类型"
+              min-width="150"
+            >
               <template #default="{ row }">
                 <span class="text-secondary">{{ row.type_name || row.type_code }}</span>
               </template>
             </el-table-column>
-            <el-table-column label="Tag 样式预览" width="140" align="center">
+            <el-table-column
+              label="Tag 样式预览"
+              width="140"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.css_tag || 'primary'" effect="light">
+                <el-tag
+                  :type="row.css_tag || 'primary'"
+                  effect="light"
+                >
                   {{ row.label }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="status" label="状态" width="100" align="center">
+            <el-table-column
+              prop="status"
+              label="状态"
+              width="100"
+              align="center"
+            >
               <template #default="{ row }">
                 <el-switch
                   :model-value="row.status === 1"
@@ -187,11 +334,35 @@
                 />
               </template>
             </el-table-column>
-            <el-table-column prop="notes" label="备注说明" min-width="160" show-overflow-tooltip />
-            <el-table-column label="操作" width="160" fixed="right" align="center">
+            <el-table-column
+              prop="notes"
+              label="备注说明"
+              min-width="160"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              label="操作"
+              width="160"
+              fixed="right"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link icon="Edit" @click="handleEditData(row)">编辑</el-button>
-                <el-button type="danger" link icon="Delete" @click="handleDeleteData(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  icon="Edit"
+                  @click="handleEditData(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  icon="Delete"
+                  @click="handleDeleteData(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -220,8 +391,16 @@
       append-to-body
       destroy-on-close
     >
-      <el-form ref="typeFormRef" :model="typeForm" :rules="typeFormRules" label-width="110px">
-        <el-form-item label="上级分类" prop="parent_id">
+      <el-form
+        ref="typeFormRef"
+        :model="typeForm"
+        :rules="typeFormRules"
+        label-width="110px"
+      >
+        <el-form-item
+          label="上级分类"
+          prop="parent_id"
+        >
           <el-tree-select
             v-model="typeForm.parent_id"
             :data="typeTreeData"
@@ -233,32 +412,84 @@
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="类型名称" prop="name">
-          <el-input v-model="typeForm.name" placeholder="如：物料来源类型、计量单位" />
+        <el-form-item
+          label="类型名称"
+          prop="name"
+        >
+          <el-input
+            v-model="typeForm.name"
+            placeholder="如：物料来源类型、计量单位"
+          />
         </el-form-item>
-        <el-form-item label="唯一编码" prop="code">
-          <el-input v-model="typeForm.code" placeholder="如：plm_material_type, sys_unit" :disabled="isEditType && isSystemCode(typeForm.code)" />
-          <div class="form-tip">建议使用全小写下划线命名，业务前端将通过该编码调取选项。</div>
+        <el-form-item
+          label="唯一编码"
+          prop="code"
+        >
+          <el-input
+            v-model="typeForm.code"
+            placeholder="如：plm_material_type, sys_unit"
+            :disabled="isEditType && isSystemCode(typeForm.code)"
+          />
+          <div class="form-tip">
+            建议使用全小写下划线命名，业务前端将通过该编码调取选项。
+          </div>
         </el-form-item>
-        <el-form-item label="层级模式" prop="is_tree">
+        <el-form-item
+          label="层级模式"
+          prop="is_tree"
+        >
           <el-radio-group v-model="typeForm.is_tree">
-            <el-radio :label="false">普通平铺字典</el-radio>
-            <el-radio :label="true">树形多级字典</el-radio>
+            <el-radio :label="false">
+              普通平铺字典
+            </el-radio>
+            <el-radio :label="true">
+              树形多级字典
+            </el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="排序序号" prop="sort_order">
-          <el-input-number v-model="typeForm.sort_order" :min="0" :max="9999" />
+        <el-form-item
+          label="排序序号"
+          prop="sort_order"
+        >
+          <el-input-number
+            v-model="typeForm.sort_order"
+            :min="0"
+            :max="9999"
+          />
         </el-form-item>
-        <el-form-item label="启用状态" prop="status">
-          <el-switch v-model="typeForm.status" :active-value="1" :inactive-value="0" />
+        <el-form-item
+          label="启用状态"
+          prop="status"
+        >
+          <el-switch
+            v-model="typeForm.status"
+            :active-value="1"
+            :inactive-value="0"
+          />
         </el-form-item>
-        <el-form-item label="备注说明" prop="notes">
-          <el-input v-model="typeForm.notes" type="textarea" :rows="3" placeholder="请输入该字典在业务系统中的用途说明..." />
+        <el-form-item
+          label="备注说明"
+          prop="notes"
+        >
+          <el-input
+            v-model="typeForm.notes"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入该字典在业务系统中的用途说明..."
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="typeDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingType" @click="submitTypeForm">确认保存</el-button>
+        <el-button @click="typeDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="savingType"
+          @click="submitTypeForm"
+        >
+          确认保存
+        </el-button>
       </template>
     </el-dialog>
 
@@ -270,9 +501,22 @@
       append-to-body
       destroy-on-close
     >
-      <el-form ref="dataFormRef" :model="dataForm" :rules="dataFormRules" label-width="120px">
-        <el-form-item label="所属字典类型" prop="type_id">
-          <el-select v-model="dataForm.type_id" placeholder="请选择字典分类/类型" style="width: 100%" filterable>
+      <el-form
+        ref="dataFormRef"
+        :model="dataForm"
+        :rules="dataFormRules"
+        label-width="120px"
+      >
+        <el-form-item
+          label="所属字典类型"
+          prop="type_id"
+        >
+          <el-select
+            v-model="dataForm.type_id"
+            placeholder="请选择字典分类/类型"
+            style="width: 100%"
+            filterable
+          >
             <el-option
               v-for="item in flatTypeList"
               :key="item.id"
@@ -281,48 +525,128 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="字典项文本" prop="label">
-          <el-input v-model="dataForm.label" placeholder="页面呈现名称，如：原材料、合格、特急" />
+        <el-form-item
+          label="字典项文本"
+          prop="label"
+        >
+          <el-input
+            v-model="dataForm.label"
+            placeholder="页面呈现名称，如：原材料、合格、特急"
+          />
         </el-form-item>
-        <el-form-item label="字典项键值" prop="value">
-          <el-input v-model="dataForm.value" placeholder="后台实际存储值，如：RAW_MATERIAL, PASS" />
+        <el-form-item
+          label="字典项键值"
+          prop="value"
+        >
+          <el-input
+            v-model="dataForm.value"
+            placeholder="后台实际存储值，如：RAW_MATERIAL, PASS"
+          />
         </el-form-item>
-        <el-form-item label="Tag 标签样式" prop="css_tag">
-          <el-select v-model="dataForm.css_tag" placeholder="选择颜色" style="width: 100%">
-            <el-option label="默认蓝色 (primary)" value="primary">
-              <el-tag type="primary">primary</el-tag>
+        <el-form-item
+          label="Tag 标签样式"
+          prop="css_tag"
+        >
+          <el-select
+            v-model="dataForm.css_tag"
+            placeholder="选择颜色"
+            style="width: 100%"
+          >
+            <el-option
+              label="默认蓝色 (primary)"
+              value="primary"
+            >
+              <el-tag type="primary">
+                primary
+              </el-tag>
             </el-option>
-            <el-option label="成功绿色 (success)" value="success">
-              <el-tag type="success">success</el-tag>
+            <el-option
+              label="成功绿色 (success)"
+              value="success"
+            >
+              <el-tag type="success">
+                success
+              </el-tag>
             </el-option>
-            <el-option label="警告黄色 (warning)" value="warning">
-              <el-tag type="warning">warning</el-tag>
+            <el-option
+              label="警告黄色 (warning)"
+              value="warning"
+            >
+              <el-tag type="warning">
+                warning
+              </el-tag>
             </el-option>
-            <el-option label="危险红色 (danger)" value="danger">
-              <el-tag type="danger">danger</el-tag>
+            <el-option
+              label="危险红色 (danger)"
+              value="danger"
+            >
+              <el-tag type="danger">
+                danger
+              </el-tag>
             </el-option>
-            <el-option label="中性灰色 (info)" value="info">
-              <el-tag type="info">info</el-tag>
+            <el-option
+              label="中性灰色 (info)"
+              value="info"
+            >
+              <el-tag type="info">
+                info
+              </el-tag>
             </el-option>
           </el-select>
         </el-form-item>
-        <el-form-item label="默认选中项" prop="is_default">
+        <el-form-item
+          label="默认选中项"
+          prop="is_default"
+        >
           <el-switch v-model="dataForm.is_default" />
-          <span class="form-tip-inline" style="margin-left: 10px; color: #909399; font-size: 13px;">若开启，下拉框加载时自动作为默认选项</span>
+          <span
+            class="form-tip-inline"
+            style="margin-left: 10px; color: #909399; font-size: 13px;"
+          >若开启，下拉框加载时自动作为默认选项</span>
         </el-form-item>
-        <el-form-item label="排序序号" prop="sort_order">
-          <el-input-number v-model="dataForm.sort_order" :min="0" :max="9999" />
+        <el-form-item
+          label="排序序号"
+          prop="sort_order"
+        >
+          <el-input-number
+            v-model="dataForm.sort_order"
+            :min="0"
+            :max="9999"
+          />
         </el-form-item>
-        <el-form-item label="启用状态" prop="status">
-          <el-switch v-model="dataForm.status" :active-value="1" :inactive-value="0" />
+        <el-form-item
+          label="启用状态"
+          prop="status"
+        >
+          <el-switch
+            v-model="dataForm.status"
+            :active-value="1"
+            :inactive-value="0"
+          />
         </el-form-item>
-        <el-form-item label="备注说明" prop="notes">
-          <el-input v-model="dataForm.notes" type="textarea" :rows="3" placeholder="请输入字典项说明..." />
+        <el-form-item
+          label="备注说明"
+          prop="notes"
+        >
+          <el-input
+            v-model="dataForm.notes"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入字典项说明..."
+          />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dataDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingData" @click="submitDataForm">确认保存</el-button>
+        <el-button @click="dataDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="savingData"
+          @click="submitDataForm"
+        >
+          确认保存
+        </el-button>
       </template>
     </el-dialog>
   </div>

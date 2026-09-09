@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -9,25 +9,24 @@ from app.core.exceptions import BasePlatformException
 from app.core.response import success_response
 from app.models.user import User
 from app.schemas.permission import (
-    PermissionTreeNode,
     RoleAuthorizeRequest,
     RoleDataScopeRequest,
-    RoleDetailOut,
     RoleMemberAssignRequest,
 )
 from app.services.permission_service import permission_service
 
 router = APIRouter(prefix="/permissions", tags=["系统管理-角色与权限"])
 
-@router.get("/tree", response_model=List[PermissionTreeNode], summary="获取系统全部权限资源树")
+@router.get("/tree", summary="获取系统全部权限资源树")
 def get_permission_tree(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:permission:view"))
 ):
     """获取系统全部权限资源树 (目录、菜单、按钮)"""
-    return permission_service.get_permission_tree(db)
+    data = permission_service.get_permission_tree(db)
+    return success_response(data=data)
 
-@router.get("/role/{role_id}", response_model=RoleDetailOut, summary="获取角色的授权详情")
+@router.get("/role/{role_id}", summary="获取角色的授权详情")
 def get_role_detail(
     role_id: int,
     db: Session = Depends(get_db),
@@ -35,7 +34,8 @@ def get_role_detail(
 ):
     """获取角色的授权详情、数据范围及已分配权限ID列表"""
     try:
-        return permission_service.get_role_detail(db, role_id)
+        data = permission_service.get_role_detail(db, role_id)
+        return success_response(data=data)
     except ValueError as e:
         raise BasePlatformException(10014, str(e))
 
@@ -84,7 +84,8 @@ def get_role_members(
     current_user: User = Depends(require_permission("system:role:view"))
 ):
     """分页查询属于该角色的员工列表"""
-    return permission_service.get_role_members(db, role_id, page, size, keyword)
+    data = permission_service.get_role_members(db, role_id, page, size, keyword)
+    return success_response(data=data)
 
 @router.post("/role/{role_id}/members", summary="为角色批量添加员工")
 def add_role_members(

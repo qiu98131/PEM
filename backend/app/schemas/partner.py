@@ -95,6 +95,7 @@ class StorageLocationCreate(StorageLocationBase):
 
 
 class StorageLocationUpdate(BaseModel):
+    location_code: Optional[str] = None
     location_name: Optional[str] = None
     is_default: Optional[bool] = None
     status: Optional[int] = None

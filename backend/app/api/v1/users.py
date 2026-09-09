@@ -8,12 +8,12 @@ from app.core.deps import get_current_user, require_permission
 from app.core.exceptions import BasePlatformException
 from app.core.response import success_response
 from app.models.user import User
-from app.schemas.user import UserCreate, UserOut, UserPageResult, UserUpdate
+from app.schemas.user import UserCreate, UserUpdate
 from app.services.organize_service import organize_service
 
 router = APIRouter(prefix="/users", tags=["系统管理-用户与员工"])
 
-@router.get("", response_model=UserPageResult, summary="多维分页查询员工列表")
+@router.get("", summary="多维分页查询员工列表")
 def get_users(
     page: int = Query(1, ge=1, description="页码"),
     size: int = Query(20, ge=1, le=200, description="每页条数"),
@@ -27,7 +27,7 @@ def get_users(
     current_user: User = Depends(require_permission("system:user:view"))
 ):
     """多维分页查询员工列表（支持组织树与角色联动过滤）"""
-    return organize_service.get_users_page(
+    data = organize_service.get_users_page(
         db=db,
         page=page,
         size=size,
@@ -38,6 +38,7 @@ def get_users(
         keyword=keyword,
         is_active=is_active
     )
+    return success_response(data=data)
 
 @router.get("/all", summary="获取所有员工简要列表")
 def get_all_users_simple(
@@ -46,9 +47,9 @@ def get_all_users_simple(
 ):
     """获取所有员工简要列表（用于业务下拉选择）"""
     res = organize_service.get_users_page(db=db, page=1, size=1000)
-    return res["items"]
+    return success_response(data=res["items"])
 
-@router.post("", response_model=UserOut, summary="新增员工档案")
+@router.post("", summary="新增员工档案")
 def create_user(
     data: UserCreate,
     db: Session = Depends(get_db),
@@ -58,13 +59,12 @@ def create_user(
     try:
         u = organize_service.create_user(db, data)
         res = organize_service.get_users_page(db=db, page=1, size=1, keyword=u.username)
-        if res["items"]:
-            return res["items"][0]
-        return u
+        user_out = res["items"][0] if res["items"] else u
+        return success_response(data=user_out, msg="新增员工成功")
     except ValueError as e:
         raise BasePlatformException(10001, str(e))
 
-@router.put("/{user_id}", response_model=UserOut, summary="更新员工信息")
+@router.put("/{user_id}", summary="更新员工信息")
 def update_user(
     user_id: int,
     data: UserUpdate,
@@ -75,9 +75,8 @@ def update_user(
     try:
         u = organize_service.update_user(db, user_id, data)
         res = organize_service.get_users_page(db=db, page=1, size=1, keyword=u.username)
-        if res["items"]:
-            return res["items"][0]
-        return u
+        user_out = res["items"][0] if res["items"] else u
+        return success_response(data=user_out, msg="更新员工信息成功")
     except ValueError as e:
         raise BasePlatformException(10002, str(e))
 

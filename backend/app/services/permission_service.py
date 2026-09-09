@@ -377,7 +377,7 @@ class PermissionService:
         db.add_all([b_msg_view, b_msg_add, b_msg_del])
 
         # 2.8 数据中心管理
-        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/data-center", component="DataCenterView", icon="Coin", sort_order=28)
+        m_datacenter = Permission(parent_id=dir_system.id, name="数据中心管理", code="system:datacenter:menu", type="MENU", path="/datacenter", component="DataCenterView", icon="Coin", sort_order=28)
         db.add(m_datacenter)
         db.flush()
         b_dt_view = Permission(parent_id=m_datacenter.id, name="查看数据建模与表结构", code="system:datacenter:view", type="BUTTON", sort_order=1)
@@ -455,6 +455,15 @@ class PermissionService:
         b_ecn_audit = Permission(parent_id=m_ecn.id, name="审核/审批/执行生效ECN", code="plm:ecn:audit", type="BUTTON", sort_order=4)
         b_ecn_del = Permission(parent_id=m_ecn.id, name="删除工程变更单", code="plm:ecn:delete", type="BUTTON", sort_order=5)
         db.add_all([b_ecn_view, b_ecn_add, b_ecn_edit, b_ecn_audit, b_ecn_del])
+
+        # 3.5 CAPP 工艺路线与工时定额
+        m_routing = Permission(parent_id=dir_plm.id, name="CAPP 工艺路线与工时", code="plm:routing:menu", type="MENU", path="/routings", component="RoutingView", icon="Connection", sort_order=35)
+        db.add(m_routing)
+        db.flush()
+        b_routing_view = Permission(parent_id=m_routing.id, name="查看工艺路线与定额工时", code="plm:routing:view", type="BUTTON", sort_order=1)
+        b_routing_edit = Permission(parent_id=m_routing.id, name="编制/修改/改版工艺路线", code="plm:routing:edit", type="BUTTON", sort_order=2)
+        b_routing_appr = Permission(parent_id=m_routing.id, name="发布生效工艺路线", code="plm:routing:approve", type="BUTTON", sort_order=3)
+        db.add_all([b_routing_view, b_routing_edit, b_routing_appr])
 
         # 4. ERP 计划与销售 (DIR)
         dir_erp = Permission(name="ERP 计划与销售", code="erp:dir", type="DIR", icon="Tickets", sort_order=40)
@@ -572,13 +581,14 @@ class PermissionService:
                         "plm:item:view", "plm:item:menu",
                         "plm:doc:view", "plm:doc:menu",
                         "plm:ecn:view", "plm:ecn:menu",
+                        "plm:routing:view", "plm:routing:menu",
                         "mes:order:view", "mes:order:menu",
                         "erp:stock:view"
                     )
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
 
-        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP (项目/客商/库存台账与凭证) + MES工单(CRUD) + PLM物料/BOM/图文档/ECN查看
+        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP (项目/客商/库存台账与凭证) + MES工单(CRUD) + PLM物料/BOM/图文档/ECN/工艺查看
         if sales_role:
             for p in all_perms:
                 if (
@@ -589,7 +599,8 @@ class PermissionService:
                         "plm:item:view", "plm:item:menu",
                         "plm:bom:view", "plm:bom:menu",
                         "plm:doc:view", "plm:doc:menu",
-                        "plm:ecn:view", "plm:ecn:menu"
+                        "plm:ecn:view", "plm:ecn:menu",
+                        "plm:routing:view", "plm:routing:menu"
                     )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))

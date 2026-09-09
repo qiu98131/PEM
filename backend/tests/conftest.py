@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from app.core.database import SessionLocal
+from app.core.database import SessionLocal, engine, get_db
 from app.core.security import create_access_token
 from app.models.user import User
 from main import app
@@ -11,6 +12,7 @@ from main import app
 def client():
     with TestClient(app) as c:
         yield c
+
 
 @pytest.fixture(scope="session")
 def admin_headers():
@@ -22,3 +24,41 @@ def admin_headers():
     token = create_access_token(subject=user_id)
     db.close()
     return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture(autouse=True)
+def db_transaction_isolation():
+    """
+    自动事务隔离 Fixture:
+    每个测试用例均在独立的数据库事务及 SAVEPOINT 中执行。
+    测试过程中无论是单据创建、修改还是删除，在测试用例退出后统一自动回滚 (ROLLBACK)。
+    彻底杜绝测试数据写入真实开发/生产数据库！
+    """
+    connection = engine.connect()
+    transaction = connection.begin()
+
+    def override_get_db():
+        session = Session(bind=connection, join_transaction_mode="create_savepoint")
+        try:
+            yield session
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+
+    yield connection
+
+    app.dependency_overrides.pop(get_db, None)
+    transaction.rollback()
+    connection.close()
+
+
+@pytest.fixture
+def test_db(db_transaction_isolation):
+    """供测试用例中需要直接操作ORM时使用，共享测试事务保存点，测试结束自动回滚，无数据库污染"""
+    connection = db_transaction_isolation
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
+    try:
+        yield session
+    finally:
+        session.close()

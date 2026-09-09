@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Column,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -42,7 +43,7 @@ class Document(BaseModel):
     doc_type = Column(String(30), default=DocumentType.TWO_D_CAD, nullable=False, comment="文档类型: 2D_CAD, 3D_MODEL, TECH_SPEC, TEST_REPORT, PROCESS_CARD")
     security_level = Column(String(20), default=SecurityLevel.INTERNAL, nullable=False, comment="密级: PUBLIC, INTERNAL, CONFIDENTIAL")
     status = Column(Integer, default=1, comment="状态: 1有效 0停用")
-    current_revision_id = Column(Integer, ForeignKey("mm_plm_document_revision.id", use_alter=True, name="fk_doc_current_revision"), nullable=True, comment="当前生效的Revision ID")
+    current_revision_id = Column(BigInteger, ForeignKey("mm_plm_document_revision.id", use_alter=True, name="fk_doc_current_revision"), nullable=True, comment="当前生效的Revision ID")
     notes = Column(Text, nullable=True, comment="技术说明与备注")
 
     # 关联
@@ -60,20 +61,68 @@ class DocumentRevision(BaseModel):
         UniqueConstraint("document_id", "revision", "is_deleted", name="uq_doc_revision"),
     )
 
-    document_id = Column(Integer, ForeignKey("mm_plm_document.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属图文档ID")
+    document_id = Column(BigInteger, ForeignKey("mm_plm_document.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属图文档ID")
     revision = Column(String(20), default="A", nullable=False, comment="版本标识 (A, B, C, V1.0)")
     lifecycle_state = Column(String(30), default="DRAFT", nullable=False, comment="生命周期: DRAFT, IN_REVIEW, RELEASED, OBSOLETE")
     file_name = Column(String(255), nullable=True, comment="原始文件名 (如 70MPa_Valve_Block.dwg)")
     file_path = Column(String(255), nullable=True, comment="文件物理相对路径或URL")
     file_size = Column(BigInteger, default=0, comment="文件字节大小")
     file_ext = Column(String(20), nullable=True, comment="文件扩展名 (.dwg, .pdf, .step)")
+    file_hash = Column(String(64), nullable=True, comment="源文件 SHA256 哈希校验码")
+    cad_software = Column(String(50), default="CAXA", nullable=True, comment="CAD设计软件: CAXA, SOLIDWORKS, AUTOCAD, OTHER")
+    cad_drawing_type = Column(String(50), default="PART_DRAWING", nullable=True, comment="图纸分类: PART_DRAWING, ASSEMBLY_DRAWING, SCHEMATIC")
     preview_url = Column(String(255), nullable=True, comment="轻量预览路径 (如转换后的PNG/PDF)")
+    flow_instance_id = Column(BigInteger, nullable=True, index=True, comment="关联工作流审批实例ID")
     change_order_no = Column(String(50), nullable=True, comment="关联工程变更单号 (ECO/ECN)")
     effective_date = Column(DateTime, nullable=True, comment="发布生效时间")
     notes = Column(Text, nullable=True, comment="本版本改版履历说明")
     is_current = Column(Boolean, default=False, comment="是否当前生效版本")
 
+    # 阶段 2.3: CAD 客户端独占检出锁定控制与伴生 3D 轻量化支持
+    is_locked = Column(Boolean, default=False, nullable=False, comment="是否被 CAD 客户端独占检出锁定")
+    locked_by = Column(String(50), nullable=True, comment="检出锁定人用户名/工号")
+    locked_at = Column(DateTime, nullable=True, comment="检出锁定时间")
+    companion_3d_url = Column(String(255), nullable=True, comment="伴生 3D 轻量化模型文件路径或 URL (.glb/.gltf)")
+
     document = relationship("Document", back_populates="revisions", foreign_keys=[document_id])
+    annotations = relationship(
+        "DocumentAnnotation",
+        back_populates="doc_revision",
+        cascade="all, delete-orphan",
+        order_by="DocumentAnnotation.id.asc()"
+    )
+
+
+class AnnotationType(str, enum.Enum):
+    RECT = "RECT"          # 矩形框选
+    CLOUD = "CLOUD"        # 审图云线
+    ARROW = "ARROW"        # 尺寸/指示箭头
+    TEXT = "TEXT"          # 文字批注
+    STAMP = "STAMP"        # 签审工程图章
+
+
+class DocumentAnnotation(BaseModel):
+    """
+    PLM 图纸在线审图标注标记表 (Drawing Markup / Annotation)
+    支持审查人员在图纸任意位置画圈、框选、标箭头并记录技术整改意见
+    """
+    __tablename__ = "mm_plm_document_annotation"
+
+    document_id = Column(BigInteger, ForeignKey("mm_plm_document.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属图文档ID")
+    doc_revision_id = Column(BigInteger, ForeignKey("mm_plm_document_revision.id", ondelete="CASCADE"), nullable=False, index=True, comment="所属图纸版本ID")
+
+    annotation_type = Column(String(30), default=AnnotationType.RECT.value, nullable=False, comment="标注类型: RECT, CLOUD, ARROW, TEXT, STAMP")
+    coord_x = Column(Float, default=0.0, nullable=False, comment="图面归一化坐标 X (0.0 ~ 1.0)")
+    coord_y = Column(Float, default=0.0, nullable=False, comment="图面归一化坐标 Y (0.0 ~ 1.0)")
+    width = Column(Float, default=0.1, nullable=False, comment="标注归一化宽度比例")
+    height = Column(Float, default=0.05, nullable=False, comment="标注归一化高度比例")
+    content = Column(Text, nullable=False, comment="审图意见或技术要求批注内容")
+    color = Column(String(20), default="#F56C6C", nullable=False, comment="标注呈现颜色 (默认红色 #F56C6C)")
+    status = Column(String(20), default="OPEN", nullable=False, index=True, comment="状态: OPEN (待处理), RESOLVED (已整改闭环)")
+
+    # 关系
+    document = relationship("Document", foreign_keys=[document_id])
+    doc_revision = relationship("DocumentRevision", back_populates="annotations", foreign_keys=[doc_revision_id])
 
 
 class ItemDocument(BaseModel):
@@ -83,11 +132,12 @@ class ItemDocument(BaseModel):
     """
     __tablename__ = "mm_plm_item_document"
 
-    item_id = Column(Integer, ForeignKey("mm_plm_item.id", ondelete="CASCADE"), nullable=False, index=True, comment="物料ID")
-    document_id = Column(Integer, ForeignKey("mm_plm_document.id", ondelete="CASCADE"), nullable=False, index=True, comment="图文档ID")
-    doc_revision_id = Column(Integer, ForeignKey("mm_plm_document_revision.id", ondelete="SET NULL"), nullable=True, comment="具体关联的图文档版本ID")
+    item_id = Column(BigInteger, ForeignKey("mm_plm_item.id", ondelete="CASCADE"), nullable=False, index=True, comment="物料ID")
+    document_id = Column(BigInteger, ForeignKey("mm_plm_document.id", ondelete="CASCADE"), nullable=False, index=True, comment="图文档ID")
+    doc_revision_id = Column(BigInteger, ForeignKey("mm_plm_document_revision.id", ondelete="SET NULL"), nullable=True, comment="具体关联的图文档版本ID")
     relation_type = Column(String(50), default="PRIMARY_DRAWING", comment="关联关系: PRIMARY_DRAWING, 3D_MODEL, TECH_SPEC, ATTACHMENT")
 
     item = relationship("Material", foreign_keys=[item_id])
     document = relationship("Document", foreign_keys=[document_id])
     doc_revision = relationship("DocumentRevision", foreign_keys=[doc_revision_id])
+

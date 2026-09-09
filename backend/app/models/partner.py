@@ -19,6 +19,8 @@ class Customer(BaseModel):
     contact_phone = Column(String(50), nullable=True, comment="联系电话")
     email = Column(String(50), nullable=True, comment="联系邮箱")
     address = Column(String(200), nullable=True, comment="客户企业地址")
+    version = Column(String(20), default="V1.0", nullable=False, comment="主档版本")
+    sort_code = Column(Integer, default=10, nullable=False, comment="排序码")
     status = Column(Integer, default=1, nullable=False, comment="状态: 1有效 0停用")
     notes = Column(Text, nullable=True, comment="技术要求与商务备注")
 
@@ -41,6 +43,8 @@ class Supplier(BaseModel):
     contact_phone = Column(String(50), nullable=True, comment="联系电话")
     email = Column(String(50), nullable=True, comment="联系邮箱")
     address = Column(String(200), nullable=True, comment="供应商经营地址")
+    version = Column(String(20), default="V1.0", nullable=False, comment="主档版本")
+    sort_code = Column(Integer, default=10, nullable=False, comment="排序码")
     status = Column(Integer, default=1, nullable=False, comment="状态: 1有效 0停用")
     notes = Column(Text, nullable=True, comment="供货资质与质量评价备注")
 
@@ -58,6 +62,8 @@ class Warehouse(BaseModel):
     is_default = Column(Boolean, default=True, nullable=False, comment="是否默认主库")
     manager_name = Column(String(50), nullable=True, comment="库管负责人")
     location_desc = Column(String(200), nullable=True, comment="厂区地理位置 (如 1号厂房西区)")
+    version = Column(String(20), default="V1.0", nullable=False, comment="主档版本")
+    sort_code = Column(Integer, default=10, nullable=False, comment="排序码")
     status = Column(Integer, default=1, nullable=False, comment="状态: 1有效 0停用")
     notes = Column(Text, nullable=True, comment="仓储温湿度与防爆管理要求")
 
@@ -76,6 +82,7 @@ class StorageLocation(BaseModel):
     location_code = Column(String(50), nullable=False, index=True, comment="库位编码 (如 LOC-A01-01, LOC-RAW-STEEL)")
     location_name = Column(String(100), nullable=False, comment="库位名称 (如 高压标准件立体仓A区01架)")
     is_default = Column(Boolean, default=False, nullable=False, comment="是否默认推荐储位")
+    sort_code = Column(Integer, default=10, nullable=False, comment="排序码")
     status = Column(Integer, default=1, nullable=False, comment="状态: 1有效 0停用")
     notes = Column(Text, nullable=True, comment="承重与规格限制")
 

@@ -90,11 +90,29 @@ def test_warehouse_and_storage_location_structure(client, admin_headers):
         "is_default": True
     }, headers=admin_headers)
     assert res_loc.status_code == 200
+    loc_id = res_loc.json()["data"]["id"]
     assert res_loc.json()["data"]["location_code"] == "LOC-TEST-01"
+
+    # 编辑修改储位
+    res_loc_upd = client.put(f"/api/v1/partners/storage-locations/{loc_id}", json={
+        "location_code": "LOC-TEST-01-FIXED",
+        "location_name": "1号承压测试区货架(已更正)",
+        "notes": "修改规格备注"
+    }, headers=admin_headers)
+    assert res_loc_upd.status_code == 200
+    assert res_loc_upd.json()["data"]["location_code"] == "LOC-TEST-01-FIXED"
+    assert res_loc_upd.json()["data"]["location_name"] == "1号承压测试区货架(已更正)"
 
     # 查询仓库树
     res_list = client.get("/api/v1/partners/warehouses", headers=admin_headers)
     assert res_list.status_code == 200
     target_wh = next(w for w in res_list.json()["data"] if w["id"] == wh_id)
     assert len(target_wh["storage_locations"]) >= 1
-    assert target_wh["storage_locations"][0]["location_code"] == "LOC-TEST-01"
+    assert target_wh["storage_locations"][0]["location_code"] == "LOC-TEST-01-FIXED"
+
+    # 删除仓库及下属储位
+    res_del = client.delete(f"/api/v1/partners/warehouses/{wh_id}", headers=admin_headers)
+    assert res_del.status_code == 200
+    res_list_after = client.get("/api/v1/partners/warehouses", headers=admin_headers)
+    assert not any(w["id"] == wh_id for w in res_list_after.json()["data"])
+

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_permission
-from app.core.exceptions import PLMException
+from app.core.exceptions import ERPException
 from app.core.response import success_response
 from app.models.partner import Customer, StorageLocation, Supplier, Warehouse
 from app.models.user import User
@@ -16,6 +16,7 @@ from app.schemas.partner import (
     PartnerOptionOut,
     StorageLocationCreate,
     StorageLocationOut,
+    StorageLocationUpdate,
     SupplierCreate,
     SupplierOut,
     SupplierUpdate,
@@ -88,7 +89,7 @@ def create_customer(
 ):
     exists = db.query(Customer).filter(Customer.customer_code == cust_in.customer_code.strip(), Customer.is_deleted == False).first()
     if exists:
-        raise PLMException(30003, f"客户编码 [{cust_in.customer_code}] 已存在")
+        raise ERPException(30003, f"客户编码 [{cust_in.customer_code}] 已存在")
 
     customer = Customer(
         customer_code=cust_in.customer_code.strip(),
@@ -118,7 +119,7 @@ def update_customer(
 ):
     customer = db.query(Customer).filter(Customer.id == customer_id, Customer.is_deleted == False).first()
     if not customer:
-        raise PLMException(30003, "指定的客户档案不存在")
+        raise ERPException(30003, "指定的客户档案不存在")
 
     if cust_in.customer_name is not None:
         customer.customer_name = cust_in.customer_name.strip()
@@ -153,7 +154,7 @@ def delete_customer(
 ):
     customer = db.query(Customer).filter(Customer.id == customer_id, Customer.is_deleted == False).first()
     if not customer:
-        raise PLMException(30003, "指定的客户档案不存在")
+        raise ERPException(30003, "指定的客户档案不存在")
 
     customer.is_deleted = True
     customer.updated_by = current_user.name
@@ -222,7 +223,7 @@ def create_supplier(
 ):
     exists = db.query(Supplier).filter(Supplier.supplier_code == sup_in.supplier_code.strip(), Supplier.is_deleted == False).first()
     if exists:
-        raise PLMException(30004, f"供应商编码 [{sup_in.supplier_code}] 已存在")
+        raise ERPException(30004, f"供应商编码 [{sup_in.supplier_code}] 已存在")
 
     supplier = Supplier(
         supplier_code=sup_in.supplier_code.strip(),
@@ -252,7 +253,7 @@ def update_supplier(
 ):
     supplier = db.query(Supplier).filter(Supplier.id == supplier_id, Supplier.is_deleted == False).first()
     if not supplier:
-        raise PLMException(30004, "指定的供应商档案不存在")
+        raise ERPException(30004, "指定的供应商档案不存在")
 
     if sup_in.supplier_name is not None:
         supplier.supplier_name = sup_in.supplier_name.strip()
@@ -287,7 +288,7 @@ def delete_supplier(
 ):
     supplier = db.query(Supplier).filter(Supplier.id == supplier_id, Supplier.is_deleted == False).first()
     if not supplier:
-        raise PLMException(30004, "指定的供应商档案不存在")
+        raise ERPException(30004, "指定的供应商档案不存在")
 
     supplier.is_deleted = True
     supplier.updated_by = current_user.name
@@ -319,7 +320,7 @@ def create_warehouse(
 ):
     exists = db.query(Warehouse).filter(Warehouse.warehouse_code == wh_in.warehouse_code.strip(), Warehouse.is_deleted == False).first()
     if exists:
-        raise PLMException(30005, f"仓库编码 [{wh_in.warehouse_code}] 已存在")
+        raise ERPException(30005, f"仓库编码 [{wh_in.warehouse_code}] 已存在")
 
     warehouse = Warehouse(
         warehouse_code=wh_in.warehouse_code.strip(),
@@ -347,7 +348,7 @@ def update_warehouse(
 ):
     warehouse = db.query(Warehouse).filter(Warehouse.id == warehouse_id, Warehouse.is_deleted == False).first()
     if not warehouse:
-        raise PLMException(30005, "指定的仓库不存在")
+        raise ERPException(30005, "指定的仓库不存在")
 
     if wh_in.warehouse_name is not None:
         warehouse.warehouse_name = wh_in.warehouse_name.strip()
@@ -370,6 +371,34 @@ def update_warehouse(
     return success_response(data=WarehouseOut.model_validate(warehouse).model_dump(), msg="仓库更新成功")
 
 
+@router.delete("/warehouses/{warehouse_id}", summary="删除仓库主档")
+def delete_warehouse(
+    warehouse_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("erp:partner:edit"))
+):
+    warehouse = db.query(Warehouse).filter(Warehouse.id == warehouse_id, Warehouse.is_deleted == False).first()
+    if not warehouse:
+        raise ERPException(30005, "指定的仓库不存在")
+
+    from app.models.stock_movement import StockMovement
+    has_movements = db.query(StockMovement).filter(StockMovement.warehouse_id == warehouse_id, StockMovement.is_deleted == False).first()
+    if has_movements:
+        raise ERPException(30005, f"仓库 [{warehouse.warehouse_name}] 已存在收发存移动凭证流水，禁止删除。建议在编辑中将其状态设置为停用。")
+
+    warehouse.is_deleted = True
+    warehouse.updated_by = current_user.name
+
+    # 级联软删除下属储位
+    db.query(StorageLocation).filter(StorageLocation.warehouse_id == warehouse_id, StorageLocation.is_deleted == False).update({
+        StorageLocation.is_deleted: True,
+        StorageLocation.updated_by: current_user.name
+    })
+
+    db.commit()
+    return success_response(msg="仓库及其下属储位已删除")
+
+
 @router.post("/storage-locations", summary="在指定仓库下新建储位")
 def create_storage_location(
     loc_in: StorageLocationCreate,
@@ -378,7 +407,7 @@ def create_storage_location(
 ):
     warehouse = db.query(Warehouse).filter(Warehouse.id == loc_in.warehouse_id, Warehouse.is_deleted == False).first()
     if not warehouse:
-        raise PLMException(30005, "关联的仓库不存在")
+        raise ERPException(30005, "关联的仓库不存在")
 
     loc = StorageLocation(
         warehouse_id=loc_in.warehouse_id,
@@ -395,6 +424,34 @@ def create_storage_location(
     return success_response(data=StorageLocationOut.model_validate(loc).model_dump(), msg="库位储位创建成功")
 
 
+@router.put("/storage-locations/{location_id}", summary="更新库位储位信息")
+def update_storage_location(
+    location_id: int,
+    loc_in: StorageLocationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("erp:partner:edit"))
+):
+    loc = db.query(StorageLocation).filter(StorageLocation.id == location_id, StorageLocation.is_deleted == False).first()
+    if not loc:
+        raise ERPException(30005, "指定的库位不存在")
+
+    if loc_in.location_code is not None:
+        loc.location_code = loc_in.location_code.strip()
+    if loc_in.location_name is not None:
+        loc.location_name = loc_in.location_name.strip()
+    if loc_in.is_default is not None:
+        loc.is_default = loc_in.is_default
+    if loc_in.status is not None:
+        loc.status = loc_in.status
+    if loc_in.notes is not None:
+        loc.notes = loc_in.notes
+    loc.updated_by = current_user.name
+
+    db.commit()
+    db.refresh(loc)
+    return success_response(data=StorageLocationOut.model_validate(loc).model_dump(), msg="库位储位更新成功")
+
+
 @router.delete("/storage-locations/{location_id}", summary="删除储位")
 def delete_storage_location(
     location_id: int,
@@ -403,7 +460,7 @@ def delete_storage_location(
 ):
     loc = db.query(StorageLocation).filter(StorageLocation.id == location_id, StorageLocation.is_deleted == False).first()
     if not loc:
-        raise PLMException(30005, "指定的库位不存在")
+        raise ERPException(30005, "指定的库位不存在")
     loc.is_deleted = True
     loc.updated_by = current_user.name
     db.commit()

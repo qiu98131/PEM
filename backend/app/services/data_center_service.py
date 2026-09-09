@@ -12,6 +12,7 @@ from app.schemas.data_center import (
     DataServiceApiCreate,
     DataServiceApiUpdate,
     DatasetCreate,
+    DatasetExecuteRequest,
     DatasetUpdate,
     DataSourceCreate,
     DataSourceTestRequest,
@@ -22,6 +23,53 @@ from app.schemas.data_center import (
     WidgetMappingCreate,
     WidgetMappingUpdate,
 )
+
+IDENTIFIER_TABLE_REGEX = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{1,62}$")
+IDENTIFIER_COLUMN_REGEX = re.compile(r"^[a-zA-Z][a-zA-Z0-9_]{0,62}$")
+DEFAULT_VALUE_REGEX = re.compile(r"^(-?\d+(\.\d+)?|true|false|TRUE|FALSE|now\(\)|CURRENT_TIMESTAMP|current_date|uuid_generate_v4\(\)|'[^;\"\'\\]*')$")
+
+
+def validate_identifier(name: str, is_column: bool = False) -> str:
+    """校验表名或列名是否符合 PostgreSQL 安全标识符白名单 (防御 SQL 标识符注入)"""
+    if not name or not isinstance(name, str):
+        raise ValueError("标识符名称不能为空")
+    clean_name = name.strip()
+    if is_column:
+        if not IDENTIFIER_COLUMN_REGEX.match(clean_name):
+            raise ValueError(f"非法列名 [{clean_name}]：仅允许英文字母开头，包含字母、数字和下划线，长度 1~63 字符")
+    else:
+        if not IDENTIFIER_TABLE_REGEX.match(clean_name):
+            raise ValueError(f"非法表名 [{clean_name}]：仅允许英文字母开头，包含字母、数字和下划线，长度 2~63 字符")
+        lower_name = clean_name.lower()
+        if lower_name.startswith("pg_") or lower_name.startswith("information_schema"):
+            raise ValueError(f"禁止使用数据库系统保留前缀表名 [{clean_name}]")
+    return clean_name
+
+
+def sanitize_comment(comment: Optional[str]) -> str:
+    """对 DDL 注释进行标准 SQL 单引号转义与清洗 (防止单引号语法断裂及 SQL 逃逸)"""
+    if not comment:
+        return ""
+    # 去除首尾空格，单引号严格双写转义，清除控制符
+    safe_comment = comment.strip().replace("'", "''").replace("\x00", "")
+    return safe_comment
+
+
+def validate_default_value(default_val: Optional[str]) -> Optional[str]:
+    """对列默认值进行严格白名单校验与安全化 (防止恶意 SQL 片段注入)"""
+    if default_val is None:
+        return None
+    val_clean = default_val.strip()
+    if not val_clean:
+        return None
+    # 严格白名单匹配：数字、布尔、系统函数、安全单引号包裹的文本
+    if not DEFAULT_VALUE_REGEX.match(val_clean):
+        # 如果是未加引号的安全纯文本，自动进行单引号包裹与转义
+        if re.match(r"^[a-zA-Z0-9_\u4e00-\u9fa5\-]+$", val_clean):
+            escaped_val = val_clean.replace("'", "''")
+            return f"'{escaped_val}'"
+        raise ValueError(f"非法的列默认值 [{val_clean}]：仅允许数值、布尔值、无参数系统函数(now()等)或纯文本")
+    return val_clean
 
 
 class DataCenterService:
@@ -338,17 +386,19 @@ class DataCenterService:
 
     @staticmethod
     def create_table_ddl(db: Session, req: TableCreateRequest) -> bool:
-        """可视化在线创建 PostgreSQL 物理表"""
-        table_name = req.table_name.strip().lower()
-        if not re.match(r"^[a-z][a-z0-9_]*$", table_name):
-            raise ValueError("表名格式不合法，必须以小写字母开头，仅支持字母、数字与下划线")
+        """可视化在线创建 PostgreSQL 物理表 (严格正则白名单校验与防 SQL 注入)"""
+        table_name = validate_identifier(req.table_name.strip().lower(), is_column=False)
+
+        # 保护系统内置表
+        if table_name.startswith("mm_"):
+            raise ValueError(f"禁止以系统核心前缀 [mm_] 创建自定义物理表 [{table_name}]")
 
         # 检查表是否已存在
         exist = db.execute(text("""
             SELECT count(*) FROM information_schema.tables 
             WHERE table_schema = 'public' AND table_name = :tbl;
         """), {"tbl": table_name}).scalar()
-        if exist > 0:
+        if exist and exist > 0:
             raise ValueError(f"表 [{table_name}] 已经存在")
 
         col_defs = []
@@ -368,28 +418,31 @@ class DataCenterService:
         }
 
         for col in req.columns:
-            c_name = col.name.strip().lower()
-            if not c_name:
+            if not col.name:
                 continue
+            c_name = validate_identifier(col.name.strip().lower(), is_column=True)
 
             c_type = type_map.get(col.base_type, "VARCHAR(255)")
             if col.base_type == "varchar" and col.length:
-                c_type = f"VARCHAR({col.length})"
+                c_type = f"VARCHAR({int(col.length)})"
             elif col.base_type == "decimal" and col.length and col.precision:
-                c_type = f"NUMERIC({col.length}, {col.precision})"
+                c_type = f"NUMERIC({int(col.length)}, {int(col.precision)})"
 
             clause = f'"{c_name}" {c_type}'
             if col.is_primary:
                 primary_keys.append(f'"{c_name}"')
             if not col.is_nullable and not col.is_primary:
                 clause += " NOT NULL"
-            if col.default_value:
-                clause += f" DEFAULT {col.default_value}"
+
+            safe_default = validate_default_value(col.default_value)
+            if safe_default:
+                clause += f" DEFAULT {safe_default}"
 
             col_defs.append(clause)
 
             if col.comment:
-                col_comments.append(f'COMMENT ON COLUMN "{table_name}"."{c_name}" IS \'{col.comment}\';')
+                safe_col_cmt = sanitize_comment(col.comment)
+                col_comments.append(f'COMMENT ON COLUMN "{table_name}"."{c_name}" IS \'{safe_col_cmt}\';')
 
         if primary_keys:
             col_defs.append(f"PRIMARY KEY ({', '.join(primary_keys)})")
@@ -398,7 +451,8 @@ class DataCenterService:
         db.execute(text(create_sql))
 
         if req.comment:
-            db.execute(text(f'COMMENT ON TABLE "{table_name}" IS \'{req.comment}\';'))
+            safe_tbl_cmt = sanitize_comment(req.comment)
+            db.execute(text(f'COMMENT ON TABLE "{table_name}" IS \'{safe_tbl_cmt}\';'))
 
         for c_sql in col_comments:
             db.execute(text(c_sql))
@@ -408,8 +462,8 @@ class DataCenterService:
 
     @staticmethod
     def update_table_schema(db: Session, table_name: str, req) -> bool:
-        """在线修改物理表结构与字段（增量 DDL 与注释更新）"""
-        table_name = table_name.strip().lower()
+        """在线修改物理表结构与字段（增量 DDL、字段类型白名单、默认值与注释安全转义）"""
+        table_name = validate_identifier(table_name.strip().lower(), is_column=False)
 
         type_map = {
             "int": "INTEGER",
@@ -425,57 +479,91 @@ class DataCenterService:
 
         # 1. 更新表注释
         if req.comment is not None:
-            db.execute(text(f'COMMENT ON TABLE "{table_name}" IS \'{req.comment.strip()}\';'))
+            safe_tbl_cmt = sanitize_comment(req.comment)
+            db.execute(text(f'COMMENT ON TABLE "{table_name}" IS \'{safe_tbl_cmt}\';'))
 
         # 2. 获取已有列名
         existing_cols = {c["name"]: c for c in DataCenterService.get_table_columns(db, table_name)}
 
         for col in req.columns:
-            c_name = col.name.strip().lower()
-            if not c_name:
+            if not col.name:
                 continue
+            c_name = validate_identifier(col.name.strip().lower(), is_column=True)
 
             if c_name not in existing_cols:
                 # 3. 动态添加新列 (ALTER TABLE ADD COLUMN)
                 c_type = type_map.get(col.base_type, "VARCHAR(255)")
                 if col.base_type == "varchar" and col.length:
-                    c_type = f"VARCHAR({col.length})"
+                    c_type = f"VARCHAR({int(col.length)})"
                 elif col.base_type == "decimal" and col.length and col.precision:
-                    c_type = f"NUMERIC({col.length}, {col.precision})"
+                    c_type = f"NUMERIC({int(col.length)}, {int(col.precision)})"
 
                 add_col_sql = f'ALTER TABLE "{table_name}" ADD COLUMN "{c_name}" {c_type}'
                 if not col.is_nullable and not col.is_primary:
                     add_col_sql += " NOT NULL"
-                if col.default_value:
-                    add_col_sql += f" DEFAULT {col.default_value}"
+
+                safe_default = validate_default_value(col.default_value)
+                if safe_default:
+                    add_col_sql += f" DEFAULT {safe_default}"
 
                 db.execute(text(add_col_sql))
 
             # 4. 更新列注释说明
             if col.comment is not None:
-                db.execute(text(f'COMMENT ON COLUMN "{table_name}"."{c_name}" IS \'{col.comment.strip()}\';'))
+                safe_col_cmt = sanitize_comment(col.comment)
+                db.execute(text(f'COMMENT ON COLUMN "{table_name}"."{c_name}" IS \'{safe_col_cmt}\';'))
 
         db.commit()
         return True
 
     @staticmethod
-    def drop_table(db: Session, table_name: str) -> bool:
-        """删除自定义物理表（保护系统核心表）"""
-        table_name = table_name.strip().lower()
+    def recycle_table(db: Session, table_name: str) -> str:
+        """安全下线自定义物理表：移入安全回收站表（严禁物理 DROP CASCADE，防止不可逆破坏）"""
+        table_name = validate_identifier(table_name.strip().lower(), is_column=False)
+
+        # 保护系统内置表和核心业务表 (mm_* 全系阻断保护)
         protected_tables = [
             "users", "materials", "bom_headers", "bom_items", "projects",
             "work_orders", "work_reports", "pressure_test_records"
         ]
-        if table_name.startswith("mm_base_") or table_name in protected_tables:
-            raise ValueError(f"系统内置核心表 [{table_name}] 严禁删除！")
+        if table_name.startswith("mm_") or table_name in protected_tables:
+            raise ValueError(f"系统内置核心业务表 [{table_name}] 受全生命周期锁定保护，严禁删除或下线！")
 
-        db.execute(text(f'DROP TABLE IF EXISTS "{table_name}" CASCADE;'))
+        # 检查该表当前在 public 模式下是否存在
+        exist = db.execute(text("""
+            SELECT count(*) FROM information_schema.tables 
+            WHERE table_schema = 'public' AND table_name = :tbl;
+        """), {"tbl": table_name}).scalar()
+        if not exist or exist == 0:
+            raise ValueError(f"指定的数据表 [{table_name}] 不存在")
+
+        # 生成回收站目标表名：_recycle_YYYYMMDD_HHMMSS_{table_name}
+        # PostgreSQL 表名最大长度 63 字符
+        timestamp_str = time.strftime("%Y%m%d_%H%M%S")
+        prefix = f"_recycle_{timestamp_str}_"
+        max_base_len = 63 - len(prefix)
+        recycle_table_name = prefix + table_name[:max_base_len]
+
+        # 移入回收站 (物理重命名隔离，绝不执行物理 DROP)
+        db.execute(text(f'ALTER TABLE "{table_name}" RENAME TO "{recycle_table_name}";'))
+
+        # 写入回收归档注释
+        recycle_comment = sanitize_comment(f"已于 {time.strftime('%Y-%m-%d %H:%M:%S')} 移入数据中心回收站归档（原表名: {table_name}）")
+        db.execute(text(f'COMMENT ON TABLE "{recycle_table_name}" IS \'{recycle_comment}\';'))
         db.commit()
+        return recycle_table_name
+
+    @staticmethod
+    def drop_table(db: Session, table_name: str) -> bool:
+        """兼容旧接口调用，底层统一代理至安全回收站机制，杜绝 DROP 操作"""
+        DataCenterService.recycle_table(db, table_name)
         return True
 
     @staticmethod
     def get_table_data(db: Session, table_name: str, page: int = 1, size: int = 20, keyword: Optional[str] = None) -> Dict[str, Any]:
-        """在线分页浏览表数据"""
+        """在线分页浏览表数据 (严格表名列名白名单校验与参数化检索)"""
+        table_name = validate_identifier(table_name.strip().lower(), is_column=False)
+
         cols_info = DataCenterService.get_table_columns(db, table_name)
         col_names = [c["name"] for c in cols_info]
         if not col_names:
@@ -486,8 +574,9 @@ class DataCenterService:
 
         if keyword:
             text_cols = [c["name"] for c in cols_info if c["base_type"] in ("varchar", "text")]
-            if text_cols:
-                where_clauses = [f'"{c}"::text ILIKE :kw' for c in text_cols]
+            valid_text_cols = [c for c in text_cols if validate_identifier(c, is_column=True)]
+            if valid_text_cols:
+                where_clauses = [f'"{c}"::text ILIKE :kw' for c in valid_text_cols]
                 total_sql += " WHERE " + " OR ".join(where_clauses)
                 data_sql += " WHERE " + " OR ".join(where_clauses)
 
@@ -515,6 +604,11 @@ class DataCenterService:
             "page": page,
             "size": size
         }
+
+    # 接口兼容性别名挂载
+    create_table = create_table_ddl
+    update_table = update_table_schema
+    get_table_data_page = get_table_data
 
     # ================= 7. 数据集管理与 SQL 执行 =================
     @staticmethod
@@ -609,6 +703,11 @@ class DataCenterService:
         except Exception as e:
             raise ValueError(f"SQL 执行失败: {str(e)}")
 
+    @staticmethod
+    def execute_dataset_sql(db: Session, req: DatasetExecuteRequest) -> Dict[str, Any]:
+        """调试与执行数据集 SQL 脚本 (符合 DatasetExecuteResult Schema 契约)"""
+        return DataCenterService.execute_sql(db, req.sql_script, req.params)
+
     # ================= 8. 低代码数据服务 =================
     @staticmethod
     def get_data_services(db: Session) -> List[Dict[str, Any]]:
@@ -679,6 +778,30 @@ class DataCenterService:
             "code": 0,
             "msg": "success",
             "data": res["items"],
+            "total": res["total"],
+            "cost_ms": res["cost_ms"]
+        }
+
+    @staticmethod
+    def execute_dynamic_service(db: Session, service_code: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """通过服务标识代码动态执行低代码数据服务接口"""
+        service = db.query(DataServiceApi).filter(
+            DataServiceApi.code == service_code,
+            DataServiceApi.is_deleted == False
+        ).first()
+        if not service:
+            raise ValueError(f"数据服务接口 [{service_code}] 不存在")
+        if service.status != 1:
+            raise ValueError(f"数据服务接口 [{service_code}] 未发布启用")
+        if not service.dataset:
+            raise ValueError(f"数据服务接口 [{service_code}] 未关联有效的数据集")
+
+        res = DataCenterService.execute_sql(db, service.dataset.sql_script, params)
+        return {
+            "service_code": service.code,
+            "service_name": service.name,
+            "columns": res["columns"],
+            "items": res["items"],
             "total": res["total"],
             "cost_ms": res["cost_ms"]
         }
@@ -764,12 +887,13 @@ class DataCenterService:
                     code="DS_PRESSURE_RATE",
                     data_source_id=ds.id,
                     sql_script="""SELECT 
-    device_no, 
+    test_type, 
     count(*) as total_tests, 
-    sum(case when is_qualified then 1 else 0 end) as pass_count,
-    round(sum(case when is_qualified then 1.0 else 0 end) / count(*) * 100, 2) as pass_rate
-FROM pressure_tests
-GROUP BY device_no
+    sum(case when result = 'PASS' then 1 else 0 end) as pass_count,
+    round(sum(case when result = 'PASS' then 1.0 else 0 end) / count(*) * 100, 2) as pass_rate
+FROM mm_mes_pressure_test
+WHERE is_deleted = FALSE
+GROUP BY test_type
 ORDER BY pass_rate DESC;""",
                     description="汇总各打压测试台的历史检测总数、合格数与合格率",
                     status=1
@@ -780,13 +904,14 @@ ORDER BY pass_rate DESC;""",
                     data_source_id=ds.id,
                     sql_script="""SELECT 
     wo.order_no, 
-    wo.product_name, 
-    wo.target_qty, 
+    m.name as material_name, 
+    wo.plan_qty, 
     wo.completed_qty, 
-    wo.status, 
-    u.name as operator_name
-FROM work_orders wo
-LEFT JOIN users u ON wo.assigned_to_id = u.id
+    wo.current_step, 
+    wo.status
+FROM mm_mes_work_order wo
+LEFT JOIN mm_plm_item m ON wo.material_id = m.id
+WHERE wo.is_deleted = FALSE
 ORDER BY wo.id DESC;""",
                     description="实时跟踪全厂工单的排产、指派与报工完工进度",
                     status=1

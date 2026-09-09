@@ -1,19 +1,29 @@
 <template>
   <div class="mobile-report-page">
-    <el-card shadow="never" class="report-card">
+    <el-card
+      shadow="never"
+      class="report-card"
+    >
       <template #header>
         <div class="card-header">
           <div class="title">
             <el-icon><Cellphone /></el-icon>
             <span>MES 车间工位移动扫码报工 (DingTalk免登)</span>
           </div>
-          <el-tag type="success" effect="dark">
+          <el-tag
+            type="success"
+            effect="dark"
+          >
             {{ authStore.user?.name || '操作员' }} (工号: {{ authStore.user?.username || 'admin' }})
           </el-tag>
         </div>
       </template>
 
-      <el-form :model="form" label-position="top" class="mobile-form">
+      <el-form
+        :model="form"
+        label-position="top"
+        class="mobile-form"
+      >
         <el-alert
           type="info"
           :closable="false"
@@ -26,7 +36,13 @@
         </el-alert>
 
         <el-form-item label="生产工单选择 (扫码/下拉)">
-          <el-select v-model="form.work_order_id" placeholder="选择或扫码工单" filterable style="width: 100%;" @change="handleOrderChange">
+          <el-select
+            v-model="form.work_order_id"
+            placeholder="选择或扫码工单"
+            filterable
+            style="width: 100%;"
+            @change="handleOrderChange"
+          >
             <el-option
               v-for="wo in orders"
               :key="wo.id"
@@ -37,7 +53,12 @@
         </el-form-item>
 
         <el-form-item label="作业标准工序 (工艺规范)">
-          <el-select v-model="form.operation_id" placeholder="选择标准工艺工序" filterable style="width: 100%;">
+          <el-select
+            v-model="form.operation_id"
+            placeholder="选择标准工艺工序"
+            filterable
+            style="width: 100%;"
+          >
             <el-option
               v-for="op in operations"
               :key="op.id"
@@ -50,63 +71,132 @@
         <el-row :gutter="12">
           <el-col :span="12">
             <el-form-item label="合格完工数量 (PCS)">
-              <el-input-number v-model="form.report_qty" :min="1" style="width: 100%;" />
+              <el-input-number
+                v-model="form.report_qty"
+                :min="1"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
           <el-col :span="12">
             <el-form-item label="不良报废数量 (PCS)">
-              <el-input-number v-model="form.scrap_qty" :min="0" style="width: 100%;" />
+              <el-input-number
+                v-model="form.scrap_qty"
+                :min="0"
+                style="width: 100%;"
+              />
             </el-form-item>
           </el-col>
         </el-row>
 
         <el-form-item label="实做工时 (小时)">
-          <el-input-number v-model="form.hours_spent" :min="0.5" :step="0.5" :precision="1" style="width: 100%;" />
+          <el-input-number
+            v-model="form.hours_spent"
+            :min="0.5"
+            :step="0.5"
+            :precision="1"
+            style="width: 100%;"
+          />
         </el-form-item>
 
         <el-form-item label="加工工艺异常备注">
-          <el-input v-model="form.notes" type="textarea" placeholder="填写公差、刀具、材质硬度等现场记录" />
+          <el-input
+            v-model="form.notes"
+            type="textarea"
+            placeholder="填写公差、刀具、材质硬度等现场记录"
+          />
         </el-form-item>
 
-        <el-button type="primary" size="large" class="submit-btn" :loading="submitting" @click="submitReport">
+        <el-button
+          type="primary"
+          size="large"
+          class="submit-btn"
+          :loading="submitting"
+          @click="submitReport"
+        >
           <el-icon><Check /></el-icon> 确认提交工位报工
         </el-button>
       </el-form>
     </el-card>
 
     <!-- 历史报工记录 -->
-    <el-card shadow="never" class="history-card">
+    <el-card
+      shadow="never"
+      class="history-card"
+    >
       <template #header>
         <div style="display: flex; justify-content: space-between; align-items: center;">
           <span style="font-weight: 600;">车间工序流转最新报工台账</span>
-          <el-tag type="info" size="small">双存审计追溯</el-tag>
+          <el-tag
+            type="info"
+            size="small"
+          >
+            双存审计追溯
+          </el-tag>
         </div>
       </template>
 
-      <el-table :data="recentReports" stripe border style="width: 100%;">
-        <el-table-column prop="work_order_no" label="工单号" min-width="140">
+      <el-table
+        :data="recentReports"
+        stripe
+        border
+        style="width: 100%;"
+      >
+        <el-table-column
+          prop="work_order_no"
+          label="工单号"
+          min-width="140"
+        >
           <template #default="{ row }">
             <span style="font-weight: 600; color: #409eff;">{{ row.work_order_no }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="step_name" label="报工工序" width="140" align="center">
+        <el-table-column
+          prop="step_name"
+          label="报工工序"
+          width="140"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag effect="plain" type="primary">{{ row.step_name }}</el-tag>
+            <el-tag
+              effect="plain"
+              type="primary"
+            >
+              {{ row.step_name }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="report_qty" label="合格数" width="90" align="center">
+        <el-table-column
+          prop="report_qty"
+          label="合格数"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
             <span style="color: #67c23a; font-weight: bold;">+{{ row.report_qty }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="hours_spent" label="工时(h)" width="85" align="center" />
-        <el-table-column prop="worker_name" label="报工人员" width="150">
+        <el-table-column
+          prop="hours_spent"
+          label="工时(h)"
+          width="85"
+          align="center"
+        />
+        <el-table-column
+          prop="worker_name"
+          label="报工人员"
+          width="150"
+        >
           <template #default="{ row }">
             <div>{{ row.worker_name }}</div>
             <span style="font-size: 11px; color: #909399;">钉钉: {{ row.dingtalk_userid || '-' }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="created_at" label="报工时间" min-width="160" />
+        <el-table-column
+          prop="created_at"
+          label="报工时间"
+          min-width="160"
+        />
       </el-table>
     </el-card>
   </div>

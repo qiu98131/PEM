@@ -1,9 +1,16 @@
 <template>
   <div class="message-view-container">
     <div class="main-card">
-      <el-tabs v-model="activeTab" class="message-tabs" @tab-change="handleTabChange">
+      <el-tabs
+        v-model="activeTab"
+        class="message-tabs"
+        @tab-change="handleTabChange"
+      >
         <!-- ==================== Tab 1: 我的个人收件箱 ==================== -->
-        <el-tab-pane label="我的收件箱" name="inbox">
+        <el-tab-pane
+          label="我的收件箱"
+          name="inbox"
+        >
           <!-- 筛选与操作栏 -->
           <div class="filter-bar">
             <el-input
@@ -14,23 +21,80 @@
               style="width: 280px"
               @keyup.enter="fetchInbox"
             />
-            <el-select v-model="inboxQuery.msg_type" placeholder="消息分类" clearable style="width: 140px" @change="fetchInbox">
-              <el-option label="全部分类" :value="undefined" />
-              <el-option label="系统通知" value="SYSTEM" />
-              <el-option label="车间工单" value="WORK_ORDER" />
-              <el-option label="质检预警" value="QUALITY_ALERT" />
-              <el-option label="流程审批" value="APPROVAL" />
-              <el-option label="其他" value="OTHER" />
+            <el-select
+              v-model="inboxQuery.msg_type"
+              placeholder="消息分类"
+              clearable
+              style="width: 140px"
+              @change="fetchInbox"
+            >
+              <el-option
+                label="全部分类"
+                :value="undefined"
+              />
+              <el-option
+                label="系统通知"
+                value="SYSTEM"
+              />
+              <el-option
+                label="车间工单"
+                value="WORK_ORDER"
+              />
+              <el-option
+                label="质检预警"
+                value="QUALITY_ALERT"
+              />
+              <el-option
+                label="流程审批"
+                value="APPROVAL"
+              />
+              <el-option
+                label="其他"
+                value="OTHER"
+              />
             </el-select>
-            <el-select v-model="inboxQuery.is_read" placeholder="阅读状态" clearable style="width: 120px" @change="fetchInbox">
-              <el-option label="全部" :value="undefined" />
-              <el-option label="仅未读" :value="false" />
-              <el-option label="仅已读" :value="true" />
+            <el-select
+              v-model="inboxQuery.is_read"
+              placeholder="阅读状态"
+              clearable
+              style="width: 120px"
+              @change="fetchInbox"
+            >
+              <el-option
+                label="全部"
+                :value="undefined"
+              />
+              <el-option
+                label="仅未读"
+                :value="false"
+              />
+              <el-option
+                label="仅已读"
+                :value="true"
+              />
             </el-select>
-            <el-button type="primary" icon="Search" @click="fetchInbox">查询</el-button>
-            <el-button icon="Refresh" @click="resetInboxQuery">重置</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="fetchInbox"
+            >
+              查询
+            </el-button>
+            <el-button
+              icon="Refresh"
+              @click="resetInboxQuery"
+            >
+              重置
+            </el-button>
             <div class="spacer" />
-            <el-button type="success" plain icon="Check" @click="handleMarkAllRead">全部标为已读</el-button>
+            <el-button
+              type="success"
+              plain
+              icon="Check"
+              @click="handleMarkAllRead"
+            >
+              全部标为已读
+            </el-button>
           </div>
 
           <!-- 收件箱列表 -->
@@ -42,41 +106,108 @@
             border
             style="width: 100%"
           >
-            <el-table-column width="60" align="center">
+            <el-table-column
+              width="60"
+              align="center"
+            >
               <template #default="{ row }">
-                <span :class="['read-dot', row.is_read ? 'is-read' : 'is-unread']" :title="row.is_read ? '已读' : '未读'" />
+                <span
+                  :class="['read-dot', row.is_read ? 'is-read' : 'is-unread']"
+                  :title="row.is_read ? '已读' : '未读'"
+                />
               </template>
             </el-table-column>
-            <el-table-column prop="priority" label="紧急度" width="90" align="center">
+            <el-table-column
+              prop="priority"
+              label="紧急度"
+              width="90"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getPriorityTag(row.priority)" effect="dark" size="small">
+                <el-tag
+                  :type="getPriorityTag(row.priority)"
+                  effect="dark"
+                  size="small"
+                >
                   {{ getPriorityLabel(row.priority) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="type" label="消息分类" width="110" align="center">
+            <el-table-column
+              prop="type"
+              label="消息分类"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getTypeTag(row.type)">{{ getTypeLabel(row.type) }}</el-tag>
+                <el-tag :type="getTypeTag(row.type)">
+                  {{ getTypeLabel(row.type) }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="title" label="消息标题" min-width="240" show-overflow-tooltip>
+            <el-table-column
+              prop="title"
+              label="消息标题"
+              min-width="240"
+              show-overflow-tooltip
+            >
               <template #default="{ row }">
-                <span :class="['message-title', { unread: !row.is_read }]" @click="handleViewDetail(row)">
+                <span
+                  :class="['message-title', { unread: !row.is_read }]"
+                  @click="handleViewDetail(row)"
+                >
                   {{ row.title }}
                 </span>
               </template>
             </el-table-column>
-            <el-table-column prop="sender_name" label="发送人" width="120" align="center" />
-            <el-table-column prop="send_time" label="接收时间" width="170" align="center">
+            <el-table-column
+              prop="sender_name"
+              label="发送人"
+              width="120"
+              align="center"
+            />
+            <el-table-column
+              prop="send_time"
+              label="接收时间"
+              width="170"
+              align="center"
+            >
               <template #default="{ row }">
                 {{ formatDateTime(row.send_time) }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="160" align="center" fixed="right">
+            <el-table-column
+              label="操作"
+              width="160"
+              align="center"
+              fixed="right"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link icon="View" @click="handleViewDetail(row)">查看</el-button>
-                <el-button v-if="!row.is_read" type="success" link icon="Check" @click="handleMarkRead(row)">已读</el-button>
-                <el-button type="danger" link icon="Delete" @click="handleDeleteMyMsg(row)">删除</el-button>
+                <el-button
+                  type="primary"
+                  link
+                  icon="View"
+                  @click="handleViewDetail(row)"
+                >
+                  查看
+                </el-button>
+                <el-button
+                  v-if="!row.is_read"
+                  type="success"
+                  link
+                  icon="Check"
+                  @click="handleMarkRead(row)"
+                >
+                  已读
+                </el-button>
+                <el-button
+                  type="danger"
+                  link
+                  icon="Delete"
+                  @click="handleDeleteMyMsg(row)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -96,7 +227,10 @@
         </el-tab-pane>
 
         <!-- ==================== Tab 2: 消息发布与监控 (管理员) ==================== -->
-        <el-tab-pane label="消息发布与触达管理" name="admin">
+        <el-tab-pane
+          label="消息发布与触达管理"
+          name="admin"
+        >
           <div class="filter-bar">
             <el-input
               v-model="adminQuery.keyword"
@@ -106,17 +240,55 @@
               style="width: 280px"
               @keyup.enter="fetchAdminMessages"
             />
-            <el-select v-model="adminQuery.msg_type" placeholder="消息分类" clearable style="width: 140px" @change="fetchAdminMessages">
-              <el-option label="全部分类" :value="undefined" />
-              <el-option label="系统通知" value="SYSTEM" />
-              <el-option label="车间工单" value="WORK_ORDER" />
-              <el-option label="质检预警" value="QUALITY_ALERT" />
-              <el-option label="流程审批" value="APPROVAL" />
+            <el-select
+              v-model="adminQuery.msg_type"
+              placeholder="消息分类"
+              clearable
+              style="width: 140px"
+              @change="fetchAdminMessages"
+            >
+              <el-option
+                label="全部分类"
+                :value="undefined"
+              />
+              <el-option
+                label="系统通知"
+                value="SYSTEM"
+              />
+              <el-option
+                label="车间工单"
+                value="WORK_ORDER"
+              />
+              <el-option
+                label="质检预警"
+                value="QUALITY_ALERT"
+              />
+              <el-option
+                label="流程审批"
+                value="APPROVAL"
+              />
             </el-select>
-            <el-button type="primary" icon="Search" @click="fetchAdminMessages">查询</el-button>
-            <el-button icon="Refresh" @click="resetAdminQuery">重置</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="fetchAdminMessages"
+            >
+              查询
+            </el-button>
+            <el-button
+              icon="Refresh"
+              @click="resetAdminQuery"
+            >
+              重置
+            </el-button>
             <div class="spacer" />
-            <el-button type="primary" icon="Plus" @click="openPublishDialog">发布新消息 / 全员公告</el-button>
+            <el-button
+              type="primary"
+              icon="Plus"
+              @click="openPublishDialog"
+            >
+              发布新消息 / 全员公告
+            </el-button>
           </div>
 
           <!-- 发送记录表格 -->
@@ -128,53 +300,115 @@
             border
             style="width: 100%"
           >
-            <el-table-column prop="id" label="ID" width="70" align="center" />
-            <el-table-column prop="priority" label="紧急度" width="90" align="center">
+            <el-table-column
+              prop="id"
+              label="ID"
+              width="70"
+              align="center"
+            />
+            <el-table-column
+              prop="priority"
+              label="紧急度"
+              width="90"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getPriorityTag(row.priority)" effect="dark" size="small">
+                <el-tag
+                  :type="getPriorityTag(row.priority)"
+                  effect="dark"
+                  size="small"
+                >
                   {{ getPriorityLabel(row.priority) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="type" label="分类" width="110" align="center">
+            <el-table-column
+              prop="type"
+              label="分类"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getTypeTag(row.type)">{{ getTypeLabel(row.type) }}</el-tag>
+                <el-tag :type="getTypeTag(row.type)">
+                  {{ getTypeLabel(row.type) }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="title" label="消息标题" min-width="220" show-overflow-tooltip />
-            <el-table-column prop="send_type" label="触达范围" width="110" align="center">
+            <el-table-column
+              prop="title"
+              label="消息标题"
+              min-width="220"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="send_type"
+              label="触达范围"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="row.send_type === 'ALL' ? 'danger' : 'info'" effect="plain">
+                <el-tag
+                  :type="row.send_type === 'ALL' ? 'danger' : 'info'"
+                  effect="plain"
+                >
                   {{ row.send_type === 'ALL' ? '全员广播' : (row.send_type === 'DEPT' ? '指定部门' : '指定人员') }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="is_dingtalk_push" label="钉钉工作通知" width="130" align="center">
+            <el-table-column
+              prop="is_dingtalk_push"
+              label="钉钉工作通知"
+              width="130"
+              align="center"
+            >
               <template #default="{ row }">
                 <el-tag :type="row.is_dingtalk_push ? 'success' : 'info'">
                   {{ row.is_dingtalk_push ? '已同步推送' : '站内信' }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="已读进度 / 触达率" width="180" align="center">
+            <el-table-column
+              label="已读进度 / 触达率"
+              width="180"
+              align="center"
+            >
               <template #default="{ row }">
                 <div class="read-progress">
                   <el-progress
                     :percentage="row.total_target_count > 0 ? Math.round((row.read_count / row.total_target_count) * 100) : 100"
                     :status="row.read_count === row.total_target_count ? 'success' : ''"
                   />
-                  <div class="progress-text">{{ row.read_count }} / {{ row.total_target_count }} 已读</div>
+                  <div class="progress-text">
+                    {{ row.read_count }} / {{ row.total_target_count }} 已读
+                  </div>
                 </div>
               </template>
             </el-table-column>
-            <el-table-column prop="send_time" label="发布时间" width="170" align="center">
+            <el-table-column
+              prop="send_time"
+              label="发布时间"
+              width="170"
+              align="center"
+            >
               <template #default="{ row }">
                 {{ formatDateTime(row.send_time) }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="120" align="center" fixed="right">
+            <el-table-column
+              label="操作"
+              width="120"
+              align="center"
+              fixed="right"
+            >
               <template #default="{ row }">
-                <el-button type="danger" link icon="Delete" @click="handleDeleteAdminMsg(row)">撤回/删除</el-button>
+                <el-button
+                  type="danger"
+                  link
+                  icon="Delete"
+                  @click="handleDeleteAdminMsg(row)"
+                >
+                  撤回/删除
+                </el-button>
               </template>
             </el-table-column>
           </el-table>
@@ -202,13 +436,26 @@
       size="540px"
       destroy-on-close
     >
-      <div v-if="currentMsg" class="msg-detail-wrapper">
+      <div
+        v-if="currentMsg"
+        class="msg-detail-wrapper"
+      >
         <div class="detail-header">
           <div class="header-tags">
-            <el-tag :type="getPriorityTag(currentMsg.priority)" effect="dark" size="small">{{ getPriorityLabel(currentMsg.priority) }}</el-tag>
-            <el-tag :type="getTypeTag(currentMsg.type)">{{ getTypeLabel(currentMsg.type) }}</el-tag>
+            <el-tag
+              :type="getPriorityTag(currentMsg.priority)"
+              effect="dark"
+              size="small"
+            >
+              {{ getPriorityLabel(currentMsg.priority) }}
+            </el-tag>
+            <el-tag :type="getTypeTag(currentMsg.type)">
+              {{ getTypeLabel(currentMsg.type) }}
+            </el-tag>
           </div>
-          <h3 class="detail-title">{{ currentMsg.title }}</h3>
+          <h3 class="detail-title">
+            {{ currentMsg.title }}
+          </h3>
           <div class="detail-meta">
             <span>发送人：<strong>{{ currentMsg.sender_name }}</strong></span>
             <span>发送时间：{{ formatDateTime(currentMsg.send_time) }}</span>
@@ -218,11 +465,20 @@
         <el-divider />
 
         <div class="detail-content">
-          <p class="content-text">{{ currentMsg.content }}</p>
+          <p class="content-text">
+            {{ currentMsg.content }}
+          </p>
         </div>
 
-        <div v-if="currentMsg.link_url" class="detail-action">
-          <el-button type="primary" icon="Right" @click="handleNavigate(currentMsg.link_url)">
+        <div
+          v-if="currentMsg.link_url"
+          class="detail-action"
+        >
+          <el-button
+            type="primary"
+            icon="Right"
+            @click="handleNavigate(currentMsg.link_url)"
+          >
             点击直接前往关联业务页面
           </el-button>
         </div>
@@ -236,48 +492,122 @@
       width="640px"
       destroy-on-close
     >
-      <el-form ref="publishFormRef" :model="publishForm" :rules="publishRules" label-width="110px">
-        <el-form-item label="消息标题" prop="title">
-          <el-input v-model="publishForm.title" placeholder="请输入通知标题" />
+      <el-form
+        ref="publishFormRef"
+        :model="publishForm"
+        :rules="publishRules"
+        label-width="110px"
+      >
+        <el-form-item
+          label="消息标题"
+          prop="title"
+        >
+          <el-input
+            v-model="publishForm.title"
+            placeholder="请输入通知标题"
+          />
         </el-form-item>
         <el-row :gutter="16">
           <el-col :span="12">
-            <el-form-item label="消息分类" prop="type">
-              <el-select v-model="publishForm.type" style="width: 100%">
-                <el-option label="系统通知 (SYSTEM)" value="SYSTEM" />
-                <el-option label="车间工单 (WORK_ORDER)" value="WORK_ORDER" />
-                <el-option label="质检预警 (QUALITY_ALERT)" value="QUALITY_ALERT" />
-                <el-option label="流程审批 (APPROVAL)" value="APPROVAL" />
-                <el-option label="其他 (OTHER)" value="OTHER" />
+            <el-form-item
+              label="消息分类"
+              prop="type"
+            >
+              <el-select
+                v-model="publishForm.type"
+                style="width: 100%"
+              >
+                <el-option
+                  label="系统通知 (SYSTEM)"
+                  value="SYSTEM"
+                />
+                <el-option
+                  label="车间工单 (WORK_ORDER)"
+                  value="WORK_ORDER"
+                />
+                <el-option
+                  label="质检预警 (QUALITY_ALERT)"
+                  value="QUALITY_ALERT"
+                />
+                <el-option
+                  label="流程审批 (APPROVAL)"
+                  value="APPROVAL"
+                />
+                <el-option
+                  label="其他 (OTHER)"
+                  value="OTHER"
+                />
               </el-select>
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="紧急程度" prop="priority">
-              <el-select v-model="publishForm.priority" style="width: 100%">
-                <el-option label="普通 (NORMAL)" value="NORMAL" />
-                <el-option label="紧急 (HIGH)" value="HIGH" />
-                <el-option label="次要 (LOW)" value="LOW" />
+            <el-form-item
+              label="紧急程度"
+              prop="priority"
+            >
+              <el-select
+                v-model="publishForm.priority"
+                style="width: 100%"
+              >
+                <el-option
+                  label="普通 (NORMAL)"
+                  value="NORMAL"
+                />
+                <el-option
+                  label="紧急 (HIGH)"
+                  value="HIGH"
+                />
+                <el-option
+                  label="次要 (LOW)"
+                  value="LOW"
+                />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
 
-        <el-form-item label="触达范围" prop="send_type">
+        <el-form-item
+          label="触达范围"
+          prop="send_type"
+        >
           <el-radio-group v-model="publishForm.send_type">
-            <el-radio label="ALL">全员广播 (203人)</el-radio>
-            <el-radio label="DEPT">指定部门</el-radio>
-            <el-radio label="USER">指定员工</el-radio>
+            <el-radio label="ALL">
+              全员广播 (203人)
+            </el-radio>
+            <el-radio label="DEPT">
+              指定部门
+            </el-radio>
+            <el-radio label="USER">
+              指定员工
+            </el-radio>
           </el-radio-group>
         </el-form-item>
 
-        <el-form-item v-if="publishForm.send_type === 'DEPT'" label="选择部门" prop="target_ids">
-          <el-select v-model="publishForm.target_ids" multiple placeholder="请选择接收部门" style="width: 100%">
-            <el-option v-for="d in departmentList" :key="d.id" :label="d.name" :value="d.id" />
+        <el-form-item
+          v-if="publishForm.send_type === 'DEPT'"
+          label="选择部门"
+          prop="target_ids"
+        >
+          <el-select
+            v-model="publishForm.target_ids"
+            multiple
+            placeholder="请选择接收部门"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="d in departmentList"
+              :key="d.id"
+              :label="d.name"
+              :value="d.id"
+            />
           </el-select>
         </el-form-item>
 
-        <el-form-item v-if="publishForm.send_type === 'USER'" label="选择员工" prop="target_ids">
+        <el-form-item
+          v-if="publishForm.send_type === 'USER'"
+          label="选择员工"
+          prop="target_ids"
+        >
           <el-select
             v-model="publishForm.target_ids"
             multiple
@@ -297,7 +627,10 @@
         </el-form-item>
 
         <el-form-item label="关联跳转链接">
-          <el-input v-model="publishForm.link_url" placeholder="如：/work-orders 或 /pressure-test" />
+          <el-input
+            v-model="publishForm.link_url"
+            placeholder="如：/work-orders 或 /pressure-test"
+          />
         </el-form-item>
 
         <el-form-item label="钉钉工作通知">
@@ -306,7 +639,10 @@
           </el-checkbox>
         </el-form-item>
 
-        <el-form-item label="消息正文" prop="content">
+        <el-form-item
+          label="消息正文"
+          prop="content"
+        >
           <el-input
             v-model="publishForm.content"
             type="textarea"
@@ -316,8 +652,16 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="publishDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="publishing" @click="submitPublish">确认发布并派发</el-button>
+        <el-button @click="publishDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="publishing"
+          @click="submitPublish"
+        >
+          确认发布并派发
+        </el-button>
       </template>
     </el-dialog>
   </div>

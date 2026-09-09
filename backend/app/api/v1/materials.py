@@ -1,22 +1,37 @@
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import require_permission
 from app.core.exceptions import PLMException
 from app.core.response import success_response
-from app.models.material import ItemRevision, Material
+from app.models.bom import BOMHeader, BOMItem
+from app.models.material import ItemRevision, Material, MaterialCategory
 from app.models.user import User
 from app.schemas.material import (
     ItemRevisionOut,
+    MaterialCodeValidateRequest,
     MaterialCreate,
     MaterialReleaseRequest,
     MaterialReviseRequest,
     MaterialUpdate,
+    StandardCodeFormatRequest,
 )
+from app.services.material_coding_service import (
+    check_code_unique,
+    format_standard_part_code,
+    generate_next_purchased_code,
+    get_registered_part_families,
+    get_registered_standard_suffixes,
+    normalize_code,
+    to_half_width,
+    validate_item_code,
+)
+from app.services.stock_movement_service import stock_movement_service
 
 router = APIRouter(prefix="/materials", tags=["物料主数据与版本链(PLM)"])
 
@@ -34,6 +49,8 @@ def _serialize_material(mat: Material) -> dict:
     return {
         "id": mat.id,
         "code": mat.code,
+        "norm_code": mat.norm_code or normalize_code(mat.code),
+        "sort_code": mat.sort_code if mat.sort_code is not None else 100,
         "name": mat.name,
         "category": mat.category,
         "unit": mat.unit,
@@ -65,6 +82,10 @@ def _serialize_material(mat: Material) -> dict:
         "revision": rev.revision if rev else "A",
         "version": rev.revision if rev else "A",
         "lifecycle_state": rev.lifecycle_state if rev else "DRAFT",
+        "is_wear_part": rev.is_wear_part if rev else False,
+        "rated_lifespan_hours": rev.rated_lifespan_hours if rev else 0.0,
+        "failure_mode": rev.failure_mode if rev else None,
+        "maintenance_guide": rev.maintenance_guide if rev else None,
         "created_at": mat.created_at,
         "updated_at": mat.updated_at,
         "created_by": mat.created_by,
@@ -73,27 +94,115 @@ def _serialize_material(mat: Material) -> dict:
     }
 
 
-@router.get("", summary="分页获取物料主数据列表 (含当前生效版本)")
+@router.get("/part-families", summary="获取已登记的常用独立部件族字典 (规则 4.1(5))")
+def list_part_families(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:view"))
+):
+    families = get_registered_part_families(db)
+    return success_response(data=families)
+
+
+@router.get("/generate-purchased-code", summary="自动生成下一个外购件5位流水号 (规则 4.2(3))")
+def get_next_purchased_code(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:create"))
+):
+    next_code = generate_next_purchased_code(db)
+    return success_response(data={"code": next_code, "category": "WG"})
+
+
+@router.get("/standard-suffixes", summary="获取已登记的标准件受控性能等级与材质后缀字典 (规则 4.3(3))")
+def list_standard_suffixes(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:view"))
+):
+    suffixes = sorted(get_registered_standard_suffixes(db))
+    return success_response(data=suffixes)
+
+
+@router.post("/format-standard-code", summary="生成标准件规范三段式编码 (规则 4.3)")
+def format_standard_code(
+    req: StandardCodeFormatRequest,
+    current_user: User = Depends(require_permission("plm:item:create"))
+):
+    formatted = format_standard_part_code(req.standard_no, req.spec, req.grade_or_material)
+    return success_response(data={"code": formatted, "category": "BZ"})
+
+
+@router.post("/validate-code", summary="拟定物料编码即时校验与查重 (规则 6(1))")
+def validate_code(
+    req: MaterialCodeValidateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:view"))
+):
+    # 1. 结构规则校验
+    is_valid, msg, meta = validate_item_code(db, req.code, req.category)
+    if not is_valid:
+        return success_response(data={
+            "is_valid": False,
+            "msg": msg,
+            "norm_code": meta.get("norm_code", ""),
+            "meta": meta
+        })
+
+    # 2. 全局唯一性校验
+    is_unique, uniq_msg = check_code_unique(db, req.code, req.item_id)
+    if not is_unique:
+        return success_response(data={
+            "is_valid": False,
+            "msg": uniq_msg,
+            "norm_code": meta.get("norm_code", ""),
+            "meta": meta
+        })
+
+    return success_response(data={
+        "is_valid": True,
+        "msg": "编码格式规范且系统全局唯一！",
+        "norm_code": meta.get("norm_code", ""),
+        "meta": meta
+    })
+
+
+@router.get("", summary="分页获取物料主数据列表 (支持sort_code排序与规范化编码检索)")
 def list_materials(
     category: Optional[str] = None,
     keyword: Optional[str] = None,
     page: int = Query(1, ge=1, description="当前页码"),
-    size: int = Query(20, ge=1, le=100, description="每页条数"),
+    size: int = Query(20, ge=1, le=1000, description="每页条数"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("plm:item:view"))
 ):
     query = db.query(Material).filter(Material.is_deleted == False)
+
+    # 兼容历史分类映射
     if category:
-        query = query.filter(Material.category == category)
+        cat_upper = category.upper()
+        if cat_upper in [MaterialCategory.CP.value, "PRODUCT"]:
+            query = query.filter(or_(Material.category == MaterialCategory.CP.value, Material.category == "PRODUCT"))
+        elif cat_upper in [MaterialCategory.LJ.value, "SELF_MADE", "OUTSOURCED"]:
+            query = query.filter(or_(Material.category == MaterialCategory.LJ.value, Material.category == "SELF_MADE", Material.category == "OUTSOURCED"))
+        elif cat_upper in [MaterialCategory.WG.value, "PURCHASED"]:
+            query = query.filter(or_(Material.category == MaterialCategory.WG.value, Material.category == "PURCHASED"))
+        elif cat_upper in [MaterialCategory.BJ.value, MaterialCategory.BZ.value]:
+            query = query.filter(Material.category == cat_upper)
+        else:
+            query = query.filter(Material.category == category)
+
     if keyword:
         kw = f"%{keyword.strip()}%"
+        kw_norm = f"%{normalize_code(keyword.strip())}%"
         query = query.filter(
-            (Material.code.ilike(kw)) |
-            (Material.name.ilike(kw))
+            or_(
+                Material.code.ilike(kw),
+                Material.norm_code.ilike(kw_norm),
+                Material.name.ilike(kw)
+            )
         )
 
     total = query.count()
-    items = query.order_by(Material.id.desc()).offset((page - 1) * size).limit(size).all()
+    # 规则 6(5)：sort_code 升序，code 升序为稳定次键
+    items = query.order_by(Material.sort_code.asc(), Material.code.asc()).offset((page - 1) * size).limit(size).all()
 
     return success_response(data={
         "items": [_serialize_material(item) for item in items],
@@ -109,19 +218,42 @@ def create_material(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("plm:item:create"))
 ):
-    code_clean = item_in.code.strip()
-    exist = db.query(Material).filter(
-        Material.code == code_clean,
-        Material.is_deleted == False
-    ).first()
-    if exist:
-        raise PLMException(20001, f"物料编码 [{item_in.code}] 已存在，请勿重复创建")
+    raw_code = item_in.code.strip()
+    # 强制全角转半角、乘号统一归一化为大写X、去除所有无意义空格并转大写，杜绝全角字符与特殊乘号入库
+    code_clean = to_half_width(raw_code).strip().upper().replace("×", "X")
+    category_clean = item_in.category or MaterialCategory.LJ.value
 
-    # 1. 创建物料对象主档 (Item Master)
+    # 1. 业务格式合规性检查 (第四次送审稿)
+    is_valid, val_msg, meta = validate_item_code(db, code_clean, category_clean)
+    if not is_valid:
+        raise PLMException(20010, val_msg)
+
+    # 2. 全局唯一性校验 (含软删除和停用记录)
+    is_unique, uniq_msg = check_code_unique(db, code_clean)
+    if not is_unique:
+        raise PLMException(20001, uniq_msg)
+
+    norm = meta.get("norm_code") or normalize_code(code_clean)
+
+    # 规则 6(5)：排序码推荐映射（CP:10, BJ:20, LJ:30, BZ:40, WG:50）
+    category_sort_defaults = {
+        MaterialCategory.CP.value: 10, "PRODUCT": 10,
+        MaterialCategory.BJ.value: 20, "ASSEMBLY": 20,
+        MaterialCategory.LJ.value: 30, "SELF_MADE": 30, "OUTSOURCED": 30,
+        MaterialCategory.BZ.value: 40, "STANDARD": 40,
+        MaterialCategory.WG.value: 50, "PURCHASED": 50,
+    }
+    assigned_sort_code = item_in.sort_code
+    if assigned_sort_code is None or assigned_sort_code == 100:
+        assigned_sort_code = category_sort_defaults.get(category_clean, 100)
+
+    # 3. 创建物料对象主档 (Item Master)
     mat = Material(
         code=code_clean,
+        norm_code=norm,
+        sort_code=assigned_sort_code,
         name=item_in.name.strip(),
-        category=item_in.category or "SELF_MADE",
+        category=category_clean,
         unit=item_in.unit or "件",
         status=item_in.status if item_in.status is not None else 1,
         notes=item_in.notes,
@@ -130,7 +262,7 @@ def create_material(
     db.add(mat)
     db.flush()
 
-    # 2. 自动生成首版工程设计版本 (Item Revision A)
+    # 4. 自动生成首版工程设计版本 (Item Revision A)
     initial_rev_code = item_in.revision or "A"
     initial_state = item_in.lifecycle_state or "DRAFT"
     init_stock = float(item_in.stock_qty or 0.0)
@@ -147,44 +279,44 @@ def create_material(
         doc_revision_id=item_in.doc_revision_id,
         cost_price=item_in.cost_price or 0.0,
         safety_stock=item_in.safety_stock or 0.0,
-        stock_qty=init_stock,
+        stock_qty=0.0,
         weight=item_in.weight,
         change_order_no=item_in.change_order_no,
         effective_date=item_in.effective_date or (datetime.utcnow() if initial_state == "RELEASED" else None),
         notes="首发初始版本",
         is_current=True,
+        is_wear_part=bool(item_in.is_wear_part),
+        rated_lifespan_hours=float(item_in.rated_lifespan_hours or 0.0),
+        failure_mode=item_in.failure_mode,
+        maintenance_guide=item_in.maintenance_guide,
         created_by=current_user.name
     )
     db.add(rev)
     db.flush()
 
-    # 如果录入了期初库存，自动生成首笔期初库存凭证 (确保凭证全量可追溯)
+    mat.current_revision_id = rev.id
+    db.flush()
+
+    # 如果录入了期初库存，通过统一服务过账初始库存移动凭证
     if init_stock > 0:
-        from app.models.stock_movement import StockMovement
-        init_mov = StockMovement(
-            movement_no=f"MOV-INIT-{datetime.now().strftime('%Y%m%d')}-{mat.id}",
+        stock_movement_service.record_movement_transaction(
+            db=db,
             material_id=mat.id,
             movement_type="INITIAL_STOCK",
             quantity=init_stock,
             unit=mat.unit or "件",
-            before_stock=0.0,
-            after_stock=init_stock,
             source_doc_type="INITIAL_STOCK",
             source_doc_no="INIT",
             warehouse_location="A-01-01",
-            operator_id=current_user.id,
-            operator_name=current_user.name,
+            operator=current_user,
             notes="创建物料时录入的期初建账库存",
-            created_by=current_user.name
+            commit=False
         )
-        db.add(init_mov)
 
-    # 3. 关联当前版本
-    mat.current_revision_id = rev.id
     db.commit()
     db.refresh(mat)
 
-    return success_response(data=_serialize_material(mat), msg="物料主档及初始版本创建成功")
+    return success_response(data=_serialize_material(mat), msg="物料主档及初始工程版本创建成功")
 
 
 @router.get("/{material_id}", summary="获取指定物料详情 (含当前工程版本与版本列表)")
@@ -225,6 +357,60 @@ def list_material_revisions(
     return success_response(data=[ItemRevisionOut.model_validate(r).model_dump() for r in revisions])
 
 
+@router.get("/{material_id}/where-used", summary="零部件多层使用清单反查 (Where-Used共用件影响分析，规则 4.4(3))")
+def get_material_where_used(
+    material_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:view"))
+):
+    mat = db.query(Material).filter(Material.id == material_id, Material.is_deleted == False).first()
+    if not mat:
+        raise PLMException(20002, "指定的物料档案未找到或已被删除")
+
+    # 查询所有引用当前物料作为子项的有效 BOM 项
+    bom_items = db.query(BOMItem).join(
+        BOMHeader, BOMItem.bom_id == BOMHeader.id
+    ).join(
+        Material, BOMHeader.material_id == Material.id
+    ).filter(
+        BOMItem.child_material_id == material_id,
+        BOMItem.is_deleted == False,
+        BOMHeader.is_deleted == False
+    ).all()
+
+    results: List[dict] = []
+    for bi in bom_items:
+        parent_hdr = bi.bom
+        parent_mat = parent_hdr.material if parent_hdr else None
+        if not parent_mat:
+            continue
+
+        results.append({
+            "bom_id": parent_hdr.id,
+            "bom_code": parent_hdr.bom_code,
+            "bom_family_id": parent_hdr.bom_family_id,
+            "parent_material_id": parent_mat.id,
+            "parent_code": parent_mat.code,
+            "parent_name": parent_mat.name,
+            "parent_category": parent_mat.category,
+            "parent_revision": parent_hdr.version,
+            "position_no": bi.position_no,
+            "quantity": float(bi.quantity or 1.0),
+            "spare_qty": float(bi.spare_qty or 0.0),
+            "unit": bi.unit or parent_mat.unit or "件",
+            "process_notes": bi.process_notes,
+            "is_substitute": bi.is_substitute,
+        })
+
+    return success_response(data={
+        "material_id": mat.id,
+        "material_code": mat.code,
+        "material_name": mat.name,
+        "usages": results,
+        "total_usages": len(results)
+    })
+
+
 @router.put("/{material_id}", summary="更新物料主数据 (若当前版本已发布则锁定工程字段)")
 def update_material(
     material_id: int,
@@ -236,7 +422,7 @@ def update_material(
     if not mat:
         raise PLMException(20002, "指定的物料档案未找到或已被删除")
 
-    # 1. 更新物料主档身份字段 (永远可由具有权限者维护)
+    # 1. 更新主档身份属性
     if item_in.name is not None:
         mat.name = item_in.name.strip()
     if item_in.category is not None:
@@ -245,19 +431,21 @@ def update_material(
         mat.unit = item_in.unit
     if item_in.status is not None:
         mat.status = item_in.status
+    if item_in.sort_code is not None:
+        mat.sort_code = item_in.sort_code
     if item_in.notes is not None:
         mat.notes = item_in.notes
 
     rev = mat.current_revision
 
-    # 对标 SAP 约束：拦截直接向物料主档篡改库存数量 (严格要求出入库凭证过账)
+    # 对标 SAP 约束：拦截直接向主档篡改库存
     if item_in.stock_qty is not None and rev and abs(float(item_in.stock_qty) - float(rev.stock_qty or 0.0)) > 1e-4:
         raise PLMException(
             30002,
-            "对标 SAP 规范：物料当前库存为收发存凭证派生属性，禁止直接编辑！请通过【出入库移动凭证 (Stock Movement)】过账维护。"
+            "对标 SAP 规范：物料当前库存为收发存凭证派生属性，禁止直接编辑！请通过【出入库移动凭证】过账维护。"
         )
 
-    # 2. 检查工程属性更新是否命中已发布锁定版本
+    # 2. 检查工程属性更新
     engineering_fields_changed = any([
         item_in.spec is not None,
         item_in.material_type is not None,
@@ -268,11 +456,14 @@ def update_material(
         item_in.safety_stock is not None,
         item_in.weight is not None,
         item_in.change_order_no is not None,
+        item_in.is_wear_part is not None,
+        item_in.rated_lifespan_hours is not None,
+        item_in.failure_mode is not None,
+        item_in.maintenance_guide is not None,
     ])
 
     if engineering_fields_changed or item_in.document_id is not None or item_in.doc_revision_id is not None:
         if not rev:
-            # 补建 Revision A
             rev = ItemRevision(
                 item_id=mat.id,
                 revision="A",
@@ -282,16 +473,19 @@ def update_material(
             )
             db.add(rev)
             db.flush()
+            db.query(ItemRevision).filter(
+                ItemRevision.item_id == mat.id,
+                ItemRevision.id != rev.id
+            ).update({"is_current": False})
             mat.current_revision_id = rev.id
 
-        # 对标 Teamcenter 规则：已发布版本物理锁定不可原地修改！
+        # Teamcenter 规则：已发布锁定
         if rev.lifecycle_state == "RELEASED":
             raise PLMException(
                 20005,
                 f"当前版本 [Rev {rev.revision}] 已发布锁定，禁止原地修改！请使用'改版 (Revise)'派生新版本。"
             )
 
-        # 草稿状态允许正常更新
         if item_in.spec is not None:
             rev.spec = item_in.spec
         if item_in.material_type is not None:
@@ -314,6 +508,14 @@ def update_material(
             rev.weight = item_in.weight
         if item_in.change_order_no is not None:
             rev.change_order_no = item_in.change_order_no
+        if item_in.is_wear_part is not None:
+            rev.is_wear_part = item_in.is_wear_part
+        if item_in.rated_lifespan_hours is not None:
+            rev.rated_lifespan_hours = item_in.rated_lifespan_hours
+        if item_in.failure_mode is not None:
+            rev.failure_mode = item_in.failure_mode
+        if item_in.maintenance_guide is not None:
+            rev.maintenance_guide = item_in.maintenance_guide
         rev.updated_by = current_user.name
         rev.updated_at = datetime.utcnow()
 
@@ -338,7 +540,7 @@ def revise_material(
 
     new_rev_code = req.new_revision.strip()
 
-    # 检查版本号唯一性约束 (item_id, revision)
+    # 检查版本号唯一性
     exist_rev = db.query(ItemRevision).filter(
         ItemRevision.item_id == material_id,
         ItemRevision.revision == new_rev_code,
@@ -349,7 +551,7 @@ def revise_material(
 
     base_rev = mat.current_revision
 
-    # 基于基准版本派生新版本，初始生命周期为 DRAFT
+    # 基于基准版本派生新版本 (图纸代号不携带版次号)
     new_rev = ItemRevision(
         item_id=mat.id,
         revision=new_rev_code,
@@ -373,7 +575,6 @@ def revise_material(
     db.add(new_rev)
     db.flush()
 
-    # 将历史版本的 is_current 置为 False
     db.query(ItemRevision).filter(
         ItemRevision.item_id == material_id,
         ItemRevision.id != new_rev.id
@@ -414,7 +615,6 @@ def release_material_revision(
     if rev.lifecycle_state == "RELEASED":
         raise PLMException(20008, f"版本 [Rev {rev.revision}] 已经是已发布状态，无需重复发布")
 
-    # 1. 冻结锁定版本
     rev.lifecycle_state = "RELEASED"
     rev.effective_date = req.effective_date or datetime.utcnow()
     if req.change_order_no:
@@ -423,7 +623,6 @@ def release_material_revision(
     rev.updated_by = current_user.name
     rev.updated_at = datetime.utcnow()
 
-    # 2. 将同物料其他版本 is_current 置为 False
     db.query(ItemRevision).filter(
         ItemRevision.item_id == material_id,
         ItemRevision.id != rev.id
@@ -455,7 +654,6 @@ def delete_material(
     mat.updated_by = current_user.name
     mat.updated_at = datetime.utcnow()
 
-    # 级联软删除版本
     db.query(ItemRevision).filter(ItemRevision.item_id == material_id).update({
         "is_deleted": True,
         "updated_by": current_user.name,

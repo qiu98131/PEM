@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -10,32 +10,20 @@ from app.core.response import success_response
 from app.models.user import User
 from app.schemas.data_center import (
     BaseDataTypeCreate,
-    BaseDataTypeOut,
     BaseDataTypeUpdate,
-    DatabaseInfoOut,
     DataServiceApiCreate,
-    DataServiceApiOut,
     DataServiceApiUpdate,
     DatasetCreate,
     DatasetExecuteRequest,
-    DatasetExecuteResult,
-    DatasetOut,
     DatasetUpdate,
     DataSourceCreate,
-    DataSourceOut,
     DataSourceTestRequest,
-    DataSourceTestResult,
     DataSourceUpdate,
     StandardFieldCreate,
-    StandardFieldOut,
     StandardFieldUpdate,
-    TableColumnInfo,
     TableCreateRequest,
-    TableDataResult,
-    TableInfoOut,
     TableUpdateRequest,
     WidgetMappingCreate,
-    WidgetMappingOut,
     WidgetMappingUpdate,
 )
 from app.services.data_center_service import data_center_service
@@ -43,15 +31,16 @@ from app.services.data_center_service import data_center_service
 router = APIRouter(prefix="/data-center", tags=["数据中心 (Data Center)"])
 
 # ==================== 1. 基准数据类型 ====================
-@router.get("/data-types", response_model=List[BaseDataTypeOut], summary="获取基准数据类型")
+@router.get("/data-types", summary="获取基准数据类型")
 def get_data_types(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取所有基准数据类型列表"""
-    return data_center_service.get_data_types(db)
+    data = data_center_service.get_data_types(db)
+    return success_response(data=data)
 
-@router.post("/data-types", response_model=BaseDataTypeOut, summary="新建基准数据类型")
+@router.post("/data-types", summary="新建基准数据类型")
 def create_data_type(
     data: BaseDataTypeCreate,
     db: Session = Depends(get_db),
@@ -59,11 +48,12 @@ def create_data_type(
 ):
     """新建基准数据类型"""
     try:
-        return data_center_service.create_data_type(db, data)
+        res = data_center_service.create_data_type(db, data)
+        return success_response(data=res, msg="基准数据类型创建成功")
     except ValueError as e:
         raise BasePlatformException(10020, str(e))
 
-@router.put("/data-types/{dt_id}", response_model=BaseDataTypeOut, summary="更新基准数据类型")
+@router.put("/data-types/{dt_id}", summary="更新基准数据类型")
 def update_data_type(
     dt_id: int,
     data: BaseDataTypeUpdate,
@@ -72,7 +62,8 @@ def update_data_type(
 ):
     """更新基准数据类型"""
     try:
-        return data_center_service.update_data_type(db, dt_id, data)
+        res = data_center_service.update_data_type(db, dt_id, data)
+        return success_response(data=res, msg="基准数据类型更新成功")
     except ValueError as e:
         raise BasePlatformException(10021, str(e))
 
@@ -91,15 +82,16 @@ def delete_data_type(
 
 
 # ==================== 2. 控件映射 ====================
-@router.get("/widget-mappings", response_model=List[WidgetMappingOut], summary="获取控件映射列表")
+@router.get("/widget-mappings", summary="获取控件映射列表")
 def get_widget_mappings(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取所有数据类型控件映射列表"""
-    return data_center_service.get_widget_mappings(db)
+    data = data_center_service.get_widget_mappings(db)
+    return success_response(data=data)
 
-@router.post("/widget-mappings", response_model=WidgetMappingOut, summary="创建控件映射")
+@router.post("/widget-mappings", summary="创建控件映射")
 def create_widget_mapping(
     data: WidgetMappingCreate,
     db: Session = Depends(get_db),
@@ -107,11 +99,12 @@ def create_widget_mapping(
 ):
     """创建控件映射"""
     try:
-        return data_center_service.create_widget_mapping(db, data)
+        res = data_center_service.create_widget_mapping(db, data)
+        return success_response(data=res, msg="控件映射创建成功")
     except ValueError as e:
         raise BasePlatformException(10023, str(e))
 
-@router.put("/widget-mappings/{wm_id}", response_model=WidgetMappingOut, summary="更新控件映射")
+@router.put("/widget-mappings/{wm_id}", summary="更新控件映射")
 def update_widget_mapping(
     wm_id: int,
     data: WidgetMappingUpdate,
@@ -120,7 +113,8 @@ def update_widget_mapping(
 ):
     """更新控件映射"""
     try:
-        return data_center_service.update_widget_mapping(db, wm_id, data)
+        res = data_center_service.update_widget_mapping(db, wm_id, data)
+        return success_response(data=res, msg="控件映射更新成功")
     except ValueError as e:
         raise BasePlatformException(10024, str(e))
 
@@ -139,25 +133,27 @@ def delete_widget_mapping(
 
 
 # ==================== 3. 数据库管理 ====================
-@router.get("/database-info", response_model=DatabaseInfoOut, summary="获取数据库信息")
+@router.get("/database-info", summary="获取数据库信息")
 def get_database_info(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取系统主库 PostgreSQL 运行环境与元数据信息"""
-    return data_center_service.get_database_info(db)
+    data = data_center_service.get_database_info(db)
+    return success_response(data=data)
 
 
 # ==================== 4. 基准标准字段管理 ====================
-@router.get("/standard-fields", response_model=List[StandardFieldOut], summary="获取标准字段列表")
+@router.get("/standard-fields", summary="获取标准字段列表")
 def get_standard_fields(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取企业基准标准字段列表"""
-    return data_center_service.get_standard_fields(db)
+    data = data_center_service.get_standard_fields(db)
+    return success_response(data=data)
 
-@router.post("/standard-fields", response_model=StandardFieldOut, summary="创建标准字段")
+@router.post("/standard-fields", summary="创建标准字段")
 def create_standard_field(
     data: StandardFieldCreate,
     db: Session = Depends(get_db),
@@ -165,11 +161,12 @@ def create_standard_field(
 ):
     """创建基准标准字段"""
     try:
-        return data_center_service.create_standard_field(db, data)
+        res = data_center_service.create_standard_field(db, data)
+        return success_response(data=res, msg="标准字段创建成功")
     except ValueError as e:
         raise BasePlatformException(10026, str(e))
 
-@router.put("/standard-fields/{sf_id}", response_model=StandardFieldOut, summary="更新标准字段")
+@router.put("/standard-fields/{sf_id}", summary="更新标准字段")
 def update_standard_field(
     sf_id: int,
     data: StandardFieldUpdate,
@@ -178,7 +175,8 @@ def update_standard_field(
 ):
     """更新基准标准字段"""
     try:
-        return data_center_service.update_standard_field(db, sf_id, data)
+        res = data_center_service.update_standard_field(db, sf_id, data)
+        return success_response(data=res, msg="标准字段更新成功")
     except ValueError as e:
         raise BasePlatformException(10027, str(e))
 
@@ -197,15 +195,16 @@ def delete_standard_field(
 
 
 # ==================== 5. 数据连接 (多数据源) ====================
-@router.get("/data-sources", response_model=List[DataSourceOut], summary="获取数据源列表")
+@router.get("/data-sources", summary="获取数据源列表")
 def get_data_sources(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取所有数据源连接列表"""
-    return data_center_service.get_data_sources(db)
+    data = data_center_service.get_data_sources(db)
+    return success_response(data=data)
 
-@router.post("/data-sources", response_model=DataSourceOut, summary="创建数据源连接")
+@router.post("/data-sources", summary="创建数据源连接")
 def create_data_source(
     data: DataSourceCreate,
     db: Session = Depends(get_db),
@@ -213,11 +212,12 @@ def create_data_source(
 ):
     """新建数据源连接配置"""
     try:
-        return data_center_service.create_data_source(db, data)
+        res = data_center_service.create_data_source(db, data)
+        return success_response(data=res, msg="数据源连接创建成功")
     except ValueError as e:
         raise BasePlatformException(10029, str(e))
 
-@router.put("/data-sources/{ds_id}", response_model=DataSourceOut, summary="更新数据源连接")
+@router.put("/data-sources/{ds_id}", summary="更新数据源连接")
 def update_data_source(
     ds_id: int,
     data: DataSourceUpdate,
@@ -226,7 +226,8 @@ def update_data_source(
 ):
     """更新数据源连接配置"""
     try:
-        return data_center_service.update_data_source(db, ds_id, data)
+        res = data_center_service.update_data_source(db, ds_id, data)
+        return success_response(data=res, msg="数据源连接更新成功")
     except ValueError as e:
         raise BasePlatformException(10030, str(e))
 
@@ -243,33 +244,36 @@ def delete_data_source(
     except ValueError as e:
         raise BasePlatformException(10031, str(e))
 
-@router.post("/data-sources/test-connect", response_model=DataSourceTestResult, summary="测试数据源连通性")
+@router.post("/data-sources/test-connect", summary="测试数据源连通性")
 def test_data_source_connect(
     data: DataSourceTestRequest,
     current_user: User = Depends(require_permission("system:datacenter:manage"))
 ):
     """测试多数据源连通性"""
-    return data_center_service.test_connection(data)
+    res = data_center_service.test_connection(data)
+    return success_response(data=res)
 
 
 # ==================== 6. 数据表设计管理 ====================
-@router.get("/tables", response_model=List[TableInfoOut], summary="获取物理表列表")
+@router.get("/tables", summary="获取物理表列表")
 def get_tables(
     keyword: Optional[str] = Query(None, description="搜索表名或描述"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取 PostgreSQL 当前物理数据库中所有业务表列表及中文注释"""
-    return data_center_service.get_tables(db, keyword)
+    data = data_center_service.get_tables(db, keyword)
+    return success_response(data=data)
 
-@router.get("/tables/{table_name}/columns", response_model=List[TableColumnInfo], summary="获取表字段结构")
+@router.get("/tables/{table_name}/columns", summary="获取表字段结构")
 def get_table_columns(
     table_name: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取指定物理表的所有列字段元数据详情与主键标识"""
-    return data_center_service.get_table_columns(db, table_name)
+    data = data_center_service.get_table_columns(db, table_name)
+    return success_response(data=data)
 
 @router.post("/tables", summary="新建物理数据表")
 def create_table(
@@ -298,7 +302,21 @@ def update_table(
     except ValueError as e:
         raise BasePlatformException(10033, str(e))
 
-@router.get("/tables/{table_name}/data", response_model=TableDataResult, summary="查看物理表数据")
+@router.delete("/tables/{table_name}", summary="安全下线/移入回收站数据表")
+def recycle_table(
+    table_name: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("system:datacenter:manage"))
+):
+    """安全下线物理数据表：重命名移入回收站归档（严禁物理 DROP CASCADE，防止不可逆破坏）"""
+    try:
+        recycle_name = data_center_service.recycle_table(db, table_name)
+        return success_response(data={"recycle_table_name": recycle_name}, msg=f"数据表 [{table_name}] 已安全下线并移入回收站归档 [{recycle_name}]！")
+    except ValueError as e:
+        raise BasePlatformException(10034, str(e))
+
+
+@router.get("/tables/{table_name}/data", summary="查看物理表数据")
 def get_table_data(
     table_name: str,
     page: int = Query(1, ge=1),
@@ -307,19 +325,24 @@ def get_table_data(
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """在线分页预览指定物理表中的真实业务数据"""
-    return data_center_service.get_table_data_page(db, table_name, page, size)
+    try:
+        data = data_center_service.get_table_data_page(db, table_name, page, size)
+        return success_response(data=data)
+    except ValueError as e:
+        raise BasePlatformException(10035, str(e))
 
 
 # ==================== 7. 数据集与 SQL 建模 ====================
-@router.get("/datasets", response_model=List[DatasetOut], summary="获取数据集列表")
+@router.get("/datasets", summary="获取数据集列表")
 def get_datasets(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取所有数据集列表"""
-    return data_center_service.get_datasets(db)
+    data = data_center_service.get_datasets(db)
+    return success_response(data=data)
 
-@router.post("/datasets", response_model=DatasetOut, summary="新建数据集")
+@router.post("/datasets", summary="新建数据集")
 def create_dataset(
     data: DatasetCreate,
     db: Session = Depends(get_db),
@@ -327,11 +350,12 @@ def create_dataset(
 ):
     """新建数据集"""
     try:
-        return data_center_service.create_dataset(db, data)
+        res = data_center_service.create_dataset(db, data)
+        return success_response(data=res, msg="数据集创建成功")
     except ValueError as e:
         raise BasePlatformException(10034, str(e))
 
-@router.put("/datasets/{ds_id}", response_model=DatasetOut, summary="更新数据集")
+@router.put("/datasets/{ds_id}", summary="更新数据集")
 def update_dataset(
     ds_id: int,
     data: DatasetUpdate,
@@ -340,7 +364,8 @@ def update_dataset(
 ):
     """更新数据集"""
     try:
-        return data_center_service.update_dataset(db, ds_id, data)
+        res = data_center_service.update_dataset(db, ds_id, data)
+        return success_response(data=res, msg="数据集更新成功")
     except ValueError as e:
         raise BasePlatformException(10035, str(e))
 
@@ -357,7 +382,7 @@ def delete_dataset(
     except ValueError as e:
         raise BasePlatformException(10036, str(e))
 
-@router.post("/datasets/execute-sql", response_model=DatasetExecuteResult, summary="执行数据集 SQL")
+@router.post("/datasets/execute-sql", summary="执行数据集 SQL")
 def execute_dataset_sql(
     req: DatasetExecuteRequest,
     db: Session = Depends(get_db),
@@ -365,21 +390,23 @@ def execute_dataset_sql(
 ):
     """调试与执行数据集 SQL 脚本"""
     try:
-        return data_center_service.execute_dataset_sql(db, req)
+        res = data_center_service.execute_dataset_sql(db, req)
+        return success_response(data=res)
     except ValueError as e:
         raise BasePlatformException(10037, str(e))
 
 
 # ==================== 8. 低代码数据服务 (RESTful API) ====================
-@router.get("/services", response_model=List[DataServiceApiOut], summary="获取数据服务接口列表")
+@router.get("/services", summary="获取数据服务接口列表")
 def get_data_services(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("system:datacenter:view"))
 ):
     """获取所有低代码数据服务接口"""
-    return data_center_service.get_data_services(db)
+    data = data_center_service.get_data_services(db)
+    return success_response(data=data)
 
-@router.post("/services", response_model=DataServiceApiOut, summary="创建数据服务接口")
+@router.post("/services", summary="创建数据服务接口")
 def create_data_service(
     data: DataServiceApiCreate,
     db: Session = Depends(get_db),
@@ -387,11 +414,12 @@ def create_data_service(
 ):
     """发布低代码数据服务接口"""
     try:
-        return data_center_service.create_data_service(db, data)
+        res = data_center_service.create_data_service(db, data)
+        return success_response(data=res, msg="数据服务接口创建成功")
     except ValueError as e:
         raise BasePlatformException(10038, str(e))
 
-@router.put("/services/{service_id}", response_model=DataServiceApiOut, summary="更新数据服务接口")
+@router.put("/services/{service_id}", summary="更新数据服务接口")
 def update_data_service(
     service_id: int,
     data: DataServiceApiUpdate,
@@ -400,7 +428,8 @@ def update_data_service(
 ):
     """更新低代码数据服务接口"""
     try:
-        return data_center_service.update_data_service(db, service_id, data)
+        res = data_center_service.update_data_service(db, service_id, data)
+        return success_response(data=res, msg="数据服务接口更新成功")
     except ValueError as e:
         raise BasePlatformException(10039, str(e))
 
@@ -425,6 +454,7 @@ def dynamic_execute_service(
 ):
     """动态调用发布的低代码数据服务"""
     try:
-        return data_center_service.execute_dynamic_service(db, service_code)
+        res = data_center_service.execute_dynamic_service(db, service_code)
+        return success_response(data=res)
     except ValueError as e:
         raise BasePlatformException(10041, str(e))

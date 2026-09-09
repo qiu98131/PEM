@@ -3,37 +3,64 @@
     <!-- 1. 顶部统计指标看板 -->
     <div class="stats-banner">
       <div class="stat-card">
-        <div class="stat-icon icon-blue"><el-icon><Tickets /></el-icon></div>
+        <div class="stat-icon icon-blue">
+          <el-icon><Tickets /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-value">{{ totalCount }}</div>
-          <div class="stat-label">表单设计总数</div>
+          <div class="stat-value">
+            {{ totalCount }}
+          </div>
+          <div class="stat-label">
+            表单设计总数
+          </div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon icon-green"><el-icon><Check /></el-icon></div>
+        <div class="stat-icon icon-green">
+          <el-icon><Check /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-value">{{ publishedCount }}</div>
-          <div class="stat-label">已发布动态表单</div>
+          <div class="stat-value">
+            {{ publishedCount }}
+          </div>
+          <div class="stat-label">
+            已发布动态表单
+          </div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon icon-purple"><el-icon><Box /></el-icon></div>
+        <div class="stat-icon icon-purple">
+          <el-icon><Box /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-value">{{ plmCount }}</div>
-          <div class="stat-label">PLM 研发工程表单</div>
+          <div class="stat-value">
+            {{ plmCount }}
+          </div>
+          <div class="stat-label">
+            PLM 研发工程表单
+          </div>
         </div>
       </div>
       <div class="stat-card">
-        <div class="stat-icon icon-orange"><el-icon><Compass /></el-icon></div>
+        <div class="stat-icon icon-orange">
+          <el-icon><Compass /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-value">{{ mesCount }}</div>
-          <div class="stat-label">MES 质检打压表单</div>
+          <div class="stat-value">
+            {{ mesCount }}
+          </div>
+          <div class="stat-label">
+            MES 质检打压表单
+          </div>
         </div>
       </div>
     </div>
 
     <!-- 2. 主列表卡片与工具栏 -->
-    <el-card shadow="never" class="main-card">
+    <el-card
+      shadow="never"
+      class="main-card"
+    >
       <div class="card-toolbar">
         <div class="filter-left">
           <el-input
@@ -52,11 +79,26 @@
             style="width: 150px"
             @change="fetchFormList"
           >
-            <el-option label="全部子系统" value="" />
-            <el-option label="PLM 研发工程" value="PLM" />
-            <el-option label="ERP 计划采购" value="ERP" />
-            <el-option label="MES 车间质检" value="MES" />
-            <el-option label="BASE 平台底座" value="BASE" />
+            <el-option
+              label="全部子系统"
+              value=""
+            />
+            <el-option
+              label="PLM 研发工程"
+              value="PLM"
+            />
+            <el-option
+              label="ERP 计划采购"
+              value="ERP"
+            />
+            <el-option
+              label="MES 车间质检"
+              value="MES"
+            />
+            <el-option
+              label="BASE 平台底座"
+              value="BASE"
+            />
           </el-select>
           <el-select
             v-model="statusFilter"
@@ -65,19 +107,45 @@
             style="width: 120px"
             @change="fetchFormList"
           >
-            <el-option label="全部状态" value="" />
-            <el-option label="已发布" value="PUBLISHED" />
-            <el-option label="草稿" value="DRAFT" />
+            <el-option
+              label="全部状态"
+              value=""
+            />
+            <el-option
+              label="已发布"
+              value="PUBLISHED"
+            />
+            <el-option
+              label="草稿"
+              value="DRAFT"
+            />
           </el-select>
-          <el-button type="primary" icon="Search" @click="fetchFormList">查询</el-button>
-          <el-button icon="Refresh" @click="handleResetFilter">重置</el-button>
+          <el-button
+            type="primary"
+            icon="Search"
+            @click="fetchFormList"
+          >
+            查询
+          </el-button>
+          <el-button
+            icon="Refresh"
+            @click="handleResetFilter"
+          >
+            重置
+          </el-button>
         </div>
 
         <div class="filter-right">
           <!-- 快速载入预置模板下拉 -->
           <el-dropdown @command="handleQuickCreatePreset">
-            <el-button type="info" plain icon="FolderOpened">
-              载入预置制造模板 <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+            <el-button
+              type="info"
+              plain
+              icon="FolderOpened"
+            >
+              载入预置制造模板 <el-icon class="el-icon--right">
+                <ArrowDown />
+              </el-icon>
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -93,7 +161,13 @@
             </template>
           </el-dropdown>
 
-          <el-button type="primary" icon="Plus" @click="handleCreateNew">新建表单设计</el-button>
+          <el-button
+            type="primary"
+            icon="Plus"
+            @click="handleCreateNew"
+          >
+            新建表单设计
+          </el-button>
         </div>
       </div>
 
@@ -105,69 +179,162 @@
         stripe
         class="form-table"
       >
-        <el-table-column label="表单名称" min-width="240">
+        <el-table-column
+          label="表单名称"
+          min-width="240"
+        >
           <template #default="{ row }">
             <div class="form-name-cell">
-              <el-icon class="form-icon"><component :is="row.icon || 'Document'" /></el-icon>
+              <el-icon class="form-icon">
+                <component :is="row.icon || 'Document'" />
+              </el-icon>
               <div>
-                <div class="name-text">{{ row.form_name }}</div>
-                <div class="desc-text">{{ row.description || '暂无说明' }}</div>
+                <div class="name-text">
+                  {{ row.form_name }}
+                </div>
+                <div class="desc-text">
+                  {{ row.description || '暂无说明' }}
+                </div>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="form_code" label="表单唯一编码" width="220">
+        <el-table-column
+          prop="form_code"
+          label="表单唯一编码"
+          width="220"
+        >
           <template #default="{ row }">
             <code class="code-badge">{{ row.form_code }}</code>
           </template>
         </el-table-column>
 
-        <el-table-column prop="category" label="所属系统" width="130" align="center">
+        <el-table-column
+          prop="category"
+          label="所属系统"
+          width="130"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag :type="getCategoryTag(row.category)" effect="light">
+            <el-tag
+              :type="getCategoryTag(row.category)"
+              effect="light"
+            >
               {{ row.category }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="version" label="版本" width="90" align="center">
+        <el-table-column
+          prop="version"
+          label="版本"
+          width="90"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag type="info" size="small">{{ row.version || 'V1.0' }}</el-tag>
+            <el-tag
+              type="info"
+              size="small"
+            >
+              {{ row.version || 'V1.0' }}
+            </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="status" label="发布状态" width="100" align="center">
+        <el-table-column
+          prop="status"
+          label="发布状态"
+          width="100"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-tag :type="row.status === 'PUBLISHED' ? 'success' : 'warning'" effect="dark" size="small">
+            <el-tag
+              :type="row.status === 'PUBLISHED' ? 'success' : 'warning'"
+              effect="dark"
+              size="small"
+            >
               {{ row.status === 'PUBLISHED' ? '已发布' : '草稿' }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="created_by" label="设计人" width="110" align="center" />
-        <el-table-column prop="updated_at" label="更新时间" width="170" align="center" />
+        <el-table-column
+          prop="created_by"
+          label="设计人"
+          width="110"
+          align="center"
+        />
+        <el-table-column
+          prop="updated_at"
+          label="更新时间"
+          width="170"
+          align="center"
+        />
 
-        <el-table-column label="操作" width="310" fixed="right" align="center">
+        <el-table-column
+          label="操作"
+          width="310"
+          fixed="right"
+          align="center"
+        >
           <template #default="{ row }">
-            <el-button type="primary" link icon="EditPen" @click="handleEditForm(row)">设计</el-button>
-            <el-button type="success" link icon="Position" @click="handleOpenFillModal(row)">填报测试</el-button>
-            <el-button type="info" link icon="Tickets" @click="handleOpenDataDrawer(row)">收集数据</el-button>
+            <el-button
+              type="primary"
+              link
+              icon="EditPen"
+              @click="handleEditForm(row)"
+            >
+              设计
+            </el-button>
+            <el-button
+              type="success"
+              link
+              icon="Position"
+              @click="handleOpenFillModal(row)"
+            >
+              填报测试
+            </el-button>
+            <el-button
+              type="info"
+              link
+              icon="Tickets"
+              @click="handleOpenDataDrawer(row)"
+            >
+              收集数据
+            </el-button>
             
-            <el-dropdown trigger="click" @command="(cmd) => handleMoreCommand(cmd, row)" style="margin-left: 6px;">
-              <el-button link type="primary">
+            <el-dropdown
+              trigger="click"
+              style="margin-left: 6px;"
+              @command="(cmd) => handleMoreCommand(cmd, row)"
+            >
+              <el-button
+                link
+                type="primary"
+              >
                 更多 <el-icon><ArrowDown /></el-icon>
               </el-button>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="copy" icon="CopyDocument">复制副本</el-dropdown-item>
+                  <el-dropdown-item
+                    command="copy"
+                    icon="CopyDocument"
+                  >
+                    复制副本
+                  </el-dropdown-item>
                   <el-dropdown-item
                     :command="row.status === 'PUBLISHED' ? 'unpublish' : 'publish'"
                     :icon="row.status === 'PUBLISHED' ? 'Hide' : 'View'"
                   >
                     {{ row.status === 'PUBLISHED' ? '下线撤回' : '发布上线' }}
                   </el-dropdown-item>
-                  <el-dropdown-item command="delete" icon="Delete" divided style="color: #f56c6c;">
+                  <el-dropdown-item
+                    command="delete"
+                    icon="Delete"
+                    divided
+                    style="color: #f56c6c;"
+                  >
                     删除表单
                   </el-dropdown-item>
                 </el-dropdown-menu>
@@ -200,17 +367,31 @@
       destroy-on-close
       append-to-body
     >
-      <div v-if="currentFillForm" class="fill-dialog-content">
+      <div
+        v-if="currentFillForm"
+        class="fill-dialog-content"
+      >
         <DynamicForm
           ref="fillFormRef"
-          :schema="currentFillForm.form_schema"
           v-model="fillFormData"
+          :schema="currentFillForm.form_schema"
         />
       </div>
       <template #footer>
-        <el-button @click="fillModalVisible = false">取消</el-button>
-        <el-button type="info" @click="fillFormRef?.resetFields()">重置</el-button>
-        <el-button type="primary" :loading="submittingData" @click="handleSubmitFillData">
+        <el-button @click="fillModalVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="info"
+          @click="fillFormRef?.resetFields()"
+        >
+          重置
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="submittingData"
+          @click="handleSubmitFillData"
+        >
           提交入库
         </el-button>
       </template>
@@ -236,18 +417,57 @@
           stripe
           style="width: 100%; margin-top: 12px;"
         >
-          <el-table-column type="index" label="序号" width="55" align="center" />
-          <el-table-column prop="submitter_name" label="填报人" width="120" align="center" />
-          <el-table-column prop="submitter_dept" label="部门" width="140" />
-          <el-table-column prop="status" label="状态" width="100" align="center">
+          <el-table-column
+            type="index"
+            label="序号"
+            width="55"
+            align="center"
+          />
+          <el-table-column
+            prop="submitter_name"
+            label="填报人"
+            width="120"
+            align="center"
+          />
+          <el-table-column
+            prop="submitter_dept"
+            label="部门"
+            width="140"
+          />
+          <el-table-column
+            prop="status"
+            label="状态"
+            width="100"
+            align="center"
+          >
             <template #default="{ row }">
-              <el-tag type="success" size="small">{{ row.status }}</el-tag>
+              <el-tag
+                type="success"
+                size="small"
+              >
+                {{ row.status }}
+              </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="created_at" label="提交时间" width="170" align="center" />
-          <el-table-column label="填报数据明细 (JSON 实体)" min-width="260">
+          <el-table-column
+            prop="created_at"
+            label="提交时间"
+            width="170"
+            align="center"
+          />
+          <el-table-column
+            label="填报数据明细 (JSON 实体)"
+            min-width="260"
+          >
             <template #default="{ row }">
-              <el-button type="primary" link size="small" @click="viewDataJson(row)">查看 JSON 详情</el-button>
+              <el-button
+                type="primary"
+                link
+                size="small"
+                @click="viewDataJson(row)"
+              >
+                查看 JSON 详情
+              </el-button>
               <span class="json-summary-text">{{ JSON.stringify(row.form_data).slice(0, 50) }}...</span>
             </template>
           </el-table-column>
@@ -256,7 +476,12 @@
     </el-drawer>
 
     <!-- 查看单条数据 JSON 详情弹窗 -->
-    <el-dialog v-model="jsonViewerVisible" title="填报实体数据 JSON" width="600px" append-to-body>
+    <el-dialog
+      v-model="jsonViewerVisible"
+      title="填报实体数据 JSON"
+      width="600px"
+      append-to-body
+    >
       <pre class="json-viewer-box"><code>{{ JSON.stringify(selectedJsonData, null, 2) }}</code></pre>
     </el-dialog>
   </div>

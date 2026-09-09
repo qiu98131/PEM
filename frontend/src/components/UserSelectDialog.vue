@@ -6,9 +6,9 @@
     top="6vh"
     destroy-on-close
     append-to-body
+    class="user-select-dialog"
     @open="handleOpen"
     @close="handleClose"
-    class="user-select-dialog"
   >
     <div class="user-select-container">
       <!-- 左侧组织架构树 -->
@@ -49,12 +49,18 @@
               @node-click="handleOrgNodeClick"
             >
               <template #default="{ data }">
-                <span class="custom-org-node" :class="{ 'active-node': selectedOrg?.id === data.id }">
+                <span
+                  class="custom-org-node"
+                  :class="{ 'active-node': selectedOrg?.id === data.id }"
+                >
                   <el-icon v-if="data.category === 'COMPANY'"><OfficeBuilding /></el-icon>
                   <el-icon v-else-if="data.category === 'WORKSHOP'"><Box /></el-icon>
                   <el-icon v-else><Folder /></el-icon>
                   <span class="node-name">{{ data.name }}</span>
-                  <span v-if="data.user_count !== undefined" class="node-count">({{ data.user_count }})</span>
+                  <span
+                    v-if="data.user_count !== undefined"
+                    class="node-count"
+                  >({{ data.user_count }})</span>
                 </span>
               </template>
             </el-tree>
@@ -74,19 +80,31 @@
             @keyup.enter="handleSearch"
             @clear="handleSearch"
           />
-          <el-button type="primary" size="small" @click="handleSearch">
+          <el-button
+            type="primary"
+            size="small"
+            @click="handleSearch"
+          >
             <el-icon><Search /></el-icon> 查询
           </el-button>
-          <span v-if="selectedOrg" class="current-dept-tip">
+          <span
+            v-if="selectedOrg"
+            class="current-dept-tip"
+          >
             部门: <b>{{ selectedOrg.name }}</b>
-            <el-link type="primary" :underline="false" style="margin-left: 6px;" @click="clearDeptFilter">清除</el-link>
+            <el-link
+              type="primary"
+              :underline="false"
+              style="margin-left: 6px;"
+              @click="clearDeptFilter"
+            >清除</el-link>
           </span>
         </div>
 
         <el-table
           ref="userTableRef"
-          :data="userList"
           v-loading="loading"
+          :data="userList"
           border
           stripe
           height="310"
@@ -95,7 +113,11 @@
           @row-click="handleRowClick"
         >
           <!-- 单选模式 -->
-          <el-table-column v-if="!multiple" width="55" align="center">
+          <el-table-column
+            v-if="!multiple"
+            width="55"
+            align="center"
+          >
             <template #default="{ row }">
               <el-radio
                 :model-value="selectedUsers[0]?.id"
@@ -108,7 +130,11 @@
           </el-table-column>
 
           <!-- 多选模式 -->
-          <el-table-column v-else width="55" align="center">
+          <el-table-column
+            v-else
+            width="55"
+            align="center"
+          >
             <template #default="{ row }">
               <el-checkbox
                 :model-value="isUserSelected(row.id)"
@@ -117,15 +143,35 @@
             </template>
           </el-table-column>
 
-          <el-table-column prop="name" label="姓名" width="120">
+          <el-table-column
+            prop="name"
+            label="姓名"
+            width="120"
+          >
             <template #default="{ row }">
               <span style="font-weight: 600; color: #303133;">{{ row.name }}</span>
             </template>
           </el-table-column>
-          <el-table-column prop="username" label="工号" width="130" />
-          <el-table-column prop="organize_name" label="所属部门" min-width="140" />
-          <el-table-column prop="position_name" label="岗位" width="120" />
-          <el-table-column prop="mobile" label="手机号" width="120" />
+          <el-table-column
+            prop="username"
+            label="工号"
+            width="130"
+          />
+          <el-table-column
+            prop="organize_name"
+            label="所属部门"
+            min-width="140"
+          />
+          <el-table-column
+            prop="position_name"
+            label="岗位"
+            width="120"
+          />
+          <el-table-column
+            prop="mobile"
+            label="手机号"
+            width="120"
+          />
         </el-table>
 
         <div class="pagination-box">
@@ -143,7 +189,9 @@
 
         <!-- 底部已选人员预览 -->
         <div class="selected-preview-bar">
-          <div class="preview-label">已选择 ({{ selectedUsers.length }} 人):</div>
+          <div class="preview-label">
+            已选择 ({{ selectedUsers.length }} 人):
+          </div>
           <div class="preview-tags">
             <el-tag
               v-for="u in selectedUsers"
@@ -156,7 +204,10 @@
             >
               {{ u.name }}
             </el-tag>
-            <span v-if="selectedUsers.length === 0" style="color: #909399; font-size: 12px; line-height: 24px;">
+            <span
+              v-if="selectedUsers.length === 0"
+              style="color: #909399; font-size: 12px; line-height: 24px;"
+            >
               点击上方表格行或勾选框选择人员
             </span>
           </div>
@@ -166,7 +217,9 @@
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="handleCancel">取消</el-button>
+        <el-button @click="handleCancel">
+          取消
+        </el-button>
         <el-button
           type="primary"
           :disabled="selectedUsers.length === 0"

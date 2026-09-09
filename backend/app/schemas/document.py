@@ -13,11 +13,19 @@ class DocumentRevisionBase(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    cad_drawing_type: Optional[str] = "PART_DRAWING"
     preview_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
     notes: Optional[str] = None
     is_current: Optional[bool] = False
+    is_locked: Optional[bool] = False
+    locked_by: Optional[str] = None
+    locked_at: Optional[datetime] = None
+    companion_3d_url: Optional[str] = None
 
 
 class DocumentRevisionCreate(DocumentRevisionBase):
@@ -29,7 +37,12 @@ class DocumentRevisionUpdate(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = None
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = None
+    cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     notes: Optional[str] = None
 
@@ -63,7 +76,12 @@ class DocumentCreate(DocumentBase):
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    cad_drawing_type: Optional[str] = "PART_DRAWING"
     preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
 
@@ -79,7 +97,12 @@ class DocumentUpdate(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = None
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = None
+    cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
 
 
@@ -92,13 +115,22 @@ class DocumentReviseRequest(BaseModel):
     file_path: Optional[str] = None
     file_size: Optional[int] = None
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = None
+    cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
 
 
 class DocumentReleaseRequest(BaseModel):
     """图文档发布请求"""
     effective_date: Optional[datetime] = None
     change_order_no: Optional[str] = None
+
+
+class DocumentApprovalRequest(BaseModel):
+    """发起图文档会签与发布审批流请求"""
+    notes: Optional[str] = None
 
 
 class DocumentOut(DocumentBase):
@@ -112,7 +144,12 @@ class DocumentOut(DocumentBase):
     file_path: Optional[str] = None
     file_size: Optional[int] = 0
     file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    cad_drawing_type: Optional[str] = "PART_DRAWING"
     preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
+    flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
     created_at: datetime
@@ -148,3 +185,120 @@ class ItemDocumentOut(BaseModel):
 
 class DocumentPageResult(PageResult[DocumentOut]):
     pass
+
+
+# ==================== 阶段 2.3: 图纸在线审图标注 (Markup / Annotation) ====================
+
+class DocumentAnnotationBase(BaseModel):
+    annotation_type: Optional[str] = "RECT"  # RECT, CLOUD, ARROW, TEXT, STAMP
+    coord_x: float
+    coord_y: float
+    width: Optional[float] = 0.1
+    height: Optional[float] = 0.05
+    content: str
+    color: Optional[str] = "#F56C6C"
+    status: Optional[str] = "OPEN"  # OPEN, RESOLVED
+
+
+class DocumentAnnotationCreate(DocumentAnnotationBase):
+    doc_revision_id: int
+
+
+class DocumentAnnotationUpdate(BaseModel):
+    content: Optional[str] = None
+    color: Optional[str] = None
+    status: Optional[str] = None
+    coord_x: Optional[float] = None
+    coord_y: Optional[float] = None
+    width: Optional[float] = None
+    height: Optional[float] = None
+
+
+class DocumentAnnotationOut(DocumentAnnotationBase):
+    id: int
+    document_id: int
+    doc_revision_id: int
+    created_at: datetime
+    updated_at: datetime
+    created_by: Optional[str] = None
+    updated_by: Optional[str] = None
+    is_deleted: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ==================== 阶段 2.3: 图纸多版本比对 (Drawing Version Comparison) ====================
+
+class DocumentCompareVersionItem(BaseModel):
+    revision_id: int
+    revision: str
+    lifecycle_state: str
+    file_name: Optional[str] = None
+    file_path: Optional[str] = None
+    preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
+    file_ext: Optional[str] = None
+    change_order_no: Optional[str] = None
+    effective_date: Optional[datetime] = None
+    notes: Optional[str] = None
+    created_at: datetime
+    created_by: Optional[str] = None
+
+
+class DocumentCompareOut(BaseModel):
+    document_id: int
+    doc_code: str
+    doc_name: str
+    base_version: DocumentCompareVersionItem
+    compare_version: DocumentCompareVersionItem
+
+
+# ==================== 阶段 2.3: CAD 客户端集成预留接口 ====================
+
+class CADCheckOutRequest(BaseModel):
+    doc_code: str
+    revision: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class CADCheckInRequest(BaseModel):
+    doc_code: str
+    new_revision: Optional[str] = None
+    file_name: str
+    file_path: str
+    file_size: Optional[int] = 0
+    file_ext: Optional[str] = None
+    file_hash: Optional[str] = None
+    cad_software: Optional[str] = "CAXA"
+    preview_url: Optional[str] = None
+    companion_3d_url: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class CADUndoCheckOutRequest(BaseModel):
+    doc_code: str
+    revision: Optional[str] = None
+
+
+class CADBOMExtractItem(BaseModel):
+    item_code: str
+    item_name: str
+    spec: Optional[str] = None
+    quantity: float = 1.0
+    unit: Optional[str] = "件"
+    position_no: Optional[str] = None
+    material_type: Optional[str] = None
+
+
+class CADBOMExtractRequest(BaseModel):
+    doc_code: str
+    assembly_code: str
+    items: List[CADBOMExtractItem] = []
+
+
+class CADBOMExtractOut(BaseModel):
+    total_extracted: int
+    matched_materials: int
+    unmatched_materials: int
+    items: List[CADBOMExtractItem]
+

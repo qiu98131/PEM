@@ -3,34 +3,58 @@
     <!-- 顶部指标看板 -->
     <div class="stat-grid">
       <div class="stat-card">
-        <div class="stat-icon role-bg"><el-icon><Lock /></el-icon></div>
+        <div class="stat-icon role-bg">
+          <el-icon><Lock /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">系统角色总数</div>
-          <div class="stat-val">{{ rolesList.length }} <span class="stat-sub">个</span></div>
+          <div class="stat-label">
+            系统角色总数
+          </div>
+          <div class="stat-val">
+            {{ rolesList.length }} <span class="stat-sub">个</span>
+          </div>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon perm-bg"><el-icon><Key /></el-icon></div>
+        <div class="stat-icon perm-bg">
+          <el-icon><Key /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">系统权限资源点</div>
-          <div class="stat-val">{{ totalPermPoints }} <span class="stat-sub">项(含按钮)</span></div>
+          <div class="stat-label">
+            系统权限资源点
+          </div>
+          <div class="stat-val">
+            {{ totalPermPoints }} <span class="stat-sub">项(含按钮)</span>
+          </div>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon member-bg"><el-icon><User /></el-icon></div>
+        <div class="stat-icon member-bg">
+          <el-icon><User /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">当前角色关联成员</div>
-          <div class="stat-val">{{ currentRoleDetail?.user_count || 0 }} <span class="stat-sub">人</span></div>
+          <div class="stat-label">
+            当前角色关联成员
+          </div>
+          <div class="stat-val">
+            {{ currentRoleDetail?.user_count || 0 }} <span class="stat-sub">人</span>
+          </div>
         </div>
       </div>
 
       <div class="stat-card">
-        <div class="stat-icon scope-bg"><el-icon><Compass /></el-icon></div>
+        <div class="stat-icon scope-bg">
+          <el-icon><Compass /></el-icon>
+        </div>
         <div class="stat-info">
-          <div class="stat-label">当前角色数据范围</div>
-          <div class="stat-val scope-text">{{ getDataScopeLabel(currentRoleDetail?.data_scope) }}</div>
+          <div class="stat-label">
+            当前角色数据范围
+          </div>
+          <div class="stat-val scope-text">
+            {{ getDataScopeLabel(currentRoleDetail?.data_scope) }}
+          </div>
         </div>
       </div>
     </div>
@@ -45,13 +69,29 @@
             <span>系统角色列表</span>
           </div>
           <div class="aside-actions">
-            <el-tooltip content="新增角色" placement="top">
-              <el-button type="primary" link size="small" @click="handleCreateRole">
+            <el-tooltip
+              content="新增角色"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                link
+                size="small"
+                @click="handleCreateRole"
+              >
                 <el-icon><Plus /></el-icon>
               </el-button>
             </el-tooltip>
-            <el-tooltip content="刷新角色" placement="top">
-              <el-button type="primary" link size="small" @click="fetchRoles">
+            <el-tooltip
+              content="刷新角色"
+              placement="top"
+            >
+              <el-button
+                type="primary"
+                link
+                size="small"
+                @click="fetchRoles"
+              >
                 <el-icon><Refresh /></el-icon>
               </el-button>
             </el-tooltip>
@@ -81,7 +121,11 @@
                 <div class="role-item-main">
                   <div class="role-name-row">
                     <span class="role-name">{{ r.name }}</span>
-                    <el-tag :type="getRoleCategoryTag(r.category)" size="small" effect="plain">
+                    <el-tag
+                      :type="getRoleCategoryTag(r.category)"
+                      size="small"
+                      effect="plain"
+                    >
                       {{ r.category || '全局角色' }}
                     </el-tag>
                   </div>
@@ -93,9 +137,19 @@
                   </div>
                 </div>
 
-                <div class="role-item-tools" @click.stop>
-                  <el-dropdown trigger="click" @command="(cmd: string) => handleRoleCommand(cmd, r)">
-                    <el-button link size="small" class="more-btn">
+                <div
+                  class="role-item-tools"
+                  @click.stop
+                >
+                  <el-dropdown
+                    trigger="click"
+                    @command="(cmd: string) => handleRoleCommand(cmd, r)"
+                  >
+                    <el-button
+                      link
+                      size="small"
+                      class="more-btn"
+                    >
                       <el-icon><MoreFilled /></el-icon>
                     </el-button>
                     <template #dropdown>
@@ -103,7 +157,10 @@
                         <el-dropdown-item command="edit">
                           <el-icon><Edit /></el-icon>编辑角色
                         </el-dropdown-item>
-                        <el-dropdown-item command="delete" style="color: #f56c6c;">
+                        <el-dropdown-item
+                          command="delete"
+                          style="color: #f56c6c;"
+                        >
                           <el-icon><Delete /></el-icon>删除角色
                         </el-dropdown-item>
                       </el-dropdown-menu>
@@ -118,19 +175,50 @@
 
       <!-- 右侧：多功能业务选项卡 Tabs -->
       <div class="tabs-main">
-        <el-tabs v-model="activeTab" class="jnpf-tabs">
+        <el-tabs
+          v-model="activeTab"
+          class="jnpf-tabs"
+        >
           <!-- Tab 1: 菜单与操作权限配置 -->
-          <el-tab-pane label="🛡️ 菜单与操作权限配置" name="permissions">
+          <el-tab-pane
+            label="🛡️ 菜单与操作权限配置"
+            name="permissions"
+          >
             <div class="tab-action-bar">
               <div class="current-role-badge">
                 正在为角色 <b style="color: #1890ff;">{{ currentRoleDetail?.name }} ({{ currentRoleDetail?.code }})</b> 配置权限
               </div>
               <div class="btn-group">
-                <el-button size="small" @click="expandAllPerms(true)">展开全部</el-button>
-                <el-button size="small" @click="expandAllPerms(false)">折叠全部</el-button>
-                <el-button size="small" @click="checkAllPerms(true)">全选</el-button>
-                <el-button size="small" @click="checkAllPerms(false)">清空</el-button>
-                <el-button type="primary" size="small" :loading="savingPerms" @click="saveRolePermissions">
+                <el-button
+                  size="small"
+                  @click="expandAllPerms(true)"
+                >
+                  展开全部
+                </el-button>
+                <el-button
+                  size="small"
+                  @click="expandAllPerms(false)"
+                >
+                  折叠全部
+                </el-button>
+                <el-button
+                  size="small"
+                  @click="checkAllPerms(true)"
+                >
+                  全选
+                </el-button>
+                <el-button
+                  size="small"
+                  @click="checkAllPerms(false)"
+                >
+                  清空
+                </el-button>
+                <el-button
+                  type="primary"
+                  size="small"
+                  :loading="savingPerms"
+                  @click="saveRolePermissions"
+                >
                   <el-icon><Check /></el-icon> 保存权限配置
                 </el-button>
               </div>
@@ -150,13 +238,37 @@
                   <template #default="{ data }">
                     <div class="perm-node">
                       <div class="node-type-icon">
-                        <el-tag v-if="data.type === 'DIR'" size="small" type="warning" effect="dark">目录</el-tag>
-                        <el-tag v-else-if="data.type === 'MENU'" size="small" type="primary" effect="dark">菜单</el-tag>
-                        <el-tag v-else size="small" type="success" effect="plain">按钮</el-tag>
+                        <el-tag
+                          v-if="data.type === 'DIR'"
+                          size="small"
+                          type="warning"
+                          effect="dark"
+                        >
+                          目录
+                        </el-tag>
+                        <el-tag
+                          v-else-if="data.type === 'MENU'"
+                          size="small"
+                          type="primary"
+                          effect="dark"
+                        >
+                          菜单
+                        </el-tag>
+                        <el-tag
+                          v-else
+                          size="small"
+                          type="success"
+                          effect="plain"
+                        >
+                          按钮
+                        </el-tag>
                       </div>
                       <span class="perm-name">{{ data.name }}</span>
                       <span class="perm-code">[{{ data.code }}]</span>
-                      <span v-if="data.path" class="perm-path">路径: {{ data.path }}</span>
+                      <span
+                        v-if="data.path"
+                        class="perm-path"
+                      >路径: {{ data.path }}</span>
                     </div>
                   </template>
                 </el-tree>
@@ -165,7 +277,10 @@
           </el-tab-pane>
 
           <!-- Tab 2: 角色成员管理 -->
-          <el-tab-pane label="👥 角色成员分配" name="members">
+          <el-tab-pane
+            label="👥 角色成员分配"
+            name="members"
+          >
             <div class="tab-action-bar">
               <div class="filter-box">
                 <el-input
@@ -177,45 +292,98 @@
                   @keyup.enter="fetchRoleMembers"
                   @clear="fetchRoleMembers"
                 />
-                <el-button type="primary" size="small" @click="fetchRoleMembers">
+                <el-button
+                  type="primary"
+                  size="small"
+                  @click="fetchRoleMembers"
+                >
                   <el-icon><Search /></el-icon> 查询
                 </el-button>
               </div>
               <div class="btn-group">
-                <el-button type="primary" size="small" @click="openUserSelect">
+                <el-button
+                  type="primary"
+                  size="small"
+                  @click="openUserSelect"
+                >
                   <el-icon><Plus /></el-icon> 添加角色成员
                 </el-button>
-                <el-button size="small" @click="fetchRoleMembers">
+                <el-button
+                  size="small"
+                  @click="fetchRoleMembers"
+                >
                   <el-icon><Refresh /></el-icon> 刷新
                 </el-button>
               </div>
             </div>
 
             <el-table
-              :data="membersList"
               v-loading="loadingMembers"
+              :data="membersList"
               border
               stripe
               style="width: 100%;"
             >
-              <el-table-column prop="name" label="姓名" width="140">
+              <el-table-column
+                prop="name"
+                label="姓名"
+                width="140"
+              >
                 <template #default="{ row }">
                   <span style="font-weight: 600;">{{ row.name }}</span>
                 </template>
               </el-table-column>
-              <el-table-column prop="username" label="工号 / 登录名" width="160" />
-              <el-table-column prop="organize_name" label="所属部门" min-width="160" />
-              <el-table-column prop="position_name" label="岗位" width="140" />
-              <el-table-column prop="mobile" label="手机号码" width="140" />
-              <el-table-column label="钉钉绑定" width="120" align="center">
+              <el-table-column
+                prop="username"
+                label="工号 / 登录名"
+                width="160"
+              />
+              <el-table-column
+                prop="organize_name"
+                label="所属部门"
+                min-width="160"
+              />
+              <el-table-column
+                prop="position_name"
+                label="岗位"
+                width="140"
+              />
+              <el-table-column
+                prop="mobile"
+                label="手机号码"
+                width="140"
+              />
+              <el-table-column
+                label="钉钉绑定"
+                width="120"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-tag v-if="row.dingtalk_userid" type="success" size="small">已绑定</el-tag>
-                  <span v-else style="color: #c0c4cc; font-size: 12px;">-</span>
+                  <el-tag
+                    v-if="row.dingtalk_userid"
+                    type="success"
+                    size="small"
+                  >
+                    已绑定
+                  </el-tag>
+                  <span
+                    v-else
+                    style="color: #c0c4cc; font-size: 12px;"
+                  >-</span>
                 </template>
               </el-table-column>
-              <el-table-column label="操作" width="120" align="center">
+              <el-table-column
+                label="操作"
+                width="120"
+                align="center"
+              >
                 <template #default="{ row }">
-                  <el-button type="danger" link size="small" @click="handleRemoveMember(row)">
+                  <el-button
+                    type="danger"
+                    link
+                    size="small"
+                    @click="handleRemoveMember(row)"
+                  >
                     <el-icon><Delete /></el-icon> 移除
                   </el-button>
                 </template>
@@ -236,7 +404,10 @@
           </el-tab-pane>
 
           <!-- Tab 3: 数据权限范围配置 -->
-          <el-tab-pane label="📊 数据权限范围" name="data_scope">
+          <el-tab-pane
+            label="📊 数据权限范围"
+            name="data_scope"
+          >
             <div class="data-scope-container">
               <el-alert
                 title="数据权限控制该角色员工在查看工单、物料、检测记录等业务单据时的可见数据范围。"
@@ -246,9 +417,15 @@
                 style="margin-bottom: 20px;"
               />
 
-              <el-form label-width="140px" style="max-width: 700px;">
+              <el-form
+                label-width="140px"
+                style="max-width: 700px;"
+              >
                 <el-form-item label="数据范围规则">
-                  <el-radio-group v-model="dataScopeForm.data_scope" class="scope-radio-group">
+                  <el-radio-group
+                    v-model="dataScopeForm.data_scope"
+                    class="scope-radio-group"
+                  >
                     <el-radio label="ALL">
                       <b>全部数据权限</b>
                       <span class="radio-desc">（可查看全公司/全厂所有部门的全部单据与报表）</span>
@@ -273,7 +450,10 @@
                 </el-form-item>
 
                 <!-- 自定义部门架构树勾选 -->
-                <el-form-item v-if="dataScopeForm.data_scope === 'CUSTOM'" label="选择可见部门">
+                <el-form-item
+                  v-if="dataScopeForm.data_scope === 'CUSTOM'"
+                  label="选择可见部门"
+                >
                   <div class="custom-dept-tree-box">
                     <el-scrollbar>
                       <el-tree
@@ -289,7 +469,11 @@
                 </el-form-item>
 
                 <el-form-item>
-                  <el-button type="primary" :loading="savingScope" @click="saveDataScope">
+                  <el-button
+                    type="primary"
+                    :loading="savingScope"
+                    @click="saveDataScope"
+                  >
                     <el-icon><Check /></el-icon> 保存数据权限配置
                   </el-button>
                 </el-form-item>
@@ -306,40 +490,91 @@
       :title="isEditRole ? '编辑系统角色' : '新增系统角色'"
       width="500px"
     >
-      <el-form :model="roleForm" label-width="100px" :rules="roleFormRules" ref="roleFormRef">
-        <el-form-item label="角色名称" prop="name">
-          <el-input v-model="roleForm.name" placeholder="如 研发总工程师" />
+      <el-form
+        ref="roleFormRef"
+        :model="roleForm"
+        label-width="100px"
+        :rules="roleFormRules"
+      >
+        <el-form-item
+          label="角色名称"
+          prop="name"
+        >
+          <el-input
+            v-model="roleForm.name"
+            placeholder="如 研发总工程师"
+          />
         </el-form-item>
 
-        <el-form-item label="角色代码" prop="code">
-          <el-input v-model="roleForm.code" :disabled="isEditRole" placeholder="如 ENGINEER_LEAD" />
+        <el-form-item
+          label="角色代码"
+          prop="code"
+        >
+          <el-input
+            v-model="roleForm.code"
+            :disabled="isEditRole"
+            placeholder="如 ENGINEER_LEAD"
+          />
         </el-form-item>
 
         <el-form-item label="角色分类">
-          <el-select v-model="roleForm.category" style="width: 100%;">
-            <el-option label="全局角色" value="全局角色" />
-            <el-option label="业务角色" value="业务角色" />
-            <el-option label="工位角色" value="工位角色" />
+          <el-select
+            v-model="roleForm.category"
+            style="width: 100%;"
+          >
+            <el-option
+              label="全局角色"
+              value="全局角色"
+            />
+            <el-option
+              label="业务角色"
+              value="业务角色"
+            />
+            <el-option
+              label="工位角色"
+              value="工位角色"
+            />
           </el-select>
         </el-form-item>
 
         <el-form-item label="排序号">
-          <el-input-number v-model="roleForm.sort_order" :min="0" :max="999" />
+          <el-input-number
+            v-model="roleForm.sort_order"
+            :min="0"
+            :max="999"
+          />
         </el-form-item>
 
         <el-form-item label="角色描述">
-          <el-input v-model="roleForm.description" type="textarea" :rows="3" placeholder="描述该角色的职能与权限说明" />
+          <el-input
+            v-model="roleForm.description"
+            type="textarea"
+            :rows="3"
+            placeholder="描述该角色的职能与权限说明"
+          />
         </el-form-item>
       </el-form>
 
       <template #footer>
-        <el-button @click="roleDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="savingRole" @click="submitRoleForm">确定保存</el-button>
+        <el-button @click="roleDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="savingRole"
+          @click="submitRoleForm"
+        >
+          确定保存
+        </el-button>
       </template>
     </el-dialog>
 
     <!-- 弹窗 2: 企业员工穿透选择器 -->
-    <UserSelectDialog ref="userSelectDialogRef" :multiple="true" @confirm="handleUsersSelected" />
+    <UserSelectDialog
+      ref="userSelectDialogRef"
+      :multiple="true"
+      @confirm="handleUsersSelected"
+    />
   </div>
 </template>
 

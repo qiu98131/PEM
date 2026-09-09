@@ -1,51 +1,100 @@
 <template>
   <div class="workflow-task-center-page">
     <!-- 顶部 4 大工作台看板 -->
-    <el-row :gutter="16" class="stats-row">
+    <el-row
+      :gutter="16"
+      class="stats-row"
+    >
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card" :class="{ 'active-tab-card': activeTab === 'todo' }" @click="activeTab = 'todo'">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+          :class="{ 'active-tab-card': activeTab === 'todo' }"
+          @click="activeTab = 'todo'"
+        >
           <div class="stat-item">
             <div class="stat-icon icon-red">
-              <el-badge :value="todoCount" :hidden="todoCount === 0" class="badge-item">
+              <el-badge
+                :value="todoCount"
+                :hidden="todoCount === 0"
+                class="badge-item"
+              >
                 <el-icon><Bell /></el-icon>
               </el-badge>
             </div>
             <div class="stat-info">
-              <div class="stat-label">待办审批 (待我处理)</div>
-              <div class="stat-value text-red">{{ todoCount }}</div>
+              <div class="stat-label">
+                待办审批 (待我处理)
+              </div>
+              <div class="stat-value text-red">
+                {{ todoCount }}
+              </div>
             </div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card" :class="{ 'active-tab-card': activeTab === 'done' }" @click="activeTab = 'done'">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+          :class="{ 'active-tab-card': activeTab === 'done' }"
+          @click="activeTab = 'done'"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-green"><el-icon><Check /></el-icon></div>
+            <div class="stat-icon icon-green">
+              <el-icon><Check /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">已办任务 (我已处理)</div>
-              <div class="stat-value">{{ doneCount }}</div>
+              <div class="stat-label">
+                已办任务 (我已处理)
+              </div>
+              <div class="stat-value">
+                {{ doneCount }}
+              </div>
             </div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card" :class="{ 'active-tab-card': activeTab === 'my' }" @click="activeTab = 'my'">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+          :class="{ 'active-tab-card': activeTab === 'my' }"
+          @click="activeTab = 'my'"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-blue"><el-icon><Promotion /></el-icon></div>
+            <div class="stat-icon icon-blue">
+              <el-icon><Promotion /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">我发起的申请</div>
-              <div class="stat-value">{{ myCount }}</div>
+              <div class="stat-label">
+                我发起的申请
+              </div>
+              <div class="stat-value">
+                {{ myCount }}
+              </div>
             </div>
           </div>
         </el-card>
       </el-col>
       <el-col :span="6">
-        <el-card shadow="hover" class="stat-card" :class="{ 'active-tab-card': activeTab === 'cc' }" @click="activeTab = 'cc'">
+        <el-card
+          shadow="hover"
+          class="stat-card"
+          :class="{ 'active-tab-card': activeTab === 'cc' }"
+          @click="activeTab = 'cc'"
+        >
           <div class="stat-item">
-            <div class="stat-icon icon-purple"><el-icon><Message /></el-icon></div>
+            <div class="stat-icon icon-purple">
+              <el-icon><Message /></el-icon>
+            </div>
             <div class="stat-info">
-              <div class="stat-label">抄送待阅</div>
-              <div class="stat-value">{{ ccCount }}</div>
+              <div class="stat-label">
+                抄送待阅
+              </div>
+              <div class="stat-value">
+                {{ ccCount }}
+              </div>
             </div>
           </div>
         </el-card>
@@ -53,10 +102,19 @@
     </el-row>
 
     <!-- 主工作区选项卡卡片 -->
-    <el-card shadow="never" class="main-card">
-      <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+    <el-card
+      shadow="never"
+      class="main-card"
+    >
+      <el-tabs
+        v-model="activeTab"
+        @tab-change="handleTabChange"
+      >
         <!-- 1. 待办审批 Tab -->
-        <el-tab-pane label="📝 待办审批" name="todo">
+        <el-tab-pane
+          label="📝 待办审批"
+          name="todo"
+        >
           <div class="tab-toolbar">
             <el-input
               v-model="queryParams.keyword"
@@ -67,33 +125,92 @@
               @keyup.enter="loadData"
               @clear="loadData"
             />
-            <el-button type="primary" icon="Search" @click="loadData">查询</el-button>
-            <el-button icon="Refresh" @click="handleReset">刷新</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="loadData"
+            >
+              查询
+            </el-button>
+            <el-button
+              icon="Refresh"
+              @click="handleReset"
+            >
+              刷新
+            </el-button>
           </div>
 
-          <el-table :data="tableList" v-loading="loading" border stripe style="width: 100%; margin-top: 14px;">
-            <el-table-column prop="instance_title" label="审批单标题" min-width="260" show-overflow-tooltip>
+          <el-table
+            v-loading="loading"
+            :data="tableList"
+            border
+            stripe
+            style="width: 100%; margin-top: 14px;"
+          >
+            <el-table-column
+              prop="instance_title"
+              label="审批单标题"
+              min-width="260"
+              show-overflow-tooltip
+            >
               <template #default="{ row }">
                 <span style="font-weight: 600; color: #303133;">{{ row.instance_title }}</span>
-                <div style="font-size: 12px; color: #909399;">流水号：{{ row.instance_code }}</div>
+                <div style="font-size: 12px; color: #909399;">
+                  流水号：{{ row.instance_code }}
+                </div>
               </template>
             </el-table-column>
 
-            <el-table-column prop="process_name" label="所属流程" min-width="180" show-overflow-tooltip />
+            <el-table-column
+              prop="process_name"
+              label="所属流程"
+              min-width="180"
+              show-overflow-tooltip
+            />
 
-            <el-table-column prop="node_name" label="当前待办环节" width="160" align="center">
+            <el-table-column
+              prop="node_name"
+              label="当前待办环节"
+              width="160"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag type="warning" size="small">{{ row.node_name }}</el-tag>
+                <el-tag
+                  type="warning"
+                  size="small"
+                >
+                  {{ row.node_name }}
+                </el-tag>
               </template>
             </el-table-column>
 
-            <el-table-column prop="initiator_name" label="发起人" width="110" align="center" />
+            <el-table-column
+              prop="initiator_name"
+              label="发起人"
+              width="110"
+              align="center"
+            />
 
-            <el-table-column prop="created_at" label="到达时间" width="165" align="center" />
+            <el-table-column
+              prop="created_at"
+              label="到达时间"
+              width="165"
+              align="center"
+            />
 
-            <el-table-column label="操作" width="130" fixed="right" align="center">
+            <el-table-column
+              label="操作"
+              width="130"
+              fixed="right"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" size="small" icon="EditPen" @click="openApproveModal(row)">
+                <el-button
+                  type="primary"
+                  size="small"
+                  icon="EditPen"
+                  @click="openApproveModal(row)"
+                >
                   办理审批
                 </el-button>
               </template>
@@ -102,7 +219,10 @@
         </el-tab-pane>
 
         <!-- 2. 已办任务 Tab -->
-        <el-tab-pane label="✅ 已办任务" name="done">
+        <el-tab-pane
+          label="✅ 已办任务"
+          name="done"
+        >
           <div class="tab-toolbar">
             <el-input
               v-model="queryParams.keyword"
@@ -113,25 +233,80 @@
               @keyup.enter="loadData"
               @clear="loadData"
             />
-            <el-button type="primary" icon="Search" @click="loadData">查询</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="loadData"
+            >
+              查询
+            </el-button>
           </div>
 
-          <el-table :data="tableList" v-loading="loading" border stripe style="width: 100%; margin-top: 14px;">
-            <el-table-column prop="instance_title" label="审批单标题" min-width="260" show-overflow-tooltip />
-            <el-table-column prop="process_name" label="所属流程" min-width="180" />
-            <el-table-column prop="node_name" label="经办环节" width="160" align="center" />
-            <el-table-column prop="action" label="处理结果" width="110" align="center">
+          <el-table
+            v-loading="loading"
+            :data="tableList"
+            border
+            stripe
+            style="width: 100%; margin-top: 14px;"
+          >
+            <el-table-column
+              prop="instance_title"
+              label="审批单标题"
+              min-width="260"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="process_name"
+              label="所属流程"
+              min-width="180"
+            />
+            <el-table-column
+              prop="node_name"
+              label="经办环节"
+              width="160"
+              align="center"
+            />
+            <el-table-column
+              prop="action"
+              label="处理结果"
+              width="110"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getActionTag(row.action)" size="small">
+                <el-tag
+                  :type="getActionTag(row.action)"
+                  size="small"
+                >
                   {{ getActionLabel(row.action) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="comment" label="我的审批意见" min-width="180" show-overflow-tooltip />
-            <el-table-column prop="finish_time" label="处理时间" width="165" align="center" />
-            <el-table-column label="操作" width="110" fixed="right" align="center">
+            <el-table-column
+              prop="comment"
+              label="我的审批意见"
+              min-width="180"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="finish_time"
+              label="处理时间"
+              width="165"
+              align="center"
+            />
+            <el-table-column
+              label="操作"
+              width="110"
+              fixed="right"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="info" link size="small" icon="View" @click="openTimelineModal(row)">
+                <el-button
+                  type="info"
+                  link
+                  size="small"
+                  icon="View"
+                  @click="openTimelineModal(row)"
+                >
                   查看记录
                 </el-button>
               </template>
@@ -140,7 +315,10 @@
         </el-tab-pane>
 
         <!-- 3. 我发起的 Tab -->
-        <el-tab-pane label="🚀 我发起的" name="my">
+        <el-tab-pane
+          label="🚀 我发起的"
+          name="my"
+        >
           <div class="tab-toolbar">
             <el-input
               v-model="queryParams.keyword"
@@ -158,33 +336,100 @@
               style="width: 140px;"
               @change="loadData"
             >
-              <el-option label="流转中" value="RUNNING" />
-              <el-option label="审批通过" value="PASSED" />
-              <el-option label="已被驳回" value="REJECTED" />
-              <el-option label="已撤销" value="CANCELLED" />
+              <el-option
+                label="流转中"
+                value="RUNNING"
+              />
+              <el-option
+                label="审批通过"
+                value="PASSED"
+              />
+              <el-option
+                label="已被驳回"
+                value="REJECTED"
+              />
+              <el-option
+                label="已撤销"
+                value="CANCELLED"
+              />
             </el-select>
-            <el-button type="primary" icon="Search" @click="loadData">查询</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="loadData"
+            >
+              查询
+            </el-button>
           </div>
 
-          <el-table :data="tableList" v-loading="loading" border stripe style="width: 100%; margin-top: 14px;">
-            <el-table-column prop="title" label="申请单标题" min-width="260" show-overflow-tooltip />
-            <el-table-column prop="process_name" label="流程名称" min-width="180" />
-            <el-table-column prop="current_node_name" label="当前停留环节" width="160" align="center">
+          <el-table
+            v-loading="loading"
+            :data="tableList"
+            border
+            stripe
+            style="width: 100%; margin-top: 14px;"
+          >
+            <el-table-column
+              prop="title"
+              label="申请单标题"
+              min-width="260"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="process_name"
+              label="流程名称"
+              min-width="180"
+            />
+            <el-table-column
+              prop="current_node_name"
+              label="当前停留环节"
+              width="160"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag size="small" type="info">{{ row.current_node_name || '流转中' }}</el-tag>
+                <el-tag
+                  size="small"
+                  type="info"
+                >
+                  {{ row.current_node_name || '流转中' }}
+                </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="status" label="流程状态" width="120" align="center">
+            <el-table-column
+              prop="status"
+              label="流程状态"
+              width="120"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-tag :type="getStatusTag(row.status)" size="small">
+                <el-tag
+                  :type="getStatusTag(row.status)"
+                  size="small"
+                >
                   {{ getStatusLabel(row.status) }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column prop="start_time" label="发起时间" width="165" align="center" />
-            <el-table-column label="操作" width="180" fixed="right" align="center">
+            <el-table-column
+              prop="start_time"
+              label="发起时间"
+              width="165"
+              align="center"
+            />
+            <el-table-column
+              label="操作"
+              width="180"
+              fixed="right"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link size="small" icon="View" @click="openTimelineModal(row)">
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  icon="View"
+                  @click="openTimelineModal(row)"
+                >
                   流转进度
                 </el-button>
                 <el-button
@@ -203,7 +448,10 @@
         </el-tab-pane>
 
         <!-- 4. 抄送待阅 Tab -->
-        <el-tab-pane label="📬 抄送待阅" name="cc">
+        <el-tab-pane
+          label="📬 抄送待阅"
+          name="cc"
+        >
           <div class="tab-toolbar">
             <el-input
               v-model="queryParams.keyword"
@@ -214,17 +462,59 @@
               @keyup.enter="loadData"
               @clear="loadData"
             />
-            <el-button type="primary" icon="Search" @click="loadData">查询</el-button>
+            <el-button
+              type="primary"
+              icon="Search"
+              @click="loadData"
+            >
+              查询
+            </el-button>
           </div>
 
-          <el-table :data="tableList" v-loading="loading" border stripe style="width: 100%; margin-top: 14px;">
-            <el-table-column prop="instance_title" label="审批单标题" min-width="260" show-overflow-tooltip />
-            <el-table-column prop="process_name" label="所属流程" min-width="180" />
-            <el-table-column prop="initiator_name" label="发起人" width="110" align="center" />
-            <el-table-column prop="created_at" label="抄送时间" width="165" align="center" />
-            <el-table-column label="操作" width="110" fixed="right" align="center">
+          <el-table
+            v-loading="loading"
+            :data="tableList"
+            border
+            stripe
+            style="width: 100%; margin-top: 14px;"
+          >
+            <el-table-column
+              prop="instance_title"
+              label="审批单标题"
+              min-width="260"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="process_name"
+              label="所属流程"
+              min-width="180"
+            />
+            <el-table-column
+              prop="initiator_name"
+              label="发起人"
+              width="110"
+              align="center"
+            />
+            <el-table-column
+              prop="created_at"
+              label="抄送时间"
+              width="165"
+              align="center"
+            />
+            <el-table-column
+              label="操作"
+              width="110"
+              fixed="right"
+              align="center"
+            >
               <template #default="{ row }">
-                <el-button type="primary" link size="small" icon="View" @click="openTimelineModal(row)">
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  icon="View"
+                  @click="openTimelineModal(row)"
+                >
                   查看详情
                 </el-button>
               </template>
@@ -256,7 +546,10 @@
       append-to-body
       destroy-on-close
     >
-      <div class="approve-modal-container" v-if="activeTimelineData">
+      <div
+        v-if="activeTimelineData"
+        class="approve-modal-container"
+      >
         <!-- 头部概览条 -->
         <div class="modal-summary-banner">
           <div class="summary-col">
@@ -273,13 +566,19 @@
           </div>
           <div class="summary-col">
             <span class="label">单据状态：</span>
-            <el-tag :type="getStatusTag(activeTimelineData.instance.status)" size="small">
+            <el-tag
+              :type="getStatusTag(activeTimelineData.instance.status)"
+              size="small"
+            >
               {{ getStatusLabel(activeTimelineData.instance.status) }}
             </el-tag>
           </div>
         </div>
 
-        <el-row :gutter="20" style="margin-top: 16px;">
+        <el-row
+          :gutter="20"
+          style="margin-top: 16px;"
+        >
           <!-- 左侧：表单实体数据渲染 (DynamicForm) -->
           <el-col :span="14">
             <div class="form-preview-card">
@@ -293,7 +592,10 @@
                   :model-value="activeTimelineData.instance.form_data"
                   @update:model-value="handleFormDataUpdate"
                 />
-                <div v-else class="raw-data-box">
+                <div
+                  v-else
+                  class="raw-data-box"
+                >
                   <pre>{{ JSON.stringify(activeTimelineData.instance.form_data, null, 2) }}</pre>
                 </div>
               </div>
@@ -318,12 +620,20 @@
                     <div class="timeline-node-content">
                       <div class="node-name-row">
                         <span class="node-name">{{ t.node_name }}</span>
-                        <el-tag size="small" :type="getActionTag(t.action || t.status)">
+                        <el-tag
+                          size="small"
+                          :type="getActionTag(t.action || t.status)"
+                        >
                           {{ getActionLabel(t.action || t.status) }}
                         </el-tag>
                       </div>
-                      <div class="handler-name">处理人：{{ t.assignee_name }}</div>
-                      <div v-if="t.comment" class="comment-box">
+                      <div class="handler-name">
+                        处理人：{{ t.assignee_name }}
+                      </div>
+                      <div
+                        v-if="t.comment"
+                        class="comment-box"
+                      >
                         意见：{{ t.comment }}
                       </div>
                     </div>
@@ -335,7 +645,10 @@
         </el-row>
 
         <!-- 底部审批操作区 (仅当当前处于待办且存在待审批任务时呈现) -->
-        <div v-if="isProcessingTodo && activeTimelineData.current_task" class="approve-action-section">
+        <div
+          v-if="isProcessingTodo && activeTimelineData.current_task"
+          class="approve-action-section"
+        >
           <div class="quick-comments-bar">
             <span class="quick-label">快捷常用意见：</span>
             <el-tag
@@ -358,9 +671,17 @@
           />
 
           <!-- 转办选人 -->
-          <div v-if="selectedAction === 'TRANSFER'" class="transfer-row">
+          <div
+            v-if="selectedAction === 'TRANSFER'"
+            class="transfer-row"
+          >
             <span style="font-size: 13px; color: #606266;">转办目标员工：</span>
-            <el-button size="small" type="primary" plain @click="userSelectVisible = true">
+            <el-button
+              size="small"
+              type="primary"
+              plain
+              @click="userSelectVisible = true"
+            >
               {{ transferUser ? transferUser.name : '点击选择转办员工' }}
             </el-button>
           </div>
@@ -369,7 +690,9 @@
 
       <template #footer>
         <div class="dialog-footer-actions">
-          <el-button @click="approveModalVisible = false">关闭</el-button>
+          <el-button @click="approveModalVisible = false">
+            关闭
+          </el-button>
           <template v-if="isProcessingTodo && activeTimelineData?.current_task">
             <el-button
               type="danger"
