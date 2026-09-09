@@ -27,6 +27,32 @@ def admin_headers():
 
 
 @pytest.fixture(autouse=True)
+def mock_dingtalk_in_tests(monkeypatch):
+    """
+    自动拦截自动化测试套件中所有向真实钉钉开放平台外发的网络请求，
+    彻底杜绝测试用例执行时骚扰公司领导与真实业务人员！
+    """
+    from app.services.dingtalk_service import dingtalk_service
+
+    async def _mock_send_work_notice(*args, **kwargs):
+        return {"errcode": 0, "errmsg": "ok", "task_id": 999999999}
+
+    async def _mock_create_todo(*args, **kwargs):
+        return "mock_todo_task_id_pytest_123"
+
+    async def _mock_finish_todo(*args, **kwargs):
+        return True
+
+    async def _mock_cancel_todo(*args, **kwargs):
+        return True
+
+    monkeypatch.setattr(dingtalk_service, "send_work_notice", _mock_send_work_notice)
+    monkeypatch.setattr(dingtalk_service, "create_todo_task", _mock_create_todo)
+    monkeypatch.setattr(dingtalk_service, "finish_todo_task", _mock_finish_todo)
+    monkeypatch.setattr(dingtalk_service, "cancel_todo_task", _mock_cancel_todo)
+
+
+@pytest.fixture(autouse=True)
 def db_transaction_isolation():
     """
     自动事务隔离 Fixture:

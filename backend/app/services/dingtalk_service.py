@@ -66,6 +66,57 @@ class DingTalkService:
                 return data.get("result", {}).get("userid")
             return None
 
+    async def get_user_unionid_by_userid(self, userid: str) -> Optional[str]:
+        """通过员工钉钉 UserID 查询 UnionID"""
+        if not userid:
+            return None
+        token = await self.get_access_token()
+        url = f"https://oapi.dingtalk.com/topapi/v2/user/get?access_token={token}"
+        async with httpx.AsyncClient() as client:
+            resp = await client.post(url, json={"userid": userid}, timeout=5.0)
+            data = resp.json()
+            if data.get("errcode") == 0:
+                return data.get("result", {}).get("unionid")
+            return None
+
+    def get_or_sync_user_unionid(self, db: Session, user: Optional[User]) -> Optional[str]:
+        """
+        获取用户的钉钉 UnionID：
+        1. 若本地 User.dingtalk_unionid 已存在，直接返回
+        2. 若为测试环境，直接返回 mock_unionid 避免外部网络请求
+        3. 若缺失，自动尝试根据 User.dingtalk_userid 或 User.mobile 向钉钉通讯录反查并回填数据库
+        """
+        if not user:
+            return None
+        if user.dingtalk_unionid:
+            return user.dingtalk_unionid
+
+        import os
+        if "PYTEST_CURRENT_TEST" in os.environ or os.environ.get("ENVIRONMENT") == "test":
+            return f"mock_unionid_{user.id}"
+
+        try:
+            unionid = None
+            userid = user.dingtalk_userid
+            if not userid and user.mobile:
+                userid = self._run_sync(self.get_userid_by_mobile(user.mobile))
+                if userid:
+                    user.dingtalk_userid = userid
+
+            if userid:
+                unionid = self._run_sync(self.get_user_unionid_by_userid(userid))
+                if unionid:
+                    user.dingtalk_unionid = unionid
+                    try:
+                        db.commit()
+                        logger.info(f"[DingTalkService] 成功自动为用户 [{user.name}] 回填钉钉 UnionID: {unionid}")
+                    except Exception:
+                        db.rollback()
+            return unionid
+        except Exception as e:
+            logger.warning(f"[DingTalkService] 自动反查并回填用户 [{user.name}] 钉钉 UnionID 异常: {e}")
+            return None
+
     async def get_send_result(self, task_id: int) -> Dict[str, Any]:
         """查询异步工作通知发送结果"""
         token = await self.get_access_token()
@@ -235,6 +286,11 @@ class DingTalkService:
 
     async def send_work_notice(self, user_ids: list[str] = None, to_all_user: bool = False, title: str = "", text: str = "", single_url: Optional[str] = None):
         """发送工作通知消息到员工钉钉"""
+        import os
+        if "PYTEST_CURRENT_TEST" in os.environ or os.environ.get("ENVIRONMENT") == "test":
+            logger.info(f"[DingTalkService Mock] 测试环境安全拦截外部工作通知外发: title={title}, receivers={user_ids}")
+            return {"errcode": 0, "errmsg": "ok", "task_id": 999999999}
+
         if not settings.DINGTALK_AGENT_ID or settings.DINGTALK_AGENT_ID == "12345678":
             raise ValueError("未配置有效的微应用 AgentId，请在钉钉开发者后台获取并在配置页保存。")
 
@@ -459,5 +515,183 @@ class DingTalkService:
             "dd_synced_users": dd_synced_users,
             "user_sync_rate": user_sync_rate
         }
+
+    # ==================== 4. 钉钉官方待办任务 (DingTalk Todo OpenAPI) ====================
+    @staticmethod
+    def _run_sync(coro):
+        """在同步上下文中安全执行异步协程"""
+        import asyncio
+        import concurrent.futures
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+
+        if loop and loop.is_running():
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                fut = executor.submit(asyncio.run, coro)
+                return fut.result(timeout=10.0)
+        else:
+            return asyncio.run(coro)
+
+    async def create_todo_task(
+        self,
+        operator_union_id: str,
+        executor_union_ids: list[str],
+        subject: str,
+        description: str = "",
+        detail_url: Optional[str] = None,
+        source_id: Optional[str] = None,
+        due_time_ms: Optional[int] = None,
+        priority: int = 20
+    ) -> Optional[str]:
+        """
+        向审批人钉钉官方待办模块派发一条待办任务 (DingTalk Todo OpenAPI)
+        :param operator_union_id: 操作人/发起人的 unionId
+        :param executor_union_ids: 执行人/审批人的 unionId 列表
+        :param subject: 待办标题
+        :param description: 待办描述
+        :param detail_url: 点击跳转链接
+        :param source_id: 业务唯一来源ID (如 plm_task_123)
+        :param due_time_ms: 截止毫秒时间戳
+        :param priority: 优先级: 10较低 20普通 30紧急 40非常紧急
+        :return: 钉钉待办任务 ID (taskId) 或 None
+        """
+        import os
+        if "PYTEST_CURRENT_TEST" in os.environ or os.environ.get("ENVIRONMENT") == "test":
+            logger.info(f"[DingTalkService Mock] 测试环境拦截钉钉待办创建: subject={subject}, executors={executor_union_ids}")
+            return "mock_todo_task_id_99999"
+
+        if not executor_union_ids:
+            return None
+
+        # 若操作人为空，默认使用第一个执行人
+        op_id = operator_union_id or executor_union_ids[0]
+
+        try:
+            token = await self.get_access_token()
+            url = f"https://api.dingtalk.com/v1.0/todo/users/{op_id}/tasks?operatorId={op_id}"
+            headers = {
+                "x-acs-dingtalk-access-token": token,
+                "Content-Type": "application/json"
+            }
+
+            # 解析完整 URL
+            base_url = (getattr(settings, "FRONTEND_BASE_URL", None) or "http://192.168.0.2:3000").rstrip("/")
+            full_url = detail_url or f"{base_url}/"
+            if not (full_url.startswith("http://") or full_url.startswith("https://") or full_url.startswith("dingtalk://")):
+                full_url = f"{base_url}/{full_url.lstrip('/')}"
+
+            payload = {
+                "sourceId": source_id or f"plm_{int(time.time()*1000)}",
+                "subject": subject,
+                "creatorId": op_id,
+                "description": description or "",
+                "executorIds": executor_union_ids,
+                "participantIds": executor_union_ids,
+                "detailUrl": {
+                    "appUrl": full_url,
+                    "pcUrl": full_url
+                },
+                "isOnlyShowExecutor": True,
+                "priority": priority,
+                "bizTag": "plm_workflow"
+            }
+            if due_time_ms:
+                payload["dueTime"] = due_time_ms
+
+            async with httpx.AsyncClient() as client:
+                resp = await client.post(url, headers=headers, json=payload, timeout=10.0)
+                data = resp.json()
+                if resp.status_code == 200 and "id" in data:
+                    todo_id = data["id"]
+                    logger.info(f"[DingTalk Todo] 待办任务创建成功: id={todo_id}, subject={subject}")
+                    return todo_id
+                else:
+                    err_code = data.get("code") or resp.status_code
+                    err_msg = data.get("message") or str(data)
+                    logger.warning(f"[DingTalk Todo] 创建待办任务未授权或失败 ({err_code}): {err_msg}")
+                    return None
+        except Exception as e:
+            logger.warning(f"[DingTalk Todo] 创建钉钉待办异常: {e}")
+            return None
+
+    def create_todo_task_sync(self, **kwargs) -> Optional[str]:
+        """创建钉钉待办同步包装器"""
+        return self._run_sync(self.create_todo_task(**kwargs))
+
+    async def finish_todo_task(
+        self,
+        operator_union_id: str,
+        todo_task_id: str
+    ) -> bool:
+        """
+        将钉钉待办任务标记为已完成 (Done / 消项)
+        """
+        import os
+        if "PYTEST_CURRENT_TEST" in os.environ or os.environ.get("ENVIRONMENT") == "test":
+            logger.info(f"[DingTalkService Mock] 测试环境拦截钉钉待办完成: taskId={todo_task_id}")
+            return True
+
+        if not todo_task_id or not operator_union_id:
+            return False
+
+        try:
+            token = await self.get_access_token()
+            url = f"https://api.dingtalk.com/v1.0/todo/users/{operator_union_id}/tasks/{todo_task_id}?operatorId={operator_union_id}"
+            headers = {
+                "x-acs-dingtalk-access-token": token,
+                "Content-Type": "application/json"
+            }
+            payload = {"done": True}
+
+            async with httpx.AsyncClient() as client:
+                resp = await client.put(url, headers=headers, json=payload, timeout=8.0)
+                if resp.status_code == 200:
+                    logger.info(f"[DingTalk Todo] 待办任务已成功标记完成: taskId={todo_task_id}")
+                    return True
+                else:
+                    logger.warning(f"[DingTalk Todo] 完成待办任务响应异常: {resp.status_code} {resp.text}")
+                    return False
+        except Exception as e:
+            logger.warning(f"[DingTalk Todo] 完成钉钉待办异常: {e}")
+            return False
+
+    def finish_todo_task_sync(self, operator_union_id: str, todo_task_id: str) -> bool:
+        """完成钉钉待办同步包装器"""
+        return self._run_sync(self.finish_todo_task(operator_union_id=operator_union_id, todo_task_id=todo_task_id))
+
+    async def cancel_todo_task(
+        self,
+        operator_union_id: str,
+        todo_task_id: str
+    ) -> bool:
+        """
+        撤回/删除钉钉待办任务
+        """
+        import os
+        if "PYTEST_CURRENT_TEST" in os.environ or os.environ.get("ENVIRONMENT") == "test":
+            return True
+
+        if not todo_task_id or not operator_union_id:
+            return False
+
+        try:
+            token = await self.get_access_token()
+            url = f"https://api.dingtalk.com/v1.0/todo/users/{operator_union_id}/tasks/{todo_task_id}?operatorId={operator_union_id}"
+            headers = {
+                "x-acs-dingtalk-access-token": token,
+                "Content-Type": "application/json"
+            }
+            async with httpx.AsyncClient() as client:
+                resp = await client.delete(url, headers=headers, timeout=8.0)
+                return resp.status_code == 200
+        except Exception as e:
+            logger.warning(f"[DingTalk Todo] 删除钉钉待办异常: {e}")
+            return False
+
+    def cancel_todo_task_sync(self, operator_union_id: str, todo_task_id: str) -> bool:
+        """撤回/删除钉钉待办同步包装器"""
+        return self._run_sync(self.cancel_todo_task(operator_union_id=operator_union_id, todo_task_id=todo_task_id))
 
 dingtalk_service = DingTalkService()

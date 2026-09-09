@@ -15,6 +15,7 @@ from app.schemas.workflow import (
     ProcessInstanceStart,
     ProcessTaskApprove,
 )
+from app.services.dingtalk_service import dingtalk_service
 from app.services.message_service import message_service
 
 logger = logging.getLogger(__name__)
@@ -567,8 +568,32 @@ class WorkflowService:
                     push_dingtalk=bool(notice_dingtalk),
                     sender_name="流程引擎"
                 )
+
+            # 同步向审批人派发钉钉官方待办任务 (DingTalk Todo OpenAPI)
+            initiator = db.query(User).filter(User.id == instance.initiator_id).first() if instance.initiator_id else None
+            op_union_id = dingtalk_service.get_or_sync_user_unionid(db, initiator) if initiator else None
+
+            for tid in created_task_ids:
+                t = db.query(ProcessTask).filter(ProcessTask.id == tid).first()
+                if not t:
+                    continue
+                assignee_u = db.query(User).filter(User.id == t.assignee_id).first()
+                a_union_id = dingtalk_service.get_or_sync_user_unionid(db, assignee_u) if assignee_u else None
+                if a_union_id:
+                    todo_id = dingtalk_service.create_todo_task_sync(
+                        operator_union_id=op_union_id or a_union_id,
+                        executor_union_ids=[a_union_id],
+                        subject=f"待办审批：{instance.title}",
+                        description=f"流程名称：{instance.process_name}\n节点名称：{node_name}\n发起人：{instance.initiator_name}\n发起时间：{instance.start_time.strftime('%Y-%m-%d %H:%M')}",
+                        detail_url=f"/workflow/tasks?instance_id={instance.id}&task_id={t.id}",
+                        source_id=f"wf_task_{t.id}",
+                        priority=30
+                    )
+                    if todo_id:
+                        t.dingtalk_todo_id = todo_id
+            db.commit()
         except Exception as e:
-            logger.warning(f"工作流触发待办推送异常: {e}")
+            logger.warning(f"工作流触发待办推送与钉钉待办创建异常: {e}")
 
     @staticmethod
     def approve_task(
@@ -602,6 +627,15 @@ class WorkflowService:
         action = data.action.upper()
         now = datetime.now()
 
+        # 0. 自动完成并消项当前任务在钉钉客户端的待办 (DingTalk Todo Done)
+        if task.dingtalk_todo_id:
+            try:
+                op_union_id = user.dingtalk_unionid
+                if op_union_id:
+                    dingtalk_service.finish_todo_task_sync(operator_union_id=op_union_id, todo_task_id=task.dingtalk_todo_id)
+            except Exception as e:
+                logger.warning(f"[WorkflowService] 钉钉待办消项异常: {e}")
+
         # 2. 处理转办
         if action == "TRANSFER":
             if not data.transfer_user_id:
@@ -614,6 +648,12 @@ class WorkflowService:
             task.action = "TRANSFER"
             task.comment = data.comment or f"转办给 {target_user.name}"
             task.finish_time = now
+            if task.dingtalk_todo_id:
+                try:
+                    op_union_id = dingtalk_service.get_or_sync_user_unionid(db, user)
+                    dingtalk_service.finish_todo_task_sync(operator_union_id=op_union_id or "", todo_task_id=task.dingtalk_todo_id)
+                except Exception:
+                    pass
 
             # 创建新的待办任务
             new_task = ProcessTask(
@@ -628,6 +668,24 @@ class WorkflowService:
                 claim_time=now
             )
             db.add(new_task)
+            db.flush()
+
+            # 向转办目标人派发钉钉待办
+            tgt_unionid = dingtalk_service.get_or_sync_user_unionid(db, target_user)
+            if tgt_unionid:
+                op_u = dingtalk_service.get_or_sync_user_unionid(db, user) or tgt_unionid
+                todo_id = dingtalk_service.create_todo_task_sync(
+                    operator_union_id=op_u,
+                    executor_union_ids=[tgt_unionid],
+                    subject=f"转办待办审批：{instance.title}",
+                    description=f"流程名称：{instance.process_name}\n节点名称：{task.node_name}\n由 {user.name} 转办\n转办说明：{data.comment or '无'}",
+                    detail_url=f"/workflow/tasks?instance_id={instance.id}&task_id={new_task.id}",
+                    source_id=f"wf_task_{new_task.id}",
+                    priority=30
+                )
+                if todo_id:
+                    new_task.dingtalk_todo_id = todo_id
+
             db.commit()
             return {"msg": f"已成功转办给 {target_user.name}", "instance_status": instance.status}
 
@@ -637,6 +695,12 @@ class WorkflowService:
             task.action = "REJECT"
             task.comment = data.comment or "审批驳回"
             task.finish_time = now
+            if task.dingtalk_todo_id:
+                try:
+                    op_union_id = dingtalk_service.get_or_sync_user_unionid(db, user)
+                    dingtalk_service.finish_todo_task_sync(operator_union_id=op_union_id or "", todo_task_id=task.dingtalk_todo_id)
+                except Exception:
+                    pass
 
             # 将同一节点其他人的待办任务自动作废
             other_tasks = db.query(ProcessTask).filter(
@@ -650,6 +714,11 @@ class WorkflowService:
                 ot.action = "AUTO_CANCEL"
                 ot.comment = "同节点已被他人驳回"
                 ot.finish_time = now
+                if ot.dingtalk_todo_id:
+                    try:
+                        dingtalk_service.finish_todo_task_sync(operator_union_id=user.dingtalk_unionid or "", todo_task_id=ot.dingtalk_todo_id)
+                    except Exception:
+                        pass
 
             instance.status = "REJECTED"
             instance.end_time = now
@@ -679,6 +748,12 @@ class WorkflowService:
             task.action = "PASS"
             task.comment = data.comment or "同意"
             task.finish_time = now
+            if task.dingtalk_todo_id:
+                try:
+                    op_union_id = dingtalk_service.get_or_sync_user_unionid(db, user)
+                    dingtalk_service.finish_todo_task_sync(operator_union_id=op_union_id or "", todo_task_id=task.dingtalk_todo_id)
+                except Exception:
+                    pass
 
             current_node_def = WorkflowService._find_node_in_schema(process.flow_schema, task.node_id)
             approval_mode = current_node_def.get("properties", {}).get("approvalMode", "ANY") if current_node_def else "ANY"
@@ -706,6 +781,11 @@ class WorkflowService:
                     op.action = "AUTO_SKIP"
                     op.comment = f"同节点已由 {user.name} 审批通过"
                     op.finish_time = now
+                    if op.dingtalk_todo_id:
+                        try:
+                            dingtalk_service.finish_todo_task_sync(operator_union_id=user.dingtalk_unionid or "", todo_task_id=op.dingtalk_todo_id)
+                        except Exception:
+                            pass
 
             if node_passed:
                 # 推进到下一个节点
@@ -748,6 +828,12 @@ class WorkflowService:
             t.action = "CANCEL"
             t.comment = comment or "发起人主动撤回流程"
             t.finish_time = now
+            if t.dingtalk_todo_id:
+                try:
+                    op_union_id = dingtalk_service.get_or_sync_user_unionid(db, user)
+                    dingtalk_service.cancel_todo_task_sync(operator_union_id=op_union_id or "", todo_task_id=t.dingtalk_todo_id)
+                except Exception:
+                    pass
 
         db.commit()
         return True

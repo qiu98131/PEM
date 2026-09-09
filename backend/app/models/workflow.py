@@ -60,3 +60,4 @@ class ProcessTask(BaseModel):
     comment = Column(Text, nullable=True, comment="审批意见或驳回原因")
     claim_time = Column(DateTime, nullable=True, comment="签收时间")
     finish_time = Column(DateTime, nullable=True, comment="完成时间")
+    dingtalk_todo_id = Column(String(100), nullable=True, index=True, comment="绑定的钉钉待办任务ID (DingTalk Todo TaskID)")
