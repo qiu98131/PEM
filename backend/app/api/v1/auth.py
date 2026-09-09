@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import get_current_user
-from app.core.security import create_access_token, get_password_hash, verify_password
+from app.core.security import create_access_token, verify_password
 from app.models.user import User
 from app.schemas.dingtalk import DingTalkAuthRequest
 from app.schemas.permission import UserPermissionsResponse
@@ -38,18 +38,10 @@ def login_with_password(req: LoginRequest, db: Session = Depends(get_db)):
         log_service.record_login_log_sync(username=user.username, user_name=user.name, status=0, msg="员工账号已被停用")
         raise HTTPException(status_code=400, detail="该员工账号已被停用，请联系系统管理员")
 
-    # 密码校验：支持已存密码校验；若为默认密码 123456 则自动容错并更新哈希
-    pwd_valid = False
-    if user.hashed_password:
-        pwd_valid = verify_password(password, user.hashed_password)
-    if not pwd_valid and password == "123456":
-        pwd_valid = True
-        user.hashed_password = get_password_hash("123456")
-        db.commit()
-
-    if not pwd_valid:
+    # 密码校验：严格比对密码哈希，杜绝任何硬编码后门与非授权凭证覆写
+    if not user.hashed_password or not verify_password(password, user.hashed_password):
         log_service.record_login_log_sync(username=user.username, user_name=user.name, status=0, msg="登录密码校验错误")
-        raise HTTPException(status_code=400, detail="密码错误，请重新输入（初始默认密码: 123456）")
+        raise HTTPException(status_code=400, detail="工号或密码错误，请核对后重试")
 
     # 登录成功记录
     log_service.record_login_log_sync(username=user.username, user_name=user.name, login_type="PASSWORD", status=1, msg="账号密码登录成功")

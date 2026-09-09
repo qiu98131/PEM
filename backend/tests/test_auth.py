@@ -199,3 +199,95 @@ def test_settings_fail_fast_and_postgresql_enforcement(monkeypatch):
         Settings(_env_file=None)
 
 
+def test_login_backdoor_eliminated_and_credentials_protected(client):
+    """
+    P0 安全测试：验证登录接口杜绝硬编码后门与凭证覆盖风险
+    1. 正常用户使用自身私密密码成功登录
+    2. 攻击者尝试使用通用初始弱密码 123456 撞库登录，必须返回 400 失败
+    3. 断言攻击者的尝试绝对不会覆写数据库中该用户的真实密码哈希
+    """
+    from app.core.security import get_password_hash, verify_password
+
+    db = SessionLocal()
+    # 查找或创建一个具有独立安全密码的测试用户
+    test_user = db.query(User).filter(User.username == "sec_test_user").first()
+    if not test_user:
+        test_user = User(
+            username="sec_test_user",
+            name="安全测试人员",
+            hashed_password=get_password_hash("SuperSecret@2026"),
+            role="OPERATOR",
+            is_active=True,
+            is_deleted=False
+        )
+        db.add(test_user)
+        db.commit()
+        db.refresh(test_user)
+    else:
+        test_user.hashed_password = get_password_hash("SuperSecret@2026")
+        test_user.is_active = True
+        test_user.is_deleted = False
+        db.commit()
+        db.refresh(test_user)
+
+    orig_hash = test_user.hashed_password
+    db.close()
+
+    try:
+        # 1. 尝试使用弱口令/后门密码 123456 登录 -> 必须被拒绝 (返回 code=400 业务错误)
+        res_fail = client.post("/api/v1/auth/login", json={
+            "username": "sec_test_user",
+            "password": "123456"
+        })
+        fail_data = res_fail.json()
+        assert fail_data.get("code") == 400 or res_fail.status_code == 400
+        fail_msg = fail_data.get("msg") or fail_data.get("detail", "")
+        assert "工号或密码错误" in fail_msg or "密码错误" in fail_msg
+
+        # 2. 检查数据库：该用户的真实密码必须完好无损，绝对不能被重置为 123456
+        db = SessionLocal()
+        user_in_db = db.query(User).filter(User.username == "sec_test_user").first()
+        assert user_in_db.hashed_password == orig_hash, "用户真实密码被篡改覆盖！"
+        assert not verify_password("123456", user_in_db.hashed_password), "密码不应匹配 123456"
+        assert verify_password("SuperSecret@2026", user_in_db.hashed_password), "原密码应依然有效"
+        db.close()
+
+        # 3. 使用正确的密码登录 -> 必须成功并颁发 Token
+        res_ok = client.post("/api/v1/auth/login", json={
+            "username": "sec_test_user",
+            "password": "SuperSecret@2026"
+        })
+        assert res_ok.status_code == 200
+        ok_data = res_ok.json()
+        if "data" in ok_data and ok_data["data"]:
+            assert "access_token" in ok_data["data"]
+        else:
+            assert "access_token" in ok_data
+
+        # 4. 账号停用测试
+        db = SessionLocal()
+        user_in_db = db.query(User).filter(User.username == "sec_test_user").first()
+        user_in_db.is_active = False
+        db.commit()
+        db.close()
+
+        res_inactive = client.post("/api/v1/auth/login", json={
+            "username": "sec_test_user",
+            "password": "SuperSecret@2026"
+        })
+        inact_data = res_inactive.json()
+        assert inact_data.get("code") == 400 or res_inactive.status_code == 400
+        inact_msg = inact_data.get("msg") or inact_data.get("detail", "")
+        assert "停用" in inact_msg
+
+    finally:
+        # 清理测试用户
+        db = SessionLocal()
+        u = db.query(User).filter(User.username == "sec_test_user").first()
+        if u:
+            db.delete(u)
+            db.commit()
+        db.close()
+
+
+
