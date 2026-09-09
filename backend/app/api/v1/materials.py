@@ -82,6 +82,10 @@ def _serialize_material(mat: Material) -> dict:
         "revision": rev.revision if rev else "A",
         "version": rev.revision if rev else "A",
         "lifecycle_state": rev.lifecycle_state if rev else "DRAFT",
+        "is_wear_part": rev.is_wear_part if rev else False,
+        "rated_lifespan_hours": rev.rated_lifespan_hours if rev else 0.0,
+        "failure_mode": rev.failure_mode if rev else None,
+        "maintenance_guide": rev.maintenance_guide if rev else None,
         "created_at": mat.created_at,
         "updated_at": mat.updated_at,
         "created_by": mat.created_by,
@@ -231,11 +235,23 @@ def create_material(
 
     norm = meta.get("norm_code") or normalize_code(code_clean)
 
+    # 规则 6(5)：排序码推荐映射（CP:10, BJ:20, LJ:30, BZ:40, WG:50）
+    category_sort_defaults = {
+        MaterialCategory.CP.value: 10, "PRODUCT": 10,
+        MaterialCategory.BJ.value: 20, "ASSEMBLY": 20,
+        MaterialCategory.LJ.value: 30, "SELF_MADE": 30, "OUTSOURCED": 30,
+        MaterialCategory.BZ.value: 40, "STANDARD": 40,
+        MaterialCategory.WG.value: 50, "PURCHASED": 50,
+    }
+    assigned_sort_code = item_in.sort_code
+    if assigned_sort_code is None or assigned_sort_code == 100:
+        assigned_sort_code = category_sort_defaults.get(category_clean, 100)
+
     # 3. 创建物料对象主档 (Item Master)
     mat = Material(
         code=code_clean,
         norm_code=norm,
-        sort_code=item_in.sort_code if item_in.sort_code is not None else 100,
+        sort_code=assigned_sort_code,
         name=item_in.name.strip(),
         category=category_clean,
         unit=item_in.unit or "件",
@@ -269,6 +285,10 @@ def create_material(
         effective_date=item_in.effective_date or (datetime.utcnow() if initial_state == "RELEASED" else None),
         notes="首发初始版本",
         is_current=True,
+        is_wear_part=bool(item_in.is_wear_part),
+        rated_lifespan_hours=float(item_in.rated_lifespan_hours or 0.0),
+        failure_mode=item_in.failure_mode,
+        maintenance_guide=item_in.maintenance_guide,
         created_by=current_user.name
     )
     db.add(rev)
@@ -436,6 +456,10 @@ def update_material(
         item_in.safety_stock is not None,
         item_in.weight is not None,
         item_in.change_order_no is not None,
+        item_in.is_wear_part is not None,
+        item_in.rated_lifespan_hours is not None,
+        item_in.failure_mode is not None,
+        item_in.maintenance_guide is not None,
     ])
 
     if engineering_fields_changed or item_in.document_id is not None or item_in.doc_revision_id is not None:
@@ -449,6 +473,10 @@ def update_material(
             )
             db.add(rev)
             db.flush()
+            db.query(ItemRevision).filter(
+                ItemRevision.item_id == mat.id,
+                ItemRevision.id != rev.id
+            ).update({"is_current": False})
             mat.current_revision_id = rev.id
 
         # Teamcenter 规则：已发布锁定
@@ -480,6 +508,14 @@ def update_material(
             rev.weight = item_in.weight
         if item_in.change_order_no is not None:
             rev.change_order_no = item_in.change_order_no
+        if item_in.is_wear_part is not None:
+            rev.is_wear_part = item_in.is_wear_part
+        if item_in.rated_lifespan_hours is not None:
+            rev.rated_lifespan_hours = item_in.rated_lifespan_hours
+        if item_in.failure_mode is not None:
+            rev.failure_mode = item_in.failure_mode
+        if item_in.maintenance_guide is not None:
+            rev.maintenance_guide = item_in.maintenance_guide
         rev.updated_by = current_user.name
         rev.updated_at = datetime.utcnow()
 

@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+from datetime import datetime
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, ConfigDict
@@ -25,6 +25,10 @@ class ItemRevisionBase(BaseModel):
     effective_date: Optional[datetime] = None
     notes: Optional[str] = None
     is_current: Optional[bool] = False
+    is_wear_part: Optional[bool] = False
+    rated_lifespan_hours: Optional[float] = 0.0
+    failure_mode: Optional[str] = None
+    maintenance_guide: Optional[str] = None
 
 
 class ItemRevisionCreate(ItemRevisionBase):
@@ -44,7 +48,12 @@ class ItemRevisionUpdate(BaseModel):
     stock_qty: Optional[float] = None
     weight: Optional[float] = None
     change_order_no: Optional[str] = None
+    supplier_id: Optional[int] = None
     notes: Optional[str] = None
+    is_wear_part: Optional[bool] = None
+    rated_lifespan_hours: Optional[float] = None
+    failure_mode: Optional[str] = None
+    maintenance_guide: Optional[str] = None
 
 
 class ItemRevisionOut(ItemRevisionBase):
@@ -89,6 +98,10 @@ class MaterialCreate(MaterialBase):
     weight: Optional[float] = None
     change_order_no: Optional[str] = None
     effective_date: Optional[datetime] = None
+    is_wear_part: Optional[bool] = False
+    rated_lifespan_hours: Optional[float] = 0.0
+    failure_mode: Optional[str] = None
+    maintenance_guide: Optional[str] = None
 
 
 class MaterialUpdate(BaseModel):
@@ -112,6 +125,10 @@ class MaterialUpdate(BaseModel):
     stock_qty: Optional[float] = None
     weight: Optional[float] = None
     change_order_no: Optional[str] = None
+    is_wear_part: Optional[bool] = None
+    rated_lifespan_hours: Optional[float] = None
+    failure_mode: Optional[str] = None
+    maintenance_guide: Optional[str] = None
 
 
 class MaterialReviseRequest(BaseModel):
@@ -127,6 +144,7 @@ class MaterialReviseRequest(BaseModel):
     document_id: Optional[int] = None
     doc_revision_id: Optional[int] = None
     cost_price: Optional[float] = None
+    is_wear_part: Optional[bool] = None
 
 
 class MaterialReleaseRequest(BaseModel):
@@ -156,6 +174,7 @@ class MaterialOut(MaterialBase):
     revision: Optional[str] = "A"
     version: Optional[str] = "A"
     lifecycle_state: Optional[str] = "DRAFT"
+    is_wear_part: Optional[bool] = False
     created_at: datetime
     updated_at: datetime
     created_by: Optional[str] = None

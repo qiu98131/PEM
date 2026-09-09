@@ -150,12 +150,17 @@ def init_plm_dictionaries(db: Session) -> None:
             db.flush()
 
         for it in cfg["items"]:
-            exists = db.query(DictionaryData).filter(
+            existing = db.query(DictionaryData).filter(
                 DictionaryData.type_id == dtype.id,
-                DictionaryData.value == it["value"],
-                DictionaryData.is_deleted == False
+                DictionaryData.value == it["value"]
             ).first()
-            if not exists:
+            if existing:
+                if existing.is_deleted or existing.status != 1:
+                    existing.is_deleted = False
+                    existing.status = 1
+                    existing.label = it["label"]
+                    existing.sort_order = it["sort_order"]
+            else:
                 ditem = DictionaryData(
                     type_id=dtype.id,
                     type_code=cfg["code"],
@@ -170,7 +175,7 @@ def init_plm_dictionaries(db: Session) -> None:
 
 
 def get_registered_part_families(db: Session) -> List[Dict[str, str]]:
-    """获取系统中维护的常用独立部件族 (规则 4.1(5) 与用户字典需求)"""
+    """获取系统已维护的常用独立部件族字典 (规则 4.1(5) 专属字典)"""
     dict_type = db.query(DictionaryType).filter(
         DictionaryType.code == "plm_part_family",
         DictionaryType.is_deleted == False
@@ -186,7 +191,15 @@ def get_registered_part_families(db: Session) -> List[Dict[str, str]]:
         DictionaryData.type_id == dict_type.id,
         DictionaryData.is_deleted == False,
         DictionaryData.status == 1
-    ).order_by(DictionaryData.sort_order.asc()).all()
+    ).order_by(DictionaryData.sort_order.asc()).all() if dict_type else []
+
+    if len(items) < 8:
+        init_plm_dictionaries(db)
+        items = db.query(DictionaryData).filter(
+            DictionaryData.type_id == dict_type.id,
+            DictionaryData.is_deleted == False,
+            DictionaryData.status == 1
+        ).order_by(DictionaryData.sort_order.asc()).all() if dict_type else []
 
     return [{"code": item.value.upper(), "label": item.label} for item in items]
 
@@ -319,9 +332,11 @@ def validate_item_code(db: Session, code: str, category: str) -> Tuple[bool, str
     meta: Dict[str, Any] = {"code": raw, "norm_code": norm}
 
     # 1. 系列总图标识卡控 (规则 3.1注二 / 4.1(2))
-    # 无论是 CP、BJ 还是其他分类，*.0 结构严禁直接建档为物料（仅允许注册在字典中的常用独立部件族作为 BJ）
-    if re.match(r"^[A-Z0-9]+\.0$", raw):
-        prefix = raw[:-2].upper()
+    # 无论是 CP、BJ 还是其他分类，*.0 结构 (含带规格后缀的 *.0-H) 严禁直接建档为物料
+    # （仅允许注册在字典中的常用独立部件族作为 BJ）
+    m_total = re.match(r"^([A-Z0-9]+)\.0(?:-[A-Z0-9]+(?:\.[0-9]+)?)?$", raw)
+    if m_total:
+        prefix = m_total.group(1).upper()
         registered_families = {item["code"] for item in get_registered_part_families(db)}
         if category == MaterialCategory.BJ.value and prefix in registered_families:
             meta["type"] = "PART_FAMILY_ASSEMBLY"
@@ -330,7 +345,7 @@ def validate_item_code(db: Session, code: str, category: str) -> Tuple[bool, str
         return False, (
             f"根据编码规则 3.1 注二：[{raw}] 为系列共用总图与典型结构 BOM 标识，归图文档与 BOM 模板体系，"
             f"禁止建档为成品物料，严禁建档为物料档案（包含成品与部件）！"
-            f"若需建部件请使用具体部件分号（如 {prefix}.1）；若需生成整机请使用铭牌型号（如 {prefix}-120/70）或专机订单号。"
+            f"若需建部件请使用具体部件分号（如 {prefix}.1 或 {prefix}.1-H）；若需生成整机请使用铭牌型号（如 {prefix}-120/70）或专机订单号。"
         ), meta
 
     # 2. 成品型号校验 (CP) - 杜绝静默放行，必须严格解析
@@ -342,16 +357,41 @@ def validate_item_code(db: Session, code: str, category: str) -> Tuple[bool, str
         return True, "", meta
 
     # 3. 部件装配校验 (BJ)
+    # 规则 4.1(3)：部件 = {系列代号}.{层级序号}[-{规格后缀}]
+    #   - 层级序号自 1 起顺序编号，子部件继续以点分层 (JT75.1 -> JT75.1.1 -> JT75.1.3.1)；
+    #   - 规格后缀以 "-" 连接，如 JT75.1-H (高速)、JT75.2.1-31.5 (压力31.5MPa)；
+    #   - 规格后缀须含字母或小数点：纯整数 -N 为零件序号命名空间 (属自制件 LJ)，予以拦截。
     elif category == MaterialCategory.BJ.value:
-        if not re.match(r"^[A-Z0-9]+(?:\.[0-9]+)+$", raw):
-            return False, f"部件编码 [{raw}] 不符合点分层级规范 (示例: JT75.1, JT75.1.1, 独立部件族 ZF.0)", meta
+        m = re.match(r"^([A-Z0-9]+(?:\.[0-9]+)+)(?:-([A-Z0-9]+(?:\.[0-9]+)?))?$", raw)
+        if not m:
+            return False, f"部件编码 [{raw}] 不符合点分层级规范 (示例: JT75.1, JT75.1.1, JT75.1-H, JT75.2.1-31.5, 独立部件族 ZF.0)", meta
+        spec_suffix = m.group(2)
+        if spec_suffix and re.match(r"^[0-9]+$", spec_suffix):
+            return False, (
+                f"部件编码 [{raw}] 的后缀 [-{spec_suffix}] 为纯整数，与零件序号命名空间冲突！"
+                f"纯整数 -N 是自制件(LJ)零件序号 (如 JT75.1-1)；"
+                f"部件规格后缀须含字母或小数点 (如 JT75.1-H 高速、JT75.2.1-31.5 压力31.5MPa)。"
+            ), meta
+        meta["type"] = "ASSEMBLY"
+        if spec_suffix:
+            meta["spec_suffix"] = spec_suffix
         return True, "", meta
 
     # 4. 自制件/零件校验 (LJ)
+    # 规则 4.1(4)：自制件 = {所属部件代号}-{零件序号}[M]
+    #   坯料在零件编码后增加 M，如 JT75.1-1M (机身75的毛坯/铸件)，M 前编码即所属零件代号。
     elif category == MaterialCategory.LJ.value:
+        blank_m = re.match(r"^([A-Z0-9]+(?:\.[0-9]+)*-[0-9]+)M$", raw)
+        if blank_m:
+            meta["type"] = "BLANK_STOCK"
+            meta["part_code"] = blank_m.group(1)
+            return True, "", meta
         if not re.match(r"^[A-Z0-9]+(?:\.[0-9]+)*-[0-9]+[A-Za-z0-9]*$", raw):
             if "-" not in raw:
-                return False, f"自制件编码 [{raw}] 建议采用 '{{所属部件代号}}-{{零件序号}}' 结构 (如 JT75.1-1, JT75.1.1-2)", meta
+                return False, (
+                    f"自制件编码 [{raw}] 建议采用 '{{所属部件代号}}-{{零件序号}}' 结构 (如 JT75.1-1, JT75.1.1-2)；"
+                    f"坯料编码在零件编码后加 M (如 JT75.1-1M)"
+                ), meta
         return True, "", meta
 
     # 5. 外购件校验 (WG)

@@ -110,6 +110,26 @@ class Material(BaseModel):
         return self.current_revision.revision if self.current_revision else "A"
 
     @property
+    def is_current(self):
+        return self.current_revision.is_current if self.current_revision else False
+
+    @property
+    def is_wear_part(self):
+        return self.current_revision.is_wear_part if self.current_revision else False
+
+    @property
+    def rated_lifespan_hours(self):
+        return self.current_revision.rated_lifespan_hours if self.current_revision else 0.0
+
+    @property
+    def failure_mode(self):
+        return self.current_revision.failure_mode if self.current_revision else None
+
+    @property
+    def maintenance_guide(self):
+        return self.current_revision.maintenance_guide if self.current_revision else None
+
+    @property
     def version(self):
         return self.revision
 
@@ -149,6 +169,10 @@ class ItemRevision(BaseModel):
     effective_date = Column(DateTime, nullable=True, comment="发布生效时间")
     notes = Column(Text, nullable=True, comment="本版本改版履历说明")
     is_current = Column(Boolean, default=False, comment="是否当前生效版本")
+    is_wear_part = Column(Boolean, default=False, nullable=False, comment="是否易损件 (试压泵密封圈/阀芯密封/填料等易耗件，用于SBOM生成与备件回购分析)")
+    rated_lifespan_hours = Column(Float, default=0.0, nullable=True, comment="额定寿命小时数 (MTBF/工作小时数，如密封圈300h、填料800h)")
+    failure_mode = Column(String(100), nullable=True, comment="典型失效模式 (如 摩擦磨损、高压冲刷气蚀、老化变形、交变疲劳)")
+    maintenance_guide = Column(Text, nullable=True, comment="拆装与维保更换工艺操作指引")
 
     item = relationship("Material", back_populates="revisions", foreign_keys=[item_id])
     document = relationship("Document", foreign_keys=[document_id])
