@@ -38,8 +38,8 @@ class WorkOrder(BaseModel):
     __tablename__ = "mm_mes_work_order"
 
     order_no = Column(String(50), unique=True, index=True, nullable=False, comment="工单号") # e.g. WO-2026-0801
-    project_id = Column(Integer, ForeignKey("mm_erp_project.id"), nullable=True, comment="关联项目ID")
-    material_id = Column(Integer, ForeignKey("mm_plm_item.id"), nullable=False, comment="生产目标物料ID")
+    project_id = Column(BigInteger, ForeignKey("mm_erp_project.id"), nullable=True, comment="关联项目ID")
+    material_id = Column(BigInteger, ForeignKey("mm_plm_item.id"), nullable=False, comment="生产目标物料ID")
     plan_qty = Column(Float, default=1.0, comment="计划生产数量")
     completed_qty = Column(Float, default=0.0, comment="已完成良品数量")
     scrap_qty = Column(Float, default=0.0, comment="报废数量")
@@ -67,7 +67,7 @@ class WorkReport(BaseModel):
     """MES 车间扫码报工记录明细表 (支持人名与 user_id / 钉钉UserID 双存审计)"""
     __tablename__ = "mm_mes_work_report"
 
-    work_order_id = Column(Integer, ForeignKey("mm_mes_work_order.id"), nullable=False, comment="关联工单ID")
+    work_order_id = Column(BigInteger, ForeignKey("mm_mes_work_order.id"), nullable=False, comment="关联工单ID")
     operation_id = Column(BigInteger, ForeignKey("mm_mes_operation.id", ondelete="SET NULL"), nullable=True, index=True, comment="报工标准工序ID")
     step_name = Column(String(50), nullable=False, comment="报工工序名称快照")
     user_id = Column(BigInteger, ForeignKey("mm_base_user.id", ondelete="SET NULL"), nullable=True, index=True, comment="系统用户ID (审计外键)")
