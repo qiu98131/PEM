@@ -1112,12 +1112,22 @@
               <div class="card-title">
                 <el-icon><Finished /></el-icon> 受影响对象版本演进与执行清单
               </div>
-              <el-tag
-                size="small"
-                type="primary"
-              >
-                {{ activeECN.affected_items ? activeECN.affected_items.length : 0 }} 项受控实体
-              </el-tag>
+              <div style="display: flex; gap: 8px; align-items: center;">
+                <el-button
+                  type="danger"
+                  plain
+                  size="small"
+                  @click="openImpactDrawer"
+                >
+                  <el-icon><DataAnalysis /></el-icon> 在制在途库存影响反查 (Impact)
+                </el-button>
+                <el-tag
+                  size="small"
+                  type="primary"
+                >
+                  {{ activeECN.affected_items ? activeECN.affected_items.length : 0 }} 项受控实体
+                </el-tag>
+              </div>
             </div>
           </template>
 
@@ -1187,6 +1197,27 @@
               </template>
             </el-table-column>
             <el-table-column
+              label="变更红线"
+              width="105"
+              align="center"
+            >
+              <template #default="{ row }">
+                <el-button
+                  v-if="row.object_type === 'BOM'"
+                  type="warning"
+                  link
+                  size="small"
+                  @click="openRedlineDialog(row)"
+                >
+                  <el-icon><EditPen /></el-icon> 红线比对
+                </el-button>
+                <span
+                  v-else
+                  style="color: #c0c4cc; font-size: 12px;"
+                >—</span>
+              </template>
+            </el-table-column>
+            <el-table-column
               prop="execution_status"
               label="执行状态"
               width="90"
@@ -1203,18 +1234,18 @@
             </el-table-column>
             <el-table-column
               v-if="activeECN.status === 'EXECUTING'"
-              label="操作"
-              width="115"
+              label="改版执行"
+              width="135"
               align="center"
             >
               <template #default="{ row }">
                 <el-button
                   v-if="row.execution_status !== 'COMPLETED'"
-                  type="primary"
+                  :type="row.object_type === 'BOM' ? 'success' : 'primary'"
                   size="small"
                   @click="handleAutoRevise(row)"
                 >
-                  一键派生
+                  {{ row.object_type === 'BOM' ? '应用红线落地' : '一键派生' }}
                 </el-button>
                 <span
                   v-else
@@ -1265,6 +1296,603 @@
         </el-card>
       </div>
     </el-drawer>
+
+    <!-- 阶段 2.2: BOM 变更红线比对与编辑对话框 (Redline BOM) -->
+    <el-dialog
+      v-model="redlineDialogVisible"
+      :title="`BOM 变更红线比对与定义 (Redline BOM) — [${activeRedlineBOM?.object_code}]`"
+      width="1000px"
+      destroy-on-close
+    >
+      <el-alert
+        title="Redline BOM 变更说明：支持录入【新增(ADD)】、【删除(DELETE)】、【修改用量/位号(MODIFY)】与【替换替代(REPLACE)】。执行改版时将精准应用红线差异自动生成新版实物 BOM！"
+        type="info"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 16px;"
+      />
+
+      <!-- 快速录入/编辑表单 -->
+      <el-card
+        shadow="never"
+        style="margin-bottom: 16px; background-color: #fafafa;"
+      >
+        <template #header>
+          <div style="font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+            <el-icon><Plus /></el-icon> 登记单条 BOM 差异红线
+          </div>
+        </template>
+        <el-form
+          :inline="true"
+          :model="redlineForm"
+          size="small"
+        >
+          <el-form-item
+            label="红线动作"
+            required
+          >
+            <el-select
+              v-model="redlineForm.action"
+              style="width: 130px;"
+              @change="onRedlineActionChange"
+            >
+              <el-option
+                label="新增子件 (ADD)"
+                value="ADD"
+              />
+              <el-option
+                label="移除子件 (DELETE)"
+                value="DELETE"
+              />
+              <el-option
+                label="修改用量 (MODIFY)"
+                value="MODIFY"
+              />
+              <el-option
+                label="替换替代 (REPLACE)"
+                value="REPLACE"
+              />
+            </el-select>
+          </el-form-item>
+
+          <!-- 若为修改/删除/替换，支持从现有子项快速选，或直接选物料 -->
+          <el-form-item
+            :label="redlineForm.action === 'ADD' ? '新增零件' : '目标零件'"
+            required
+          >
+            <el-select
+              v-model="redlineForm.child_material_id"
+              filterable
+              placeholder="搜索或选择零件"
+              style="width: 220px;"
+              @change="onChildMaterialSelect"
+            >
+              <el-option
+                v-for="m in materialCandidates"
+                :key="m.id"
+                :label="`${m.code} - ${m.name}`"
+                :value="m.id"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item
+            v-if="redlineForm.action === 'REPLACE'"
+            label="替换为新料"
+            required
+          >
+            <el-select
+              v-model="redlineForm.replace_material_id"
+              filterable
+              placeholder="选择替代物料"
+              style="width: 220px;"
+            >
+              <el-option
+                v-for="m in materialCandidates"
+                :key="m.id"
+                :label="`${m.code} - ${m.name}`"
+                :value="m.id"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item
+            v-if="redlineForm.action !== 'ADD'"
+            label="原单台用量"
+          >
+            <el-input-number
+              v-model="redlineForm.before_qty"
+              :min="0"
+              :precision="2"
+              :step="1"
+              style="width: 110px;"
+            />
+          </el-form-item>
+
+          <el-form-item
+            v-if="redlineForm.action !== 'DELETE'"
+            label="变更后用量"
+            required
+          >
+            <el-input-number
+              v-model="redlineForm.after_qty"
+              :min="0"
+              :precision="2"
+              :step="1"
+              style="width: 110px;"
+            />
+          </el-form-item>
+
+          <el-form-item label="装配位号">
+            <el-input
+              v-model="redlineForm.position_no"
+              placeholder="如 POS-01"
+              style="width: 120px;"
+            />
+          </el-form-item>
+
+          <el-form-item label="在制处置">
+            <el-select
+              v-model="redlineForm.disposition_req"
+              style="width: 110px;"
+            >
+              <el-option
+                label="用完为止"
+                value="用完为止"
+              />
+              <el-option
+                label="立即报废"
+                value="报废"
+              />
+              <el-option
+                label="在制返工"
+                value="返工"
+              />
+              <el-option
+                label="立即切换"
+                value="立即切换"
+              />
+            </el-select>
+          </el-form-item>
+
+          <el-form-item label="工艺要点">
+            <el-input
+              v-model="redlineForm.process_notes"
+              placeholder="装配工艺与技术要求"
+              style="width: 220px;"
+            />
+          </el-form-item>
+
+          <el-form-item>
+            <el-button
+              type="primary"
+              @click="addRedlineToDraft"
+            >
+              + 添加到红线清单
+            </el-button>
+          </el-form-item>
+        </el-form>
+      </el-card>
+
+      <!-- 红线明细比对表格 -->
+      <el-table
+        :data="redlineList"
+        border
+        stripe
+        size="small"
+        style="width: 100%;"
+      >
+        <el-table-column
+          label="动作"
+          width="100"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag
+              :type="getRedlineActionTag(row.action)"
+              effect="dark"
+              size="small"
+            >
+              {{ getRedlineActionName(row.action) }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="child_material_code"
+          label="零件编码"
+          width="140"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="child_material_name"
+          label="零件名称"
+          min-width="130"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          label="替换替代物料 (针对 REPLACE)"
+          min-width="160"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            <span
+              v-if="row.action === 'REPLACE'"
+              style="color: #8e44ad; font-weight: 600;"
+            >
+              ➔ {{ row.replace_material_code }} {{ row.replace_material_name }}
+            </span>
+            <span
+              v-else
+              style="color: #c0c4cc;"
+            >—</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="用量比对 (Redline Diff)"
+          width="150"
+          align="center"
+        >
+          <template #default="{ row }">
+            <span
+              v-if="row.action === 'DELETE'"
+              style="color: #f56c6c; text-decoration: line-through; font-weight: 700;"
+            >
+              - {{ row.before_qty }} {{ row.unit }}
+            </span>
+            <span
+              v-else-if="row.action === 'ADD'"
+              style="color: #67c23a; font-weight: 700;"
+            >
+              + {{ row.after_qty }} {{ row.unit }}
+            </span>
+            <span
+              v-else
+              style="font-weight: 600;"
+            >
+              <span style="color: #909399;">{{ row.before_qty }}</span>
+              <span style="margin: 0 4px; color: #409eff;">➔</span>
+              <span style="color: #e6a23c;">{{ row.after_qty }} {{ row.unit }}</span>
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="position_no"
+          label="位号"
+          width="100"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="disposition_req"
+          label="在制处置要求"
+          width="110"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag
+              size="small"
+              effect="plain"
+            >
+              {{ row.disposition_req || '用完为止' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="process_notes"
+          label="工艺要求"
+          min-width="140"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          label="操作"
+          width="80"
+          align="center"
+        >
+          <template #default="{ $index }">
+            <el-button
+              type="danger"
+              link
+              size="small"
+              @click="removeRedlineFromDraft($index)"
+            >
+              移除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <template #footer>
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <span style="color: #909399; font-size: 13px;">
+            当前已配置 {{ redlineList.length }} 项差异红线
+          </span>
+          <div>
+            <el-button @click="redlineDialogVisible = false">
+              取消
+            </el-button>
+            <el-button
+              type="primary"
+              :loading="savingRedlines"
+              @click="saveRedlines"
+            >
+              保存红线明细
+            </el-button>
+            <el-button
+              v-if="activeECN?.status === 'EXECUTING' && activeRedlineBOM?.execution_status !== 'COMPLETED'"
+              type="success"
+              :loading="applyingRedline"
+              @click="applyRedlineToBOMDirect"
+            >
+              <el-icon><Check /></el-icon> 立即应用红线生成新版 BOM
+            </el-button>
+          </div>
+        </div>
+      </template>
+    </el-dialog>
+
+    <!-- 阶段 2.2: 在制在途库存影响反查透视台 (Impact Analysis Drawer) -->
+    <el-drawer
+      v-model="impactDrawerVisible"
+      :title="`在制在途库存影响反查透视台 (Impact Analysis) — [${activeECN?.ecn_no}]`"
+      size="900px"
+      destroy-on-close
+    >
+      <div
+        v-loading="loadingImpact"
+        class="impact-content"
+      >
+        <!-- 4 块核心量化 KPI 卡片 -->
+        <div class="impact-kpi-grid">
+          <el-card
+            shadow="never"
+            class="kpi-card"
+          >
+            <div class="kpi-label">
+              <el-icon><Box /></el-icon> 受波及关键零件数
+            </div>
+            <div class="kpi-value">
+              {{ impactData?.total_affected_materials || 0 }} 种
+            </div>
+          </el-card>
+          <el-card
+            shadow="never"
+            class="kpi-card"
+          >
+            <div class="kpi-label">
+              <el-icon><Tickets /></el-icon> 仓库实物在库库存
+            </div>
+            <div class="kpi-value text-primary">
+              {{ impactData?.total_stock_qty || 0 }} 件
+            </div>
+          </el-card>
+          <el-card
+            shadow="never"
+            class="kpi-card"
+          >
+            <div class="kpi-label">
+              <el-icon><Tools /></el-icon> 车间未完工在制总量
+            </div>
+            <div
+              class="kpi-value"
+              :class="impactData?.total_wip_qty > 0 ? 'text-danger' : ''"
+            >
+              {{ impactData?.total_wip_qty || 0 }} 件
+            </div>
+          </el-card>
+          <el-card
+            shadow="never"
+            class="kpi-card"
+          >
+            <div class="kpi-label">
+              <el-icon><Histogram /></el-icon> 关联车间排产工单
+            </div>
+            <div
+              class="kpi-value"
+              :class="impactData?.total_wip_orders > 0 ? 'text-warning' : ''"
+            >
+              {{ impactData?.total_wip_orders || 0 }} 张
+            </div>
+          </el-card>
+        </div>
+
+        <el-alert
+          v-if="impactData?.has_critical_wip_risk"
+          title="【在制品预警】反查引擎检测到车间存在关联在制工单！建议对在制品下发返工令或停工核实，避免错装报废！"
+          type="warning"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 16px;"
+        />
+        <el-alert
+          v-else
+          title="反查完成：车间无关联在制工单，可按在库库存消耗情况平滑切换新版本。"
+          type="success"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 16px;"
+        />
+
+        <!-- 穿透表格 -->
+        <el-table
+          :data="impactData?.items || []"
+          border
+          stripe
+          style="width: 100%;"
+        >
+          <el-table-column type="expand">
+            <template #default="{ row }">
+              <div style="padding: 10px 16px; background-color: #fbfbfc;">
+                <div style="font-weight: 600; margin-bottom: 8px; font-size: 13px; color: #303133;">
+                  📋 该物料穿透的车间在制工单清单 ({{ row.work_orders.length }} 张工单):
+                </div>
+                <el-table
+                  v-if="row.work_orders.length > 0"
+                  :data="row.work_orders"
+                  border
+                  size="small"
+                >
+                  <el-table-column
+                    prop="order_no"
+                    label="工单编号"
+                    width="160"
+                  />
+                  <el-table-column
+                    prop="project_name"
+                    label="所属项目"
+                    min-width="140"
+                    show-overflow-tooltip
+                  />
+                  <el-table-column
+                    prop="plan_qty"
+                    label="计划生产"
+                    width="90"
+                    align="right"
+                  />
+                  <el-table-column
+                    prop="completed_qty"
+                    label="已完工"
+                    width="80"
+                    align="right"
+                  />
+                  <el-table-column
+                    prop="wip_qty"
+                    label="当前在制"
+                    width="90"
+                    align="right"
+                  >
+                    <template #default="{ row: wo }">
+                      <strong style="color: #f56c6c;">{{ wo.wip_qty }}</strong>
+                    </template>
+                  </el-table-column>
+                  <el-table-column
+                    prop="current_step"
+                    label="当前工序"
+                    width="100"
+                  />
+                  <el-table-column
+                    prop="manager_name"
+                    label="车间负责人"
+                    width="100"
+                  />
+                  <el-table-column
+                    prop="status"
+                    label="状态"
+                    width="90"
+                    align="center"
+                  >
+                    <template #default="{ row: wo }">
+                      <el-tag
+                        size="small"
+                        type="primary"
+                      >
+                        {{ wo.status }}
+                      </el-tag>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div
+                  v-else
+                  style="color: #909399; font-size: 12px;"
+                >
+                  暂无在制工单
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+
+          <el-table-column
+            prop="material_code"
+            label="物料编码"
+            width="140"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            prop="material_name"
+            label="物料名称及规格"
+            min-width="140"
+            show-overflow-tooltip
+          >
+            <template #default="{ row }">
+              <span>{{ row.material_name }}</span>
+              <span
+                v-if="row.spec"
+                style="color: #909399; font-size: 12px; margin-left: 4px;"
+              >({{ row.spec }})</span>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="change_role"
+            label="变更角色"
+            width="120"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-tag
+                size="small"
+                :type="getImpactRoleTag(row.action)"
+              >
+                {{ row.change_role }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="stock_qty"
+            label="在库库存"
+            width="95"
+            align="right"
+          >
+            <template #default="{ row }">
+              <strong>{{ row.stock_qty }}</strong>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="wip_qty"
+            label="车间在制"
+            width="95"
+            align="right"
+          >
+            <template #default="{ row }">
+              <strong :style="{ color: row.wip_qty > 0 ? '#f56c6c' : '#67c23a' }">{{ row.wip_qty }}</strong>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="智能处置建议"
+            width="120"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-tag
+                size="small"
+                effect="dark"
+                :type="getDispositionTag(row.recommend_disposition)"
+              >
+                {{ getDispositionName(row.recommend_disposition) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="disposition_reason"
+            label="建议原因分析"
+            min-width="200"
+            show-overflow-tooltip
+          />
+        </el-table>
+      </div>
+
+      <template #footer>
+        <div style="display: flex; justify-content: space-between;">
+          <el-button
+            type="success"
+            plain
+            @click="applyRecommendedDispositions"
+          >
+            <el-icon><Check /></el-icon> 一键采纳推荐处置并回填到更改单明细
+          </el-button>
+          <el-button @click="impactDrawerVisible = false">
+            关闭
+          </el-button>
+        </div>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
@@ -1281,7 +1909,14 @@ import {
   Stamp,
   CircleCheckFilled,
   Document,
-  Finished
+  Finished,
+  DataAnalysis,
+  EditPen,
+  Delete,
+  WarningFilled,
+  InfoFilled,
+  Box,
+  Tools
 } from '@element-plus/icons-vue'
 import api from '@/api'
 
@@ -1375,6 +2010,241 @@ const reviewForm = ref({
   approved: true,
   review_opinion: ''
 })
+
+// 阶段 2.2: Redline BOM 变更红线比对状态与逻辑
+const redlineDialogVisible = ref(false)
+const activeRedlineBOM = ref<any>(null)
+const redlineList = ref<any[]>([])
+const savingRedlines = ref(false)
+const applyingRedline = ref(false)
+const materialCandidates = ref<any[]>([])
+
+const redlineForm = ref({
+  action: 'MODIFY',
+  child_material_id: null as any,
+  replace_material_id: null as any,
+  before_qty: 1.0,
+  after_qty: 1.0,
+  unit: '件',
+  position_no: '',
+  disposition_req: '用完为止',
+  process_notes: ''
+})
+
+const onRedlineActionChange = () => {
+  if (redlineForm.value.action === 'ADD') {
+    redlineForm.value.before_qty = 0.0
+    if (redlineForm.value.after_qty === 0) redlineForm.value.after_qty = 1.0
+  } else if (redlineForm.value.action === 'DELETE') {
+    redlineForm.value.after_qty = 0.0
+  }
+}
+
+const onChildMaterialSelect = (matId: number) => {
+  const m = materialCandidates.value.find((x: any) => x.id === matId)
+  if (m && m.unit) {
+    redlineForm.value.unit = m.unit
+  }
+}
+
+const fetchMaterialsForRedline = async () => {
+  if (materialCandidates.value.length > 0) return
+  try {
+    const res: any = await api.get('/materials', { params: { size: 1000 } })
+    materialCandidates.value = res?.items || []
+  } catch (e) {
+    // ignore
+  }
+}
+
+const openRedlineDialog = async (row: any) => {
+  activeRedlineBOM.value = row
+  redlineList.value = []
+  redlineDialogVisible.value = true
+  await fetchMaterialsForRedline()
+
+  try {
+    const res: any = await api.get(`/ecn/${activeECN.value.id}/redlines`, {
+      params: { affected_item_id: row.id }
+    })
+    redlineList.value = res || []
+  } catch (e) {
+    ElMessage.error('加载 BOM 红线明细失败')
+  }
+}
+
+const getRedlineActionTag = (action: string) => {
+  const map: Record<string, string> = {
+    ADD: 'success',
+    DELETE: 'danger',
+    MODIFY: 'warning',
+    REPLACE: 'primary'
+  }
+  return (map[action] || 'info') as any
+}
+
+const getRedlineActionName = (action: string) => {
+  const map: Record<string, string> = {
+    ADD: '新增 (+)',
+    DELETE: '删除 (-)',
+    MODIFY: '改量 (Δ)',
+    REPLACE: '替换 (⇄)'
+  }
+  return map[action] || action
+}
+
+const addRedlineToDraft = () => {
+  if (!redlineForm.value.child_material_id) {
+    ElMessage.warning('请选择目标零件物料')
+    return
+  }
+  if (redlineForm.value.action === 'REPLACE' && !redlineForm.value.replace_material_id) {
+    ElMessage.warning('请选择替换后的新物料')
+    return
+  }
+
+  const childMat = materialCandidates.value.find((x: any) => x.id === redlineForm.value.child_material_id)
+  const replaceMat = materialCandidates.value.find((x: any) => x.id === redlineForm.value.replace_material_id)
+
+  redlineList.value.push({
+    action: redlineForm.value.action,
+    bom_id: activeRedlineBOM.value.object_id,
+    affected_item_id: activeRedlineBOM.value.id,
+    child_material_id: redlineForm.value.child_material_id,
+    child_material_code: childMat?.code || '',
+    child_material_name: childMat?.name || '',
+    replace_material_id: redlineForm.value.replace_material_id,
+    replace_material_code: replaceMat?.code || '',
+    replace_material_name: replaceMat?.name || '',
+    before_qty: redlineForm.value.before_qty,
+    after_qty: redlineForm.value.after_qty,
+    unit: redlineForm.value.unit || '件',
+    position_no: redlineForm.value.position_no,
+    process_notes: redlineForm.value.process_notes,
+    disposition_req: redlineForm.value.disposition_req
+  })
+
+  // 重置
+  redlineForm.value.position_no = ''
+  redlineForm.value.process_notes = ''
+  ElMessage.success('已加入红线清单！')
+}
+
+const removeRedlineFromDraft = (index: number) => {
+  redlineList.value.splice(index, 1)
+}
+
+const saveRedlines = async () => {
+  savingRedlines.value = true
+  try {
+    await api.post(`/ecn/${activeECN.value.id}/redlines`, {
+      affected_item_id: activeRedlineBOM.value.id,
+      bom_id: activeRedlineBOM.value.object_id,
+      items: redlineList.value
+    })
+    ElMessage.success('BOM 变更红线明细已成功保存！')
+    redlineDialogVisible.value = false
+    refreshActiveECN()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '保存红线失败')
+  } finally {
+    savingRedlines.value = false
+  }
+}
+
+const applyRedlineToBOMDirect = async () => {
+  applyingRedline.value = true
+  try {
+    await api.post(`/ecn/${activeECN.value.id}/apply-redline`, {
+      affected_item_id: activeRedlineBOM.value.id,
+      target_revision: activeRedlineBOM.value.after_revision
+    })
+    ElMessage.success('已成功应用变更红线并派生新版 BOM！')
+    redlineDialogVisible.value = false
+    refreshActiveECN()
+    fetchECNs()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '执行红线落地失败')
+  } finally {
+    applyingRedline.value = false
+  }
+}
+
+// 阶段 2.2: 在制在途库存影响反查 Impact Analysis 状态与逻辑
+const impactDrawerVisible = ref(false)
+const loadingImpact = ref(false)
+const impactData = ref<any>(null)
+
+const openImpactDrawer = async () => {
+  impactDrawerVisible.value = true
+  loadingImpact.value = true
+  try {
+    const res: any = await api.get(`/ecn/${activeECN.value.id}/impact-analysis`)
+    impactData.value = res
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '执行影响反查失败')
+  } finally {
+    loadingImpact.value = false
+  }
+}
+
+const getImpactRoleTag = (action: string) => {
+  const map: Record<string, string> = {
+    DELETE: 'danger',
+    REPLACE: 'warning',
+    MODIFY: 'info',
+    ADD: 'success'
+  }
+  return (map[action] || 'info') as any
+}
+
+const getDispositionTag = (disp: string) => {
+  const map: Record<string, string> = {
+    USE_UP: 'success',
+    REWORK: 'danger',
+    CUT_OFF: 'primary',
+    SCRAP: 'warning'
+  }
+  return (map[disp] || 'info') as any
+}
+
+const getDispositionName = (disp: string) => {
+  const map: Record<string, string> = {
+    USE_UP: '自然消耗 (用完为止)',
+    REWORK: '在制返工 (停工核实)',
+    CUT_OFF: '立即切换 (无缝上线)',
+    SCRAP: '报废处置'
+  }
+  return map[disp] || disp
+}
+
+const applyRecommendedDispositions = async () => {
+  if (!impactData.value || !activeECN.value) return
+  try {
+    // 更新受影响对象的 disposition_req
+    const map: Record<number, string> = {}
+    impactData.value.items.forEach((item: any) => {
+      const dispName = item.recommend_disposition === 'USE_UP' ? '用完为止' : (item.recommend_disposition === 'REWORK' ? '返工' : '立即切换')
+      map[item.material_id] = dispName
+    })
+
+    const updatedAffected = activeECN.value.affected_items.map((aff: any) => {
+      if (map[aff.object_id]) {
+        aff.disposition_req = map[aff.object_id]
+      }
+      return aff
+    })
+
+    await api.put(`/ecn/${activeECN.value.id}`, {
+      affected_items: updatedAffected
+    })
+    ElMessage.success('已采纳系统推荐策略，成功回填至受影响对象！')
+    refreshActiveECN()
+    impactDrawerVisible.value = false
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '回填处置建议失败')
+  }
+}
 
 // 流程工作台抽屉
 const workflowDrawerVisible = ref(false)
@@ -1778,6 +2648,49 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 阶段 2.2: KPI 卡片与影响分析样式 */
+.impact-content {
+  padding: 8px 0;
+}
+
+.impact-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kpi-card {
+  border-radius: 6px;
+}
+
+.kpi-label {
+  font-size: 12px;
+  color: #909399;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.kpi-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.text-primary {
+  color: #409eff;
+}
+
+.text-danger {
+  color: #f56c6c;
+}
+
+.text-warning {
+  color: #e6a23c;
+}
+
 .ecn-page {
   padding: 16px;
 }

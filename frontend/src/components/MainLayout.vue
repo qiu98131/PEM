@@ -301,7 +301,9 @@ const defaultMenuTree = [
       { id: 'mat', name: '主物料与版本字典', type: 'MENU', path: '/materials', icon: 'Document' },
       { id: 'doc', name: '图文档一等对象管理', type: 'MENU', path: '/documents', icon: 'Files' },
       { id: 'bom', name: '多级 BOM 树与谱系', type: 'MENU', path: '/bom-designer', icon: 'Share' },
-      { id: 'ecn', name: '工程变更管理', type: 'MENU', path: '/ecn', icon: 'Tickets' }
+      { id: 'routing', name: 'CAPP 工艺路线与工时', type: 'MENU', path: '/routings', icon: 'Connection' },
+      { id: 'ecn', name: '工程变更管理', type: 'MENU', path: '/ecn', icon: 'Tickets' },
+      { id: 'equip', name: '出厂机台与一机一码', type: 'MENU', path: '/equipments', icon: 'Monitor' }
     ]
   },
   {
@@ -379,9 +381,10 @@ const currentRouteTitle = computed(() => {
     '/work-orders': '生产工单管理',
     '/mobile-report': '移动扫码报工',
     '/pressure-test': 'PLC 打压曲线与测试',
+    '/equipments': '出厂机台与一机一码追溯',
     '/settings': '基础平台与钉钉设置'
   }
-  return titles[route.path] || '业务页面'
+  return titles[route.path] || (route.meta?.title as string) || '业务页面'
 })
 
 // 监听路由变化，动态加入 Tabs 与刷新未读消息数

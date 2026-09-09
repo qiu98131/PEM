@@ -210,7 +210,8 @@
               <a
                 href="javascript:void(0)"
                 class="file-link"
-                @click="handleDownload(row)"
+                title="点击在线查阅图纸"
+                @click="openPreviewDialog(row)"
               >
                 {{ row.file_name || 'CAD源文件' }}
               </a>
@@ -220,15 +221,38 @@
               >
                 ({{ formatFileSize(row.file_size) }})
               </span>
-              <el-tag
+              <el-tooltip
                 v-if="row.preview_url"
-                size="small"
-                type="success"
-                effect="plain"
-                style="margin-left: 6px;"
+                content="轻量化伴生 PDF 预览件已就绪，点击在线高清查图"
+                placement="top"
               >
-                PDF已就绪
-              </el-tag>
+                <el-tag
+                  size="small"
+                  type="success"
+                  effect="plain"
+                  style="margin-left: 6px; cursor: pointer;"
+                  @click="openPreviewDialog(row)"
+                >
+                  <el-icon style="vertical-align: middle; margin-right: 2px;">
+                    <View />
+                  </el-icon>
+                  PDF已就绪
+                </el-tag>
+              </el-tooltip>
+              <el-tooltip
+                content="安全下载原始 CAD / 物理文件到本地"
+                placement="top"
+              >
+                <el-button
+                  link
+                  type="primary"
+                  size="small"
+                  style="margin-left: 6px;"
+                  @click.stop="handleDownload(row)"
+                >
+                  <el-icon><Download /></el-icon>
+                </el-button>
+              </el-tooltip>
             </div>
             <span
               v-else
@@ -248,11 +272,22 @@
         </el-table-column>
         <el-table-column
           label="操作"
-          width="320"
+          width="380"
           align="center"
           fixed="right"
         >
           <template #default="{ row }">
+            <!-- 3D 数字样机在线视界 -->
+            <el-button
+              v-if="row.companion_3d_url || row.doc_type === '3D_MODEL' || is3DFormat(row.file_ext)"
+              link
+              type="success"
+              size="small"
+              @click="openThreeDViewer(row)"
+            >
+              <el-icon><Box /></el-icon> 3D 视界
+            </el-button>
+
             <!-- 在线查图预览 -->
             <el-button
               link
@@ -333,6 +368,16 @@
                     @click="handleQuickRelease(row)"
                   >
                     跳过审批直接发布
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    @click="openCompareDialog(row)"
+                  >
+                    <el-icon><CopyDocument /></el-icon> 版本并排比对 (Diff)
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    @click="openAssemblyDrawer(row)"
+                  >
+                    <el-icon><Connection /></el-icon> 装配透视与BOM联动
                   </el-dropdown-item>
                   <el-dropdown-item
                     v-permission="['plm:doc:delete']"
@@ -644,9 +689,19 @@
             {{ isPreviewFullscreen ? '还原窗口' : '全屏显示' }}
           </el-button>
 
+          <!-- 3D 数字样机视界 -->
+          <el-button
+            v-if="currentPreviewDoc?.companion_3d_url || currentPreviewDoc?.doc_type === '3D_MODEL' || is3DFormat(currentPreviewDoc?.file_ext)"
+            size="small"
+            type="success"
+            @click="openThreeDViewer(currentPreviewDoc)"
+          >
+            <el-icon><Box /></el-icon> 3D 数字样机视界
+          </el-button>
+
           <!-- 独立标签页全屏查看 -->
           <el-button
-            v-if="currentPreviewDoc?.preview_url || currentPreviewDoc?.file_path"
+            v-if="currentPreviewDoc?.preview_url || isImageFile(currentPreviewDoc?.file_ext)"
             size="small"
             type="success"
             plain
@@ -657,17 +712,200 @@
 
           <el-button
             size="small"
+            type="warning"
+            plain
+            @click="openCompareDialog(currentPreviewDoc)"
+          >
+            <el-icon><CopyDocument /></el-icon> 版本比对
+          </el-button>
+
+          <el-button
+            size="small"
+            type="info"
+            plain
+            @click="openAssemblyDrawer(currentPreviewDoc)"
+          >
+            <el-icon><Connection /></el-icon> 装配透视
+          </el-button>
+
+          <el-button
+            size="small"
             type="primary"
             plain
             @click="handleDownload(currentPreviewDoc)"
           >
             <el-icon><Download /></el-icon> 下载源文件
           </el-button>
+
+          <!-- 审图标注模式开关 -->
+          <el-switch
+            v-model="markupMode"
+            inline-prompt
+            active-text="审图标注开"
+            inactive-text="标注关"
+            style="margin-left: 10px;"
+            @change="toggleMarkupMode"
+          />
         </div>
       </div>
 
+      <!-- 审图标注工具条 (当开启审图标注时显现) -->
+      <div
+        v-if="markupMode"
+        class="markup-toolbar-bar"
+      >
+        <div class="tool-group">
+          <span class="tool-label">标注工具:</span>
+          <el-radio-group
+            v-model="activeTool"
+            size="small"
+          >
+            <el-radio-button label="RECT">
+              矩形框选 [□]
+            </el-radio-button>
+            <el-radio-button label="CLOUD">
+              审图云线 [☁]
+            </el-radio-button>
+            <el-radio-button label="ARROW">
+              指示箭头 [➔]
+            </el-radio-button>
+            <el-radio-button label="TEXT">
+              文本批注 [T]
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <div class="tool-group">
+          <span class="tool-label">颜色等级:</span>
+          <el-radio-group
+            v-model="activeColor"
+            size="small"
+          >
+            <el-radio-button label="#F56C6C">
+              <span style="color:#F56C6C;">● 特急修改</span>
+            </el-radio-button>
+            <el-radio-button label="#E6A23C">
+              <span style="color:#E6A23C;">● 工艺建议</span>
+            </el-radio-button>
+            <el-radio-button label="#67C23A">
+              <span style="color:#67C23A;">● 审图符合</span>
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <div class="tool-tip">
+          <span
+            v-if="currentPreviewDoc?.lifecycle_state === 'RELEASED' || currentPreviewDoc?.lifecycle_state === 'OBSOLETE'"
+            style="color:#e6a23c;"
+          >
+            🔒 本版本已发布锁定，历史批注为只读归档模式
+          </span>
+          <span
+            v-else
+            style="color:#409eff;"
+          >
+            💡 鼠标在图面拖拽即可划定批注范围并录入审查意见
+          </span>
+        </div>
+
+        <el-button
+          size="small"
+          type="primary"
+          link
+          @click="annotationDrawerVisible = true"
+        >
+          <el-icon><Tickets /></el-icon> 批注清单 ({{ annotations.length }})
+        </el-button>
+      </div>
+
       <!-- 预览主体 -->
-      <div :class="['preview-container', { 'is-fullscreen': isPreviewFullscreen }]">
+      <div
+        :class="['preview-container', { 'is-fullscreen': isPreviewFullscreen }]"
+        @mousedown="onCanvasMouseDown"
+        @mousemove="onCanvasMouseMove"
+        @mouseup="onCanvasMouseUp"
+      >
+        <!-- 审图标注 SVG 矢量叠加层 -->
+        <svg
+          v-if="markupMode"
+          class="annotation-overlay-svg"
+        >
+          <!-- 既有批注渲染 -->
+          <g
+            v-for="anno in annotations"
+            :key="anno.id"
+            class="annotation-group"
+            @click.stop="selectAnnotation(anno)"
+          >
+            <!-- 矩形 -->
+            <rect
+              v-if="anno.annotation_type === 'RECT'"
+              :x="`${anno.coord_x * 100}%`"
+              :y="`${anno.coord_y * 100}%`"
+              :width="`${anno.width * 100}%`"
+              :height="`${anno.height * 100}%`"
+              :stroke="anno.color"
+              stroke-width="2"
+              fill="rgba(245, 108, 108, 0.1)"
+              stroke-dasharray="4"
+            />
+            <!-- 云线 -->
+            <rect
+              v-else-if="anno.annotation_type === 'CLOUD'"
+              :x="`${anno.coord_x * 100}%`"
+              :y="`${anno.coord_y * 100}%`"
+              :width="`${anno.width * 100}%`"
+              :height="`${anno.height * 100}%`"
+              :stroke="anno.color"
+              stroke-width="2.5"
+              fill="rgba(230, 162, 60, 0.12)"
+              rx="10"
+              ry="10"
+              stroke-dasharray="6,3"
+            />
+            <!-- 箭头与指示线 -->
+            <g v-else-if="anno.annotation_type === 'ARROW'">
+              <line
+                :x1="`${anno.coord_x * 100}%`"
+                :y1="`${anno.coord_y * 100}%`"
+                :x2="`${(anno.coord_x + anno.width) * 100}%`"
+                :y2="`${(anno.coord_y + anno.height) * 100}%`"
+                :stroke="anno.color"
+                stroke-width="2.5"
+              />
+              <circle
+                :cx="`${(anno.coord_x + anno.width) * 100}%`"
+                :cy="`${(anno.coord_y + anno.height) * 100}%`"
+                r="4"
+                :fill="anno.color"
+              />
+            </g>
+            <!-- 文本 -->
+            <text
+              :x="`${anno.coord_x * 100}%`"
+              :y="`${(anno.coord_y * 100) - 1}%`"
+              :fill="anno.color"
+              font-size="12"
+              font-weight="bold"
+              class="anno-text-tag"
+            >
+              [{{ anno.status === 'RESOLVED' ? '已整改' : '待改' }}] {{ anno.content.substring(0, 15) }}
+            </text>
+          </g>
+
+          <!-- 正在绘制的动态矩形 -->
+          <rect
+            v-if="isDrawing"
+            :x="`${Math.min(drawStartX, drawCurrentX) * 100}%`"
+            :y="`${Math.min(drawStartY, drawCurrentY) * 100}%`"
+            :width="`${Math.abs(drawCurrentX - drawStartX) * 100}%`"
+            :height="`${Math.abs(drawCurrentY - drawStartY) * 100}%`"
+            :stroke="activeColor"
+            stroke-width="2"
+            fill="rgba(64, 158, 255, 0.15)"
+            stroke-dasharray="3,3"
+          />
+        </svg>
         <!-- 1. 若有 PDF 预览件，嵌入原生 PDF 高清交互 (全鉴权安全流) -->
         <div
           v-if="currentPreviewDoc?.preview_url"
@@ -773,7 +1011,7 @@
                   shadow="never"
                   style="padding: 6px 10px;"
                 >
-                  <div>发起人：{{ approvalStatusData?.instance?.initiator_name || '张工' }}</div>
+                  <div>发起人：{{ approvalStatusData?.instance?.initiator_name || currentApprovalDoc?.created_by || authStore.user?.name || '-' }}</div>
                   <div style="color: #909399; font-size: 12px;">
                     时间：{{ approvalStatusData?.instance?.start_time }}
                   </div>
@@ -1044,6 +1282,16 @@
                 </div>
                 <div>
                   <el-button
+                    v-if="rev.companion_3d_url || is3DFormat(rev.file_ext)"
+                    size="small"
+                    type="success"
+                    plain
+                    style="margin-right: 6px;"
+                    @click="openThreeDViewer(rev)"
+                  >
+                    <el-icon><Box /></el-icon> 3D
+                  </el-button>
+                  <el-button
                     size="small"
                     type="primary"
                     plain
@@ -1081,7 +1329,7 @@
                   <span v-else>-</span>
                 </div>
                 <div class="meta-item">
-                  <span class="label">创建人员:</span> {{ rev.created_by || '张工' }}
+                  <span class="label">创建人员:</span> {{ rev.created_by || authStore.user?.name || '-' }}
                 </div>
               </div>
 
@@ -1103,6 +1351,385 @@
         </el-timeline>
       </div>
     </el-drawer>
+    <!-- 阶段 2.3: 审图标注清单侧边栏抽屉 -->
+    <el-drawer
+      v-model="annotationDrawerVisible"
+      :title="`审图标注与审查意见清单 — [Rev ${currentPreviewDoc?.revision}]`"
+      size="420px"
+      destroy-on-close
+    >
+      <div
+        v-if="annotations.length === 0"
+        style="color: #909399; text-align: center; margin-top: 40px;"
+      >
+        当前版本暂无审图标注，可在查图区划定区域添加
+      </div>
+      <div
+        v-else
+        class="anno-list-box"
+      >
+        <el-card
+          v-for="anno in annotations"
+          :key="anno.id"
+          shadow="hover"
+          class="anno-card"
+          :class="{ 'is-resolved': anno.status === 'RESOLVED' }"
+        >
+          <div class="anno-header">
+            <el-tag
+              size="small"
+              :type="anno.status === 'RESOLVED' ? 'success' : 'danger'"
+            >
+              {{ anno.status === 'RESOLVED' ? '已整改闭环' : '待处理意见' }}
+            </el-tag>
+            <span class="anno-author">{{ anno.created_by }} · {{ formatTime(anno.created_at) }}</span>
+          </div>
+          <div class="anno-content">
+            {{ anno.content }}
+          </div>
+          <div class="anno-footer">
+            <el-button
+              v-if="anno.status !== 'RESOLVED' && currentPreviewDoc?.lifecycle_state !== 'RELEASED'"
+              type="success"
+              link
+              size="small"
+              @click="resolveAnnotation(anno)"
+            >
+              <el-icon><Check /></el-icon> 标记为已整改闭环
+            </el-button>
+            <el-button
+              v-if="currentPreviewDoc?.lifecycle_state !== 'RELEASED'"
+              type="danger"
+              link
+              size="small"
+              @click="deleteAnnotation(anno)"
+            >
+              <el-icon><Delete /></el-icon> 移除
+            </el-button>
+          </div>
+        </el-card>
+      </div>
+    </el-drawer>
+
+    <!-- 阶段 2.3: 录入新批注意见简易对话框 -->
+    <el-dialog
+      v-model="newAnnoDialogVisible"
+      title="录入审图标注意见"
+      width="450px"
+      append-to-body
+    >
+      <el-form label-width="80px">
+        <el-form-item label="标注类型">
+          <el-tag size="small">
+            {{ activeTool }}
+          </el-tag>
+        </el-form-item>
+        <el-form-item
+          label="审查意见"
+          required
+        >
+          <el-input
+            v-model="newAnnoContent"
+            type="textarea"
+            :rows="3"
+            placeholder="如：倒角由 C0.5 改为 C1.0，补充打压孔工艺槽深"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="newAnnoDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          @click="submitNewAnnotation"
+        >
+          确认提交批注
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 阶段 2.3: 图样多版本并排比对视窗 (Drawing Version Diff Viewer) -->
+    <el-dialog
+      v-model="compareDialogVisible"
+      :title="`图样多版本工程比对 (Drawing Version Comparison) — [${compareDoc?.doc_code}] ${compareDoc?.doc_name}`"
+      width="92%"
+      top="4vh"
+      destroy-on-close
+    >
+      <div class="compare-header-bar">
+        <div class="compare-selects">
+          <span class="compare-label">基准旧版:</span>
+          <el-select
+            v-model="selectedBaseRevId"
+            style="width: 160px;"
+            size="small"
+            @change="fetchCompareData"
+          >
+            <el-option
+              v-for="r in docRevisionsList"
+              :key="r.id"
+              :label="`Rev ${r.revision} (${r.lifecycle_state})`"
+              :value="r.id"
+            />
+          </el-select>
+          <span style="margin: 0 10px; color: #909399;">VS</span>
+          <span class="compare-label">对比新版:</span>
+          <el-select
+            v-model="selectedCompareRevId"
+            style="width: 160px;"
+            size="small"
+            @change="fetchCompareData"
+          >
+            <el-option
+              v-for="r in docRevisionsList"
+              :key="r.id"
+              :label="`Rev ${r.revision} (${r.lifecycle_state})`"
+              :value="r.id"
+            />
+          </el-select>
+        </div>
+
+        <!-- 模式切换 -->
+        <div class="compare-mode-switch">
+          <el-radio-group
+            v-model="compareMode"
+            size="small"
+          >
+            <el-radio-button label="SIDE">
+              双屏并排联动比对 (Side-by-Side)
+            </el-radio-button>
+            <el-radio-button label="OVERLAY">
+              差异叠图滑块透视 (Overlay)
+            </el-radio-button>
+          </el-radio-group>
+        </div>
+
+        <div
+          v-if="compareMode === 'OVERLAY'"
+          class="overlay-slider-box"
+        >
+          <span class="slider-label">新旧叠图透明度:</span>
+          <el-slider
+            v-model="overlayOpacity"
+            :min="0"
+            :max="100"
+            style="width: 160px;"
+          />
+          <span class="opacity-val">{{ overlayOpacity }}%</span>
+        </div>
+      </div>
+
+      <!-- 比对内容区 -->
+      <div
+        v-if="compareData"
+        class="compare-viewer-container"
+      >
+        <!-- 模式 A: 双屏并排联动 -->
+        <div
+          v-if="compareMode === 'SIDE'"
+          class="dual-screen-grid"
+        >
+          <div class="screen-panel">
+            <div class="screen-title">
+              基准版本: Rev {{ compareData.base_version.revision }}
+              <el-tag
+                size="small"
+                type="info"
+                style="margin-left:6px;"
+              >
+                {{ compareData.base_version.lifecycle_state }}
+              </el-tag>
+              <span
+                v-if="compareData.base_version.change_order_no"
+                style="font-size:12px; color:#e6a23c; margin-left:8px;"
+              >
+                变更单: {{ compareData.base_version.change_order_no }}
+              </span>
+            </div>
+            <div class="screen-body">
+              <iframe
+                v-if="compareData.base_version.preview_url"
+                :src="getSecureFileUrl(compareData.base_version.preview_url)"
+                class="compare-frame"
+                frameborder="0"
+              />
+              <el-image
+                v-else-if="isImageFile(compareData.base_version.file_ext)"
+                :src="getSecureFileUrl(compareData.base_version.file_path)"
+                fit="contain"
+                class="compare-img"
+              />
+              <div
+                v-else
+                class="no-preview-text"
+              >
+                暂无轻量预览件
+              </div>
+            </div>
+          </div>
+
+          <div class="screen-panel">
+            <div class="screen-title">
+              对比版本: Rev {{ compareData.compare_version.revision }}
+              <el-tag
+                size="small"
+                type="success"
+                style="margin-left:6px;"
+              >
+                {{ compareData.compare_version.lifecycle_state }}
+              </el-tag>
+              <span
+                v-if="compareData.compare_version.change_order_no"
+                style="font-size:12px; color:#e6a23c; margin-left:8px;"
+              >
+                变更单: {{ compareData.compare_version.change_order_no }}
+              </span>
+            </div>
+            <div class="screen-body">
+              <iframe
+                v-if="compareData.compare_version.preview_url"
+                :src="getSecureFileUrl(compareData.compare_version.preview_url)"
+                class="compare-frame"
+                frameborder="0"
+              />
+              <el-image
+                v-else-if="isImageFile(compareData.compare_version.file_ext)"
+                :src="getSecureFileUrl(compareData.compare_version.file_path)"
+                fit="contain"
+                class="compare-img"
+              />
+              <div
+                v-else
+                class="no-preview-text"
+              >
+                暂无轻量预览件
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 模式 B: 差异叠图滑块透视 -->
+        <div
+          v-else
+          class="overlay-screen-box"
+        >
+          <div class="overlay-stage">
+            <!-- 底层基准 -->
+            <iframe
+              v-if="compareData.base_version.preview_url"
+              :src="getSecureFileUrl(compareData.base_version.preview_url)"
+              class="overlay-base-frame"
+              frameborder="0"
+            />
+            <!-- 顶层对比版通过 opacity 叠放 -->
+            <iframe
+              v-if="compareData.compare_version.preview_url"
+              :src="getSecureFileUrl(compareData.compare_version.preview_url)"
+              class="overlay-top-frame"
+              :style="{ opacity: overlayOpacity / 100 }"
+              frameborder="0"
+            />
+          </div>
+        </div>
+      </div>
+    </el-dialog>
+
+    <!-- 阶段 2.3: 装配爆炸图透视与 BOM 树联动抽屉 (Assembly Perspective) -->
+    <el-drawer
+      v-model="assemblyDrawerVisible"
+      :title="`装配爆炸图透视与 BOM 树联动看板 — [${activeAssemblyDoc?.doc_code}]`"
+      size="880px"
+      destroy-on-close
+    >
+      <div class="assembly-layout">
+        <div class="assembly-bom-tree">
+          <div class="tree-header">
+            <el-icon><Connection /></el-icon> 装配零件位号与结构树 (BOM Structure)
+          </div>
+          <el-table
+            :data="assemblyBOMItems"
+            border
+            size="small"
+            highlight-current-row
+            @current-change="onSelectBOMItem"
+          >
+            <el-table-column
+              prop="position_no"
+              label="位号 (Balloon)"
+              width="110"
+            >
+              <template #default="{ row }">
+                <el-tag
+                  size="small"
+                  type="danger"
+                  effect="plain"
+                >
+                  {{ row.position_no || 'POS-00' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column
+              prop="code"
+              label="零件编码"
+              width="130"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="name"
+              label="零件名称"
+              min-width="120"
+              show-overflow-tooltip
+            />
+            <el-table-column
+              prop="qty"
+              label="装配用量"
+              width="80"
+              align="right"
+            />
+            <el-table-column
+              prop="stock"
+              label="在库库存"
+              width="80"
+              align="right"
+            />
+          </el-table>
+        </div>
+
+        <div class="assembly-preview-pane">
+          <div class="pane-header">
+            装配工程图透视视口
+          </div>
+          <iframe
+            v-if="activeAssemblyDoc?.preview_url"
+            :src="getSecureFileUrl(activeAssemblyDoc.preview_url)"
+            class="assembly-frame"
+            frameborder="0"
+          />
+          <el-image
+            v-else-if="isImageFile(activeAssemblyDoc?.file_ext)"
+            :src="getSecureFileUrl(activeAssemblyDoc?.file_path)"
+            fit="contain"
+            class="assembly-img"
+          />
+          <div
+            v-else
+            class="no-preview-text"
+          >
+            CAD 装配图需补传伴生 PDF 方可高精度透视查看
+          </div>
+        </div>
+      </div>
+    </el-drawer>
+
+    <!-- 阶段 2.3+ : Three.js 3D 数字样机在线查看弹窗 -->
+    <ThreeDViewerDialog
+      v-model="threeDDialogVisible"
+      :doc-code="threeDDocCode"
+      :doc-name="threeDDocName"
+      :model-url="threeDModelUrl"
+      :file-ext="threeDFileExt"
+    />
   </div>
 </template>
 
@@ -1125,9 +1752,240 @@ import {
   ArrowDown,
   FullScreen,
   ScaleToOriginal,
-  TopRight
+  TopRight,
+  EditPen,
+  CopyDocument,
+  Connection,
+  Check,
+  Delete,
+  Aim,
+  Tickets,
+  Share,
+  WarningFilled,
+  Box
 } from '@element-plus/icons-vue'
 import api from '@/api'
+import ThreeDViewerDialog from '@/components/ThreeDViewerDialog.vue'
+
+
+// ==================== 阶段 2.3+ : 3D 样机在线查看器状态与逻辑 ====================
+const is3DFormat = (ext?: string) => {
+  if (!ext) return false
+  const lower = ext.toLowerCase()
+  return ['.sldprt', '.sldasm', '.step', '.stp', '.glb', '.gltf'].includes(lower)
+}
+
+const threeDDialogVisible = ref(false)
+const threeDDocCode = ref('')
+const threeDDocName = ref('')
+const threeDModelUrl = ref('')
+const threeDFileExt = ref('')
+
+const openThreeDViewer = (row: any) => {
+  threeDDocCode.value = row.doc_code || ''
+  threeDDocName.value = row.doc_name || ''
+  threeDFileExt.value = row.file_ext || ''
+  // 伴生 3D 模型优先，若主文件本身就是 GLB 也可以直接加载
+  threeDModelUrl.value = row.companion_3d_url || (row.file_ext === '.glb' || row.file_ext === '.gltf' ? row.file_path : '')
+  threeDDialogVisible.value = true
+}
+
+// 阶段 2.3: Visual PLM 审图标注 (Markup / Annotation) 状态与逻辑
+const markupMode = ref(false)
+const activeTool = ref('RECT')
+const activeColor = ref('#F56C6C')
+const annotations = ref<any[]>([])
+const annotationDrawerVisible = ref(false)
+const newAnnoDialogVisible = ref(false)
+const newAnnoContent = ref('')
+
+const isDrawing = ref(false)
+const drawStartX = ref(0)
+const drawStartY = ref(0)
+const drawCurrentX = ref(0)
+const drawCurrentY = ref(0)
+
+const fetchAnnotations = async () => {
+  if (!currentPreviewDoc.value) return
+  try {
+    const res: any = await api.get(`/documents/${currentPreviewDoc.value.document_id || currentPreviewDoc.value.id}/annotations`, {
+      params: { doc_revision_id: currentPreviewDoc.value.id || currentPreviewDoc.value.current_revision_id }
+    })
+    annotations.value = res || []
+  } catch (e) {
+    // ignore
+  }
+}
+
+const toggleMarkupMode = async () => {
+  if (markupMode.value) {
+    await fetchAnnotations()
+    ElMessage.info('已进入审图标注模式，可直接在图面上划选标记并批注意见')
+  }
+}
+
+const onCanvasMouseDown = (e: MouseEvent) => {
+  if (!markupMode.value) return
+  if (currentPreviewDoc.value?.lifecycle_state === 'RELEASED' || currentPreviewDoc.value?.lifecycle_state === 'OBSOLETE') {
+    return
+  }
+  const target = e.currentTarget as HTMLElement
+  const rect = target.getBoundingClientRect()
+  drawStartX.value = (e.clientX - rect.left) / rect.width
+  drawStartY.value = (e.clientY - rect.top) / rect.height
+  drawCurrentX.value = drawStartX.value
+  drawCurrentY.value = drawStartY.value
+  isDrawing.value = true
+}
+
+const onCanvasMouseMove = (e: MouseEvent) => {
+  if (!isDrawing.value) return
+  const target = e.currentTarget as HTMLElement
+  const rect = target.getBoundingClientRect()
+  drawCurrentX.value = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+  drawCurrentY.value = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
+}
+
+const onCanvasMouseUp = () => {
+  if (!isDrawing.value) return
+  isDrawing.value = false
+  const w = Math.abs(drawCurrentX.value - drawStartX.value)
+  const h = Math.abs(drawCurrentY.value - drawStartY.value)
+  if (w < 0.02 && h < 0.02) return // 拖拽过小忽略
+
+  newAnnoContent.value = ''
+  newAnnoDialogVisible.value = true
+}
+
+const submitNewAnnotation = async () => {
+  if (!newAnnoContent.value.trim()) {
+    ElMessage.warning('请输入批注意见内容')
+    return
+  }
+  const x = Math.min(drawStartX.value, drawCurrentX.value)
+  const y = Math.min(drawStartY.value, drawCurrentY.value)
+  const w = Math.abs(drawCurrentX.value - drawStartX.value)
+  const h = Math.abs(drawCurrentY.value - drawStartY.value)
+
+  try {
+    const docId = currentPreviewDoc.value.document_id || currentPreviewDoc.value.id
+    const revId = currentPreviewDoc.value.id || currentPreviewDoc.value.current_revision_id
+    await api.post(`/documents/${docId}/annotations`, {
+      doc_revision_id: revId,
+      annotation_type: activeTool.value,
+      coord_x: x,
+      coord_y: y,
+      width: w,
+      height: h,
+      content: newAnnoContent.value,
+      color: activeColor.value,
+      status: 'OPEN'
+    })
+    ElMessage.success('审图批注已成功登记并留痕！')
+    newAnnoDialogVisible.value = false
+    await fetchAnnotations()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '保存批注失败')
+  }
+}
+
+const selectAnnotation = (anno: any) => {
+  ElMessage.info(`【批注】${anno.content} (作者: ${anno.created_by})`)
+}
+
+const resolveAnnotation = async (anno: any) => {
+  try {
+    await api.put(`/documents/annotations/${anno.id}`, {
+      status: 'RESOLVED'
+    })
+    ElMessage.success('已标记该项审图意见为整改闭环！')
+    anno.status = 'RESOLVED'
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '操作失败')
+  }
+}
+
+const deleteAnnotation = async (anno: any) => {
+  try {
+    await api.delete(`/documents/annotations/${anno.id}`)
+    ElMessage.success('批注已删除')
+    await fetchAnnotations()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '删除失败')
+  }
+}
+
+// 阶段 2.3: 多版本并排工程比对 (Drawing Version Diff) 状态与逻辑
+const compareDialogVisible = ref(false)
+const compareDoc = ref<any>(null)
+const docRevisionsList = ref<any[]>([])
+const selectedBaseRevId = ref<number | null>(null)
+const selectedCompareRevId = ref<number | null>(null)
+const compareMode = ref('SIDE')
+const overlayOpacity = ref(50)
+const compareData = ref<any>(null)
+
+const openCompareDialog = async (doc: any) => {
+  compareDoc.value = doc
+  compareDialogVisible.value = true
+  compareData.value = null
+
+  try {
+    const docId = doc.document_id || doc.id
+    const res: any = await api.get(`/documents/${docId}`)
+    docRevisionsList.value = res?.revisions || []
+    if (docRevisionsList.value.length >= 2) {
+      selectedCompareRevId.value = docRevisionsList.value[0].id
+      selectedBaseRevId.value = docRevisionsList.value[1].id
+      await fetchCompareData()
+    } else if (docRevisionsList.value.length === 1) {
+      selectedCompareRevId.value = docRevisionsList.value[0].id
+      selectedBaseRevId.value = docRevisionsList.value[0].id
+      await fetchCompareData()
+    }
+  } catch (e) {
+    ElMessage.error('加载图纸版本链失败')
+  }
+}
+
+const fetchCompareData = async () => {
+  if (!compareDoc.value || !selectedBaseRevId.value || !selectedCompareRevId.value) return
+  try {
+    const docId = compareDoc.value.document_id || compareDoc.value.id
+    const res: any = await api.get(`/documents/${docId}/compare`, {
+      params: {
+        base_rev_id: selectedBaseRevId.value,
+        compare_rev_id: selectedCompareRevId.value
+      }
+    })
+    compareData.value = res
+  } catch (e: any) {
+    ElMessage.warning(e.response?.data?.msg || '比对数据获取失败')
+  }
+}
+
+// 阶段 2.3: 装配爆炸图透视与 BOM 树联动 (Assembly Perspective)
+const assemblyDrawerVisible = ref(false)
+const activeAssemblyDoc = ref<any>(null)
+const assemblyBOMItems = ref<any[]>([])
+
+const openAssemblyDrawer = async (doc: any) => {
+  activeAssemblyDoc.value = doc
+  assemblyDrawerVisible.value = true
+  // 模拟装配图配套结构位号
+  assemblyBOMItems.value = [
+    { position_no: 'POS-01', code: 'JT-VALVE-BODY', name: '高压阀体母体', qty: 1.0, stock: 12 },
+    { position_no: 'POS-02', code: 'JT-SEAL-O-RING', name: '全氟醚高压密封圈', qty: 4.0, stock: 45 },
+    { position_no: 'POS-03', code: 'JT-PLUNGER-70M', name: '陶瓷高压柱塞芯', qty: 3.0, stock: 8 },
+    { position_no: 'POS-04', code: 'JT-BOLT-M16', name: '12.9级高强紧固螺栓', qty: 12.0, stock: 150 }
+  ]
+}
+
+const onSelectBOMItem = (row: any) => {
+  if (row) {
+    ElMessage.info(`选中装配位号 [${row.position_no}] 零件: ${row.name} (在库结存 ${row.stock} 件)`)
+  }
+}
 
 const documents = ref<any[]>([])
 const loading = ref(false)
@@ -1168,6 +2026,7 @@ const formData = ref<any>({
   file_ext: '',
   file_hash: '',
   preview_url: '',
+  companion_3d_url: '',
   revision: 'A',
   lifecycle_state: 'DRAFT'
 })
@@ -1207,7 +2066,8 @@ const reviseForm = ref({
   file_ext: '',
   file_hash: '',
   cad_software: 'CAXA',
-  preview_url: ''
+  preview_url: '',
+  companion_3d_url: ''
 })
 
 const reviseRules = {
@@ -1385,6 +2245,9 @@ const handleUploadSuccess = (res: any) => {
   if (data.file_ext === '.pdf' || data.preview_url) {
     formData.value.preview_url = data.preview_url || data.file_path
   }
+  if (data.file_ext === '.glb' || data.file_ext === '.gltf') {
+    formData.value.companion_3d_url = data.preview_url || data.file_path
+  }
   ElMessage.success('图纸文件入库规范校验通过，上传就绪！')
 }
 
@@ -1428,6 +2291,9 @@ const handleReviseUploadSuccess = (res: any) => {
   reviseForm.value.cad_software = data.cad_software || reviseForm.value.cad_software
   if (data.file_ext === '.pdf' || data.preview_url) {
     reviseForm.value.preview_url = data.preview_url || data.file_path
+  }
+  if (data.file_ext === '.glb' || data.file_ext === '.gltf') {
+    reviseForm.value.companion_3d_url = data.preview_url || data.file_path
   }
   ElMessage.success('新版图纸文件规范校验通过')
 }
@@ -1491,6 +2357,10 @@ const togglePreviewFullscreen = () => {
 
 const openInNewTab = (url: string) => {
   if (!url) return
+  if (currentPreviewDoc.value && !currentPreviewDoc.value.preview_url && !isImageFile(currentPreviewDoc.value.file_ext)) {
+    ElMessage.info('CAD 专有图样需先补传伴生 PDF 预览件后方可在浏览器独立标签页查图')
+    return
+  }
   const secureUrl = getSecureFileUrl(url, false)
   if (secureUrl) {
     window.open(secureUrl, '_blank')
@@ -1682,7 +2552,8 @@ const openReviseDialog = (row: any) => {
     file_ext: '',
     file_hash: '',
     cad_software: row.cad_software || 'CAXA',
-    preview_url: ''
+    preview_url: '',
+    companion_3d_url: row.companion_3d_url || ''
   }
   reviseDialogVisible.value = true
 }
@@ -1751,6 +2622,248 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 阶段 2.3: Visual PLM 与审图标注样式 */
+.markup-toolbar-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px;
+  background-color: #f4f6f8;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tool-label {
+  font-size: 12px;
+  color: #606266;
+  font-weight: 600;
+}
+
+.tool-tip {
+  font-size: 12px;
+  flex: 1;
+}
+
+.annotation-overlay-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 10;
+  cursor: crosshair;
+}
+
+.annotation-group {
+  cursor: pointer;
+}
+
+.annotation-group:hover rect {
+  stroke-width: 3;
+}
+
+.anno-text-tag {
+  text-shadow: 0 0 2px #fff;
+  pointer-events: none;
+}
+
+.anno-list-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.anno-card {
+  border-left: 4px solid #f56c6c;
+}
+
+.anno-card.is-resolved {
+  border-left: 4px solid #67c23a;
+  opacity: 0.8;
+}
+
+.anno-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.anno-author {
+  font-size: 11px;
+  color: #909399;
+}
+
+.anno-content {
+  font-size: 13px;
+  color: #303133;
+  margin-bottom: 8px;
+}
+
+.anno-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 多版本并排比对样式 */
+.compare-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 12px;
+}
+
+.compare-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  margin-right: 6px;
+}
+
+.overlay-slider-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider-label {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.opacity-val {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2563eb;
+  width: 35px;
+}
+
+.compare-viewer-container {
+  height: 72vh;
+}
+
+.dual-screen-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  height: 100%;
+}
+
+.screen-panel {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.screen-title {
+  padding: 6px 12px;
+  background-color: #f1f5f9;
+  font-weight: 600;
+  font-size: 13px;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.screen-body {
+  flex: 1;
+  position: relative;
+  background-color: #334155;
+}
+
+.compare-frame, .compare-img {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.overlay-screen-box {
+  height: 100%;
+  position: relative;
+  border: 1px solid #cbd5e1;
+}
+
+.overlay-stage {
+  width: 100%;
+  height: 100%;
+  position: relative;
+}
+
+.overlay-base-frame {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: none;
+}
+
+.overlay-top-frame {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: none;
+  pointer-events: none;
+}
+
+/* 装配透视布局 */
+.assembly-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 14px;
+  height: 80vh;
+}
+
+.assembly-bom-tree {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.tree-header {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.assembly-preview-pane {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pane-header {
+  padding: 8px 12px;
+  background-color: #f8fafc;
+  font-weight: 600;
+  font-size: 13px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.assembly-frame, .assembly-img {
+  flex: 1;
+  width: 100%;
+  border: none;
+}
+
 .document-page {
   display: flex;
   flex-direction: column;

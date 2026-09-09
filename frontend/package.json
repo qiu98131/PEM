@@ -11,10 +11,8 @@
     "api:gen": "node scripts/api-gen.mjs"
   },
   "dependencies": {
-    "@ant-design/icons-vue": "^7.0.1",
     "@element-plus/icons-vue": "^2.3.2",
     "@types/three": "^0.185.4",
-    "ant-design-vue": "^4.2.3",
     "axios": "^1.7.5",
     "dayjs": "^1.11.13",
     "dingtalk-jsapi": "^3.0.33",
