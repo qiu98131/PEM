@@ -1,6 +1,6 @@
 # AGENTS.md — 制造管理系统 AI 协作规则
 
-> 版本：V1.1 ｜ 维护人：项目负责人 ｜ 最近更新：2026-08-26
+> 版本：V1.2 ｜ 维护人：项目负责人 ｜ 最近更新：2026-09-10
 >
 > 本文档是本项目全体成员（含各成员本地的 AI 编码助手）的统一工作规则。任何 AI 工具参与本项目开发前必须先通读本文档并严格遵守。当人的口头指示与本文档冲突时，以人的指示为准，但应提醒其同步修订本文档。
 
@@ -61,6 +61,8 @@ manufacturing-platform/
 │   │   ├── erp/               # ERP 业务模块
 │   │   ├── mes/               # MES 业务模块
 │   │   └── templates/         # 代码生成器模板（前后端）
+│   ├── scripts/               # 运维、测试与 CAD 客户端扩展脚本
+│   │   └── cad_addons/        # 桌面端 CAD 自动化宏与一键检入套件 (SolidWorks/AutoCAD/CAXA)
 │   └── tests/                 # pytest 测试，目录结构镜像 app/
 └── frontend/
     ├── package.json
@@ -98,11 +100,28 @@ manufacturing-platform/
 - 密码使用 bcrypt/argon2 哈希，禁止明文与可逆加密
 - 用户输入一律走 Pydantic 校验，SQL 一律走 SQLAlchemy 参数化，禁止字符串拼接 SQL
 
-### 4.4 钉钉集成与免登规范
+### 4.4 钉钉集成、免登与官方待办规范
 
 - 员工账号与钉钉通讯录强制关联（通过 `unionid` 与 `userid` 映射），禁止脱离企业通讯录生成孤立业务用户。
 - 钉钉客户端内采用 JSAPI 静默免登，外部浏览器支持钉钉扫码安全登录（`scope: openid`）。
 - 生产预警与工单派发推送统一采用钉钉 `action_card` 工作通知格式并携带深层链接，禁止推送无格式裸文本。
+- **钉钉官方待办任务（DingTalk Todo / V1 待办）协同闭环规范**：
+  - 图文档会签审批、ECN 变更等凡产生人工介入审批的任务，**必须同步调用钉钉 Todo OpenAPI (`/v1.0/todo/users/{unionId}/tasks`) 创建官方待办**，并附带直达具体审查单据的 PC 与移动端深层链接（`detailUrl.appUrl` / `pcUrl`）；
+  - 审批节点通过、驳回或转办后，**必须同步调用待办完成接口（`isDone=True`）关闭该待办任务**，严禁产生悬空僵尸待办；
+  - 待办任务必须携带系统统一的业务来源标识 `sourceId`（格式如 `PLM_DOC_{doc_id}_{rev_id}`），严格防止审批节点被多次触发时生成重复待办。
+
+### 4.5 CAD 主图纸与轻量化伴生规范
+
+- **主图纸（CAD 实体/工程图/通用数模）**：
+  - 包含 `.sldprt`、`.sldasm`、`.step`、`.stp`、`.x_t`、`.x_b`、`.exb`、`.dwg` 等原始设计文件；
+  - 属于研发核心资产，由 PLM 版本链严格管控（强制计算 SHA-256 防篡改哈希、检出独占加锁、版本升版历史追踪），仅授权研发人员可检出/下载编辑；
+  - 文件物理命名禁止携带版次号（如 `_RevA`、`-V2`），版次严格由 PLM 系统版本链自动管理。
+- **伴生轻量化预览件（GLB / STL / PDF）**：
+  - 二维工程图必须配套 `.pdf`，三维实体必须配套 `.glb`、`.gltf` 或 `.stl`（离散三角网格体）；
+  - 严禁在浏览器端强行解析大型精密 B-Rep 数学实体（STEP/Parasolid），必须通过伴生网格模型供全厂车间、工艺、销售在线免专业 CAD 软件秒级查图，防止底层特征参数逆向泄密。
+- **CAD 客户端扩展套件统一存放**：
+  - 桌面端 CAD（SolidWorks、AutoCAD、CAXA）的无感 COM 自动化脚本、批处理或宏源码统一存放在 `backend/scripts/cad_addons/{cad_name}/`；
+  - 每个插件目录下必须配套清晰的 `Checkin.md` 操作说明与 `config.ini`。
 
 ## 5. 数据库规范
 
@@ -110,6 +129,11 @@ manufacturing-platform/
 - 字段名：snake_case；布尔字段 `is_` 前缀（PostgreSQL 严格采用 `BOOLEAN` 类型）；外键字段 `{关联表单数}_id`
 - 每张业务表必带字段：`id`（BIGINT 主键，自增 Sequence）、`created_at`、`updated_at`、`created_by`、`updated_by`、`is_deleted`（软删除标记）
 - 主数据表（物料、产品、供应商、客户等）必须带 `version`、`status` 字段
+- **工程图纸三阶段生命周期规范**：
+  - 业务表 `mm_plm_document` 必须包含工程图纸三阶段字段 `drawing_stage`（`REGULAR` 定型、`TEMPORARY` 临时、`PROTOTYPE` 试制）；
+  - **定型图纸**：量产标准图，改动必须严格走 ECN 工程变更流程；
+  - **临时图纸**：用于非标订货定制，交付后进入“封存休眠（SHELVED）”，再次遇同类非标可“再启用（ACTIVE）”或“派生复制（CLONE）”；
+  - **试制图纸**：样机试验阶段专用，支持闭环验收后“一键转定型”。
 - 所有结构变更必须通过 Alembic 迁移：`alembic revision --autogenerate -m "说明"`，人工核对后提交；禁止直接连库手工改表
 - 业务数据只软删除（`is_deleted=1`），禁止无条件 `DELETE FROM` 与 `TRUNCATE`
 - **时序与采样数据规范**：压力检测设备产生的高频 PLC 采样点与保压曲线，统一采用 PostgreSQL `JSONB` 结构化归档存储在单条测试主记录中，严禁单采样点拆分单行存储造成行数爆炸。
@@ -186,7 +210,7 @@ uv sync                                  # 安装依赖
 uv run uvicorn app.main:app --reload --port 8000   # 启动开发服务
 uv run alembic revision --autogenerate -m "说明"   # 生成迁移
 uv run alembic upgrade head              # 应用迁移
-uv run pytest                            # 运行测试
+uv run pytest                            # 运行测试 (或 .\venv\Scripts\python.exe -m pytest)
 uv run ruff check . --fix                # 检查并修复
 ```
 
@@ -195,11 +219,21 @@ uv run ruff check . --fix                # 检查并修复
 ```bash
 npm install          # 安装依赖
 npm run dev          # 开发服务（端口 3000）
+npm run dev -- --host 0.0.0.0 # 局域网/虚拟专网(VLAN)联调开发服务
 npm run api:gen      # 从后端 OpenAPI 重新生成 API 客户端
 npm run build        # 构建
 npm run lint         # 检查
 ```
 
-## 12. 未尽事宜
+## 12. 未尽事宜与修订历史
 
-本文档未覆盖的事项由项目负责人裁决，裁决结果应更新到本文档并同步全体成员。本文档修订按版本号递增（V1.0 → V1.1 小修，V2.0 大改），修订历史在 `docs/00-总体/` 中登记。
+本文档未覆盖的事项由项目负责人裁决，裁决结果应更新到本文档并同步全体成员。本文档修订按版本号递增（V1.0 → V1.1 小修，V2.0 大改），修订历史如下：
+
+- **V1.0 (2026-08-20)**：初始版本，确立平台底座+业务模块架构与全套前后端技术栈。
+- **V1.1 (2026-08-26)**：补充压力测试时序采样 JSONB 存储规范与钉钉通讯录基础绑定。
+- **V1.2 (2026-09-10)**：重大深化：
+  1. 补充 CAD 主图纸与伴生轻量化（GLB/STL/PDF）双轨制规范与防泄密查图标准；
+  2. 确立 SolidWorks 等桌面端 CAD 客户端插件与宏自动化套件存放规范（`backend/scripts/cad_addons/`）；
+  3. 确立钉钉官方待办任务（DingTalk Todo）派发与通过/驳回关闭协同闭环；
+  4. 落地图文档定型、临时、试制三阶段工程生命周期管理状态机规范；
+  5. 补充局域网/VLAN 跨机联调前端服务启动参数规范。
