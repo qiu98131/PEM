@@ -113,7 +113,7 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
         assert rev_a.is_locked is False
         assert rev_a.companion_3d_url == companion_glb
 
-        # 5.1 测试独立伴生 3D 模型上传接口
+        # 5.1 测试独立伴生 3D 模型上传接口 (.glb 与 .stl)
         import io
         fake_glb = io.BytesIO(b"glTF\x02\x00\x00\x00mock_3d_binary_content")
         res_upload_3d = client.post(
@@ -123,6 +123,16 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
         )
         assert res_upload_3d.status_code == 200, res_upload_3d.text
         assert "companion_3d_url" in res_upload_3d.json()["data"]
+
+        # 测试伴生 STL 格式上传
+        fake_stl = io.BytesIO(b"solid test\nfacet normal 0 0 0\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid test")
+        res_upload_stl = client.post(
+            f"/api/v1/documents/{doc_id}/revisions/{rev_a_id}/companion-3d",
+            files={"file": ("valve_model.stl", fake_stl, "model/stl")},
+            headers=admin_headers
+        )
+        assert res_upload_stl.status_code == 200, res_upload_stl.text
+        assert res_upload_stl.json()["data"]["companion_3d_url"].endswith(".stl")
 
         # 6. 图纸改版升级 (Revise ➔ Rev B)
         res_revise = client.post(f"/api/v1/documents/{doc_id}/revise", json={

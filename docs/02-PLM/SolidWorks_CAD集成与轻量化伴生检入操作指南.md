@@ -43,21 +43,44 @@
 
 ---
 
-## 2. SolidWorks 导出轻量化 GLB 的两种方式
+## 2. 导出轻量化 3D 预览模型（GLB / STL）的操作方式
 
-### 方式 A：SolidWorks 原生 XR Exporter（推荐，2019 及以上版本）
-1. SolidWorks 2019+ 原生内置了 **Extended Reality (XR) Exporter** 功能；
-2. 打开需要检入的零件或装配体；
-3. 点击菜单【文件】➔【另存为】，在保存类型下拉列表中选择 **“Extended Reality (*.glb)”**；
-4. 导出的 `.glb` 文件将完整包含材质颜色、模型装配分层树与零部件名称。
+> **重要澄清**：
+> - 轻量化 3D 模型格式为 **`.glb`**（GLTF 二进制格式，工业标准三维 Web 网格）或 **`.stl`**，请勿笔误为 `.bld`。
+> - **STEP（.step / .stp）** 与 **Parasolid（.x_t / .x_b）** 属于精密数学曲面源文件（B-Rep），适合作为**主图纸文件**入库管理；而浏览器端免 CAD 软件实时查图需要的是离散三角网格（Mesh）轻量模型。
 
-### 方式 B：SolidWorks 自动化宏与 Python 脚本（一键自动化）
-系统在 `backend/scripts/cad_addons/solidworks/` 目录下提供了现成的自动化脚本：
-- `solidworks_checkin_companion.py`：可通过 Windows COM 自动化无感连接当前运行的 SolidWorks 实例，自动完成：
-  1. 抓取当前活动窗口的装配体/零件；
-  2. 自动调用导出 `.glb`；
-  3. 提取装配子件层级树并匹配物料编码；
-  4. 自动调用 PLM 检入接口：`POST /api/v1/documents/cad/check-in`。
+### 方式 A：启用 SolidWorks 2023 官方内置 Extended Reality 插件（导出 .glb）
+SolidWorks 2019~2023+ 官方均内置了 **Extended Reality (XR) Exporter** 插件，但默认处于**未勾选停用**状态，因此直接【另存为】时看不到 `.glb`。开启方法如下：
+
+1. 打开 SolidWorks 2023，进入主界面；
+2. 点击顶部菜单栏的 **【工具】 (Tools) ➔ 【插件】 (Add-Ins)**；
+3. 在弹出的插件列表中，向下滑动找到 **`SOLIDWORKS Extended Reality`**（部分版本显示为 `Extended Reality Exporter`）；
+4. 同时勾选其左侧的 **“活动插件”** 与右侧的 **“启动”** 两个复选框，点击【确定】保存；
+5. 重新打开零件或装配体，点击 **【文件】➔【另存为】（或【另存为副本】）**；
+6. 在“保存类型”下拉菜单中，即可找到 **`Extended Reality (*.glb)`**；
+7. 导出的 `.glb` 完整保留装配结构树、零件分层、材质与颜色，可在 PLM 端体验流畅的装配爆炸与剖切交互。
+
+### 方式 B：无 XR 插件时的原生保底方案——另存为 STL 格式（.stl）
+若部分精简安装包或特定网络授权环境下未安装 XR 插件，可直接使用 SolidWorks 全版本 100% 原生支持的 **`STL`** 格式：
+1. 打开零件或装配体，点击菜单 **【文件】➔【另存为】**；
+2. 保存类型选择 **`STL (*.stl)`**；
+3. 点击保存界面右下角的 **【选项】** 按钮：
+   - 输出为：选择 **“二进制”**（体积更小，加载极快）；
+   - 单位：确认设置为 **“毫米”**；
+   - 分辨率：建议选择“精细”或自定义网格公差；
+4. 保存导出 `.stl` 文件；
+5. PLM 系统现已原生支持 `.stl` 作为伴生 3D 模型，上传后即可在浏览器端进行 360° 旋转、等轴测/正视切换、截面动态剖切！
+
+### 方式 C：STEP / Parasolid 外部轻量转换工具
+若设计人员必须从 SolidWorks 导出通用的 `.step` 或 `.x_t`，也可通过轻量工具一键转为 `.glb`：
+- 使用开源轻量工具（如 Blender、FreeCAD 或 `step-to-gltf` 命令行工具）将 STEP 一键另存为 GLB 后上传。
+
+### 方式 D：SolidWorks 客户端一键自动检入宏（最推荐，一键完成全流程）
+系统在 `backend/scripts/cad_addons/solidworks/` 下提供了现成的自动化宏与批处理套件：
+- 工程师在 SolidWorks 界面一键点击顶部【一键检入 PLM】按钮；
+- 宏自动保存图纸并自动在本地导出同名二进制 `.stl` 伴生模型；
+- 后台静默上传原图与 STL 模型至 PLM 服务器并完成自动入库或改版检入；
+- 详细部署配置请参阅套件文档：[Checkin.md](file:///c:/Users/Bincoo/Desktop/PLM/backend/scripts/cad_addons/solidworks/Checkin.md)。
 
 ---
 
@@ -75,17 +98,21 @@
     "file_size": 18450200,
     "file_ext": ".sldasm",
     "cad_software": "SOLIDWORKS",
-    "notes": "SolidWorks 2024 一键检入，伴生生成轻量化 GLB 模型"
+    "notes": "SolidWorks 2023 检入，伴生生成轻量化 GLB/STL 模型"
   }
   ```
 
 ### 3.2 独立补传/更新伴生 3D 模型接口
 - **URL**：`POST /api/v1/documents/{doc_id}/revisions/{rev_id}/companion-3d`
-- **参数**：上传 `.glb` / `.gltf` 二进制文件。
+- **参数**：上传 `.glb` / `.gltf` / `.stl` 二进制文件。
 
 ---
 
-## 4. 常见问题与注意事项
+## 4. 核心原理：为什么主图纸与伴生轻量模型分工不同？
 
-1. **图纸解密要求**：企业若安装有防泄密加密软件（如绿盾、IP-guard），本地导出的 `.glb` 或上传的原图需处于解密授权环境，以防数据流损坏。
-2. **装配体缺失子件**：检入装配体（`.sldasm`）前，请确保所有子零件（`.sldprt`）在本地未发生路径丢失（在 SolidWorks 设计树中无黄色警告感叹号）。
+| 对比维度 | 主图纸源文件（SLDPRT / SLDASM / STEP / Parasolid） | 伴生轻量化预览件（GLB / STL） |
+| :--- | :--- | :--- |
+| **几何内核** | **B-Rep 边界表示**（精确曲面方程式、高次样条曲线） | **Mesh 离散三角网格**（点云 + 面片法向量） |
+| **文件用途** | 用于后续工程修改、CNC 数控加工、模具编程、下发外协 | 供销售、工艺、车间装配、质检在线快速查图与尺寸审视 |
+| **浏览器性能** | 网页 WebGL 无法直接硬件光栅化，需几分钟昂贵解析 | GPU 硬件直接秒级光栅化，百毫秒加载，极低内存消耗 |
+| **核心安全防泄密** | 包含 100% 原始设计树与精确尺寸，易被逆向仿制泄密 | 仅保留外轮廓渲染网格，无法反推特征树，安全可控 |

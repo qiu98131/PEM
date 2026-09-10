@@ -27,6 +27,9 @@ class DocumentService:
         ".slddrw": ("SOLIDWORKS", "PART_DRAWING", "2D_CAD"),
         ".step": ("SOLIDWORKS", "PART_DRAWING", "3D_MODEL"),
         ".stp": ("SOLIDWORKS", "PART_DRAWING", "3D_MODEL"),
+        ".x_t": ("PARASOLID", "PART_DRAWING", "3D_MODEL"),
+        ".x_b": ("PARASOLID", "PART_DRAWING", "3D_MODEL"),
+        ".stl": ("SOLIDWORKS", "PART_DRAWING", "3D_MODEL"),
         ".pdf": ("PDF", "PART_DRAWING", "2D_CAD"),
         ".glb": ("GLTF", "PART_DRAWING", "3D_MODEL"),
         ".gltf": ("GLTF", "PART_DRAWING", "3D_MODEL"),
@@ -56,7 +59,7 @@ class DocumentService:
         ext_lower = ext.lower()
 
         # 针对 CAD 实体图纸 (.exb, .dwg, .sldprt, .sldasm 等) 检查是否违规带版次命名
-        cad_formats = [".exb", ".dwg", ".dxf", ".sldprt", ".sldasm", ".slddrw", ".step", ".stp", ".glb", ".gltf"]
+        cad_formats = [".exb", ".dwg", ".dxf", ".sldprt", ".sldasm", ".slddrw", ".step", ".stp", ".x_t", ".x_b", ".stl", ".glb", ".gltf"]
         if ext_lower in cad_formats:
             illegal_patterns = [
                 r"[-_]rev[a-z0-9]+$",
@@ -84,7 +87,7 @@ class DocumentService:
             "suggested_doc_type": doc_type,
             "suggested_doc_code": base_name.upper().strip(),
             "is_cad": ext_lower in cls.CAD_EXT_MAP,
-            "is_previewable": ext_lower in [".pdf", ".png", ".jpg", ".jpeg", ".svg", ".glb", ".gltf"]
+            "is_previewable": ext_lower in [".pdf", ".png", ".jpg", ".jpeg", ".svg", ".glb", ".gltf", ".stl"]
         }
 
     @staticmethod

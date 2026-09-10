@@ -711,6 +711,8 @@ def download_file(
         media_type = "model/gltf-binary"
     elif safe_ext_lower == ".gltf":
         media_type = "model/gltf+json"
+    elif safe_ext_lower == ".stl":
+        media_type = "model/stl"
     elif safe_ext_lower in (".html", ".htm"):
         media_type = "text/html; charset=utf-8"
     elif safe_ext_lower == ".json":
@@ -729,7 +731,7 @@ def download_file(
     )
 
 
-@router.post("/{doc_id}/revisions/{rev_id}/companion-3d", summary="上传并绑定伴生 3D 轻量化模型 (.glb/.gltf)")
+@router.post("/{doc_id}/revisions/{rev_id}/companion-3d", summary="上传并绑定伴生 3D 轻量化模型 (.glb/.gltf/.stl)")
 async def upload_companion_3d_model(
     doc_id: int,
     rev_id: int,
@@ -755,8 +757,8 @@ async def upload_companion_3d_model(
     original_name = file.filename or "model.glb"
     _, ext = os.path.splitext(original_name)
     ext = ext.lower()
-    if ext not in [".glb", ".gltf"]:
-        raise PLMException(20010, "伴生 3D 轻量化模型格式不合规，仅支持 .glb 或 .gltf")
+    if ext not in [".glb", ".gltf", ".stl"]:
+        raise PLMException(20010, "伴生 3D 轻量化模型格式不合规，仅支持 .glb, .gltf 或 .stl")
 
     unique_name = f"3d_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:8]}{ext}"
     dest_path = os.path.join(UPLOAD_DIR, unique_name)

@@ -278,6 +278,7 @@ import { ElMessage } from 'element-plus'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 
 interface Props {
   modelValue: boolean
@@ -479,9 +480,11 @@ const loadTargetModel = () => {
   if (!modelRootGroup) return
   clearModelGroup()
 
-  // 如果传入了伴生 GLB 或有效模型 URL
+  // 如果传入了伴生 GLB/GLTF 或 STL 有效模型 URL
   if (props.modelUrl && (props.modelUrl.endsWith('.glb') || props.modelUrl.endsWith('.gltf'))) {
     loadGLBModel(props.modelUrl)
+  } else if (props.modelUrl && props.modelUrl.endsWith('.stl')) {
+    loadSTLModel(props.modelUrl)
   } else {
     // 自动加载仿真高压泵阀样机
     loadProceduralDemoModel()
@@ -572,6 +575,81 @@ const loadGLBModel = (url: string) => {
     },
     (err) => {
       console.warn('GLB 加载失败，启用高仿真试压机阀组仿真模型:', err)
+      loading.value = false
+      loadProceduralDemoModel()
+    }
+  )
+}
+
+// 加载外部 STL 模型 (SolidWorks 原生标配轻量网格格式)
+const loadSTLModel = (url: string) => {
+  loading.value = true
+  loadingMessage.value = '正在解析 SolidWorks 伴生 STL 模型...'
+  isProcedural.value = false
+  modelSource.value = url
+
+  const loader = new STLLoader()
+  loader.load(
+    url,
+    (geometry) => {
+      if (!modelRootGroup) return
+      geometry.computeVertexNormals()
+
+      const material = new THREE.MeshStandardMaterial({
+        color: 0x607d8b,
+        metalness: 0.65,
+        roughness: 0.35,
+        clippingPlanes: sectionEnabled.value && clippingPlane ? [clippingPlane] : []
+      })
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+
+      // 居中与比例自适应
+      geometry.computeBoundingBox()
+      const box = geometry.boundingBox || new THREE.Box3().setFromObject(mesh)
+      const size = box.getSize(new THREE.Vector3())
+      const center = box.getCenter(new THREE.Vector3())
+
+      mesh.position.x = -center.x
+      mesh.position.y = -center.y
+      mesh.position.z = -center.z
+
+      const maxDim = Math.max(size.x, size.y, size.z)
+      if (maxDim > 0) {
+        const scale = 60 / maxDim
+        modelRootGroup.scale.set(scale, scale, scale)
+      }
+
+      modelRootGroup.add(mesh)
+
+      const polyCount = geometry.attributes.position ? Math.floor(geometry.attributes.position.count / 3) : 0
+      const parsedParts: PartItem[] = [{
+        uuid: mesh.uuid,
+        name: props.docName || 'SolidWorks 实体零件 (STL)',
+        code: props.docCode || 'SW-PART-01',
+        color: '#607d8b',
+        visible: true,
+        mesh,
+        originalPos: mesh.position.clone(),
+        explodeDir: new THREE.Vector3(0, 1, 0),
+        materialType: 'CAD 金属实体网格',
+        polyCount: polyCount
+      }]
+
+      partsList.value = parsedParts
+      loading.value = false
+      ElMessage.success(`SolidWorks STL 伴生模型解析成功，面片数量: ${polyCount}`)
+      resetCamera()
+    },
+    (xhr) => {
+      if (xhr.total > 0) {
+        const pct = Math.round((xhr.loaded / xhr.total) * 100)
+        loadingMessage.value = `正在加载 STL 3D 模型 (${pct}%)...`
+      }
+    },
+    (err) => {
+      console.warn('STL 加载失败，启用高仿真试压机阀组仿真模型:', err)
       loading.value = false
       loadProceduralDemoModel()
     }

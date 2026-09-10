@@ -844,7 +844,7 @@
                 </el-icon>
                 <div class="el-upload__text">
                   拖拽 <em>CAD源文件</em> 到此处<br>
-                  <small style="color: #909399;">.exb, .dwg, .sldprt, .step</small>
+                  <small style="color: #909399;">.exb, .dwg, .sldprt, .step, .x_t, .stl</small>
                 </div>
               </el-upload>
               <div
@@ -1233,21 +1233,40 @@
         >
           <el-result
             icon="info"
-            title="CAD 专有图样需配套轻量化 PDF 预览"
-            :sub-title="`当前文件为 ${currentPreviewDoc?.cad_software || 'CAD'} 格式 [${currentPreviewDoc?.file_name}]。因绿盾加密与浏览器原生渲染限制，请在 CAD 软件中导出同名 PDF 补传，即可一键在此处免插件高清查图！`"
+            :title="is3DFormat(currentPreviewDoc?.file_ext) ? 'CAD 三维模型需配套轻量化 3D 或 PDF 查图' : 'CAD 专有图样需配套轻量化 PDF 预览'"
+            :sub-title="`当前文件为 ${currentPreviewDoc?.cad_software || 'CAD'} 格式 [${currentPreviewDoc?.file_name}]。因浏览器原生渲染限制，请在 CAD 软件中导出同名轻量化 3D 模型 (.glb/.stl) 或 PDF 补传，即可在此处免插件高清查图！`"
           >
             <template #extra>
-              <div style="display: flex; gap: 12px; justify-content: center;">
+              <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
                 <el-upload
+                  v-if="is3DFormat(currentPreviewDoc?.file_ext)"
                   action="/api/v1/documents/upload"
                   :headers="uploadHeaders"
                   :show-file-list="false"
                   :on-success="handleSupplementPreviewSuccess"
                 >
                   <el-button type="success">
-                    <el-icon><UploadFilled /></el-icon> 立即补传伴生 PDF 预览件
+                    <el-icon><Box /></el-icon> 补传伴生 3D 模型 (.glb/.stl)
                   </el-button>
                 </el-upload>
+                <el-upload
+                  action="/api/v1/documents/upload"
+                  :headers="uploadHeaders"
+                  :show-file-list="false"
+                  :on-success="handleSupplementPreviewSuccess"
+                >
+                  <el-button :type="is3DFormat(currentPreviewDoc?.file_ext) ? 'default' : 'success'">
+                    <el-icon><UploadFilled /></el-icon> 补传伴生 PDF 预览件
+                  </el-button>
+                </el-upload>
+                <el-button
+                  v-if="currentPreviewDoc?.companion_3d_url || is3DFormat(currentPreviewDoc?.file_ext)"
+                  type="warning"
+                  plain
+                  @click="openThreeDViewer(currentPreviewDoc)"
+                >
+                  <el-icon><Box /></el-icon> 打开 3D 数字视窗
+                </el-button>
                 <el-button
                   type="primary"
                   @click="handleDownload(currentPreviewDoc)"
@@ -2238,7 +2257,7 @@ import ThreeDViewerDialog from '@/components/ThreeDViewerDialog.vue'
 const is3DFormat = (ext?: string) => {
   if (!ext) return false
   const lower = ext.toLowerCase()
-  return ['.sldprt', '.sldasm', '.step', '.stp', '.glb', '.gltf'].includes(lower)
+  return ['.sldprt', '.sldasm', '.step', '.stp', '.x_t', '.x_b', '.stl', '.glb', '.gltf'].includes(lower)
 }
 
 const threeDDialogVisible = ref(false)
@@ -2251,8 +2270,9 @@ const openThreeDViewer = (row: any) => {
   threeDDocCode.value = row.doc_code || ''
   threeDDocName.value = row.doc_name || ''
   threeDFileExt.value = row.file_ext || ''
-  // 伴生 3D 模型优先，若主文件本身就是 GLB 也可以直接加载
-  threeDModelUrl.value = row.companion_3d_url || (row.file_ext === '.glb' || row.file_ext === '.gltf' ? row.file_path : '')
+  // 伴生 3D 模型优先，若主文件本身就是 GLB/GLTF/STL 也可以直接加载
+  const isDirectWeb3D = ['.glb', '.gltf', '.stl'].includes(row.file_ext)
+  threeDModelUrl.value = row.companion_3d_url || (isDirectWeb3D ? row.file_path : '')
   threeDDialogVisible.value = true
 }
 
@@ -2868,7 +2888,7 @@ const handleUploadSuccess = (res: any) => {
   if (data.file_ext === '.pdf' || data.preview_url) {
     formData.value.preview_url = data.preview_url || data.file_path
   }
-  if (data.file_ext === '.glb' || data.file_ext === '.gltf') {
+  if (data.file_ext === '.glb' || data.file_ext === '.gltf' || data.file_ext === '.stl') {
     formData.value.companion_3d_url = data.preview_url || data.file_path
   }
   ElMessage.success('图纸文件入库规范校验通过，上传就绪！')
@@ -2915,7 +2935,7 @@ const handleReviseUploadSuccess = (res: any) => {
   if (data.file_ext === '.pdf' || data.preview_url) {
     reviseForm.value.preview_url = data.preview_url || data.file_path
   }
-  if (data.file_ext === '.glb' || data.file_ext === '.gltf') {
+  if (data.file_ext === '.glb' || data.file_ext === '.gltf' || data.file_ext === '.stl') {
     reviseForm.value.companion_3d_url = data.preview_url || data.file_path
   }
   ElMessage.success('新版图纸文件规范校验通过')
@@ -2946,8 +2966,14 @@ const handleSupplementPreviewSuccess = async (res: any) => {
   const data = res?.data || res
   if (!currentPreviewDoc.value) return
   try {
-    const updatePayload: any = {
-      preview_url: data.file_path
+    const is3D = ['.glb', '.gltf', '.stl'].includes(data.file_ext)
+    const updatePayload: any = {}
+    if (is3D) {
+      updatePayload.companion_3d_url = data.preview_url || data.file_path
+      currentPreviewDoc.value.companion_3d_url = updatePayload.companion_3d_url
+    } else {
+      updatePayload.preview_url = data.file_path
+      currentPreviewDoc.value.preview_url = data.file_path
     }
     if (!currentPreviewDoc.value.file_path) {
       updatePayload.file_path = data.file_path
@@ -2956,12 +2982,11 @@ const handleSupplementPreviewSuccess = async (res: any) => {
       updatePayload.file_ext = data.file_ext
     }
     await api.put(`/documents/${currentPreviewDoc.value.id}`, updatePayload)
-    currentPreviewDoc.value.preview_url = data.file_path
     if (!currentPreviewDoc.value.file_path) {
       currentPreviewDoc.value.file_path = data.file_path
       currentPreviewDoc.value.file_name = data.file_name
     }
-    ElMessage.success('伴生 PDF 预览件补传成功，已自动加载！')
+    ElMessage.success(is3D ? '伴生 3D 模型补传成功！可直接点击“打开 3D 数字视窗”查看' : '伴生 PDF 预览件补传成功，已自动加载！')
     fetchDocuments()
   } catch (e: any) {
     ElMessage.error('更新预览件失败')
