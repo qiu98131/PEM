@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.core.response import PageResult
 
@@ -30,6 +30,15 @@ class DocumentRevisionBase(BaseModel):
     locked_by: Optional[str] = None
     locked_at: Optional[datetime] = None
     companion_3d_url: Optional[str] = None
+    distribute_depts: Optional[List[str]] = None
+    sign_records: Optional[Dict[str, Any]] = None
+
+    @field_validator("project_no", mode="before")
+    @classmethod
+    def normalize_project_no(cls, v):
+        if isinstance(v, str) and v.strip():
+            return v.strip().upper()
+        return v
 
 
 class DocumentRevisionCreate(DocumentRevisionBase):
@@ -80,6 +89,13 @@ class DocumentBase(BaseModel):
     security_level: Optional[str] = "INTERNAL"
     status: Optional[int] = 1
     notes: Optional[str] = None
+
+    @field_validator("project_no", mode="before")
+    @classmethod
+    def normalize_project_no(cls, v):
+        if isinstance(v, str) and v.strip():
+            return v.strip().upper()
+        return v
 
 
 class DocumentCreate(DocumentBase):
@@ -149,6 +165,14 @@ class DocumentReleaseRequest(BaseModel):
 
 class DocumentApprovalRequest(BaseModel):
     """发起图文档会签与发布审批流请求"""
+    reviewer_ids: Optional[List[int]] = None  # 会签审核人列表 (支持多人并行会签)
+    approver_id: Optional[int] = None         # 技术主管终审批准人 (单选)
+    notes: Optional[str] = None
+
+
+class DocumentDistributeRequest(BaseModel):
+    """图文档受控分发请求"""
+    distribute_depts: List[str]               # 受控发放部门/车间列表 (多选)
     notes: Optional[str] = None
 
 
@@ -164,6 +188,13 @@ class DocumentReactivateRequest(BaseModel):
     customer_name: Optional[str] = None
     notes: Optional[str] = "同类非标订货再次启用"
 
+    @field_validator("project_no", mode="before")
+    @classmethod
+    def normalize_project_no(cls, v):
+        if isinstance(v, str) and v.strip():
+            return v.strip().upper()
+        return v
+
 
 class DocumentPromoteRequest(BaseModel):
     """试制图纸验证合格申请转定型请求"""
@@ -173,13 +204,28 @@ class DocumentPromoteRequest(BaseModel):
 
 
 class DocumentCloneForProjectRequest(BaseModel):
-    """以已有临时图/定型图为基线，派生新项目的非标临时图"""
+    """以已有临时图/定型图为基线，派生新非标作业号的临时图"""
     target_project_id: Optional[int] = None
     target_project_no: str
     target_customer_name: Optional[str] = None
     new_doc_code: str
     new_doc_name: Optional[str] = None
     notes: Optional[str] = None
+
+    @field_validator("target_project_no", mode="before")
+    @classmethod
+    def normalize_target_project_no(cls, v):
+        if isinstance(v, str) and v.strip():
+            return v.strip().upper()
+        return v
+
+
+class DocumentCreateMaterialRequest(BaseModel):
+    """非标临时图纸进主物料成本建档请求"""
+    is_product: Optional[bool] = False         # True 为成台整机 (CP), False 为零部件 (LS)
+    is_blank: Optional[bool] = False           # 是否毛坯/坯料 (加 M 后缀)
+    unit_no: Optional[str] = None              # 台序编号，如 "02" 代表第2台产品 (-02)
+    custom_code: Optional[str] = None          # 自定义物料编码 (留空则自动按规则组装)
 
 
 class DocumentOut(DocumentBase):

@@ -279,6 +279,9 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
 
 interface Props {
   modelValue: boolean
@@ -475,18 +478,42 @@ const onWindowResize = () => {
   renderer.setSize(width, height)
 }
 
-// 2. 加载目标模型 (GLB 或 Fallback 到仿真样例)
+// 构造带鉴权 Token 的安全模型访问 URL
+const getAuthorizedUrl = (rawUrl: string) => {
+  if (!rawUrl) return ''
+  let url = rawUrl.trim()
+  // 如果是 /uploads/documents/xxx，转换为安全下载接口 /api/v1/documents/file/xxx
+  if (url.startsWith('/uploads/documents/')) {
+    const filename = url.split('/').pop()?.split('?')[0]
+    url = `/api/v1/documents/file/${filename}`
+  }
+  // 注入 token 参数，供后端 get_current_user_flexible 校验
+  const token = authStore.token || localStorage.getItem('token') || ''
+  if (token && !url.includes('token=')) {
+    const sep = url.includes('?') ? '&' : '?'
+    url = `${url}${sep}token=${encodeURIComponent(token)}&disposition=inline`
+  }
+  return url
+}
+
+// 2. 加载目标模型 (GLB / STL 或 Fallback 到仿真样例)
 const loadTargetModel = () => {
   if (!modelRootGroup) return
   clearModelGroup()
 
-  // 如果传入了伴生 GLB/GLTF 或 STL 有效模型 URL
-  if (props.modelUrl && (props.modelUrl.endsWith('.glb') || props.modelUrl.endsWith('.gltf'))) {
-    loadGLBModel(props.modelUrl)
-  } else if (props.modelUrl && props.modelUrl.endsWith('.stl')) {
-    loadSTLModel(props.modelUrl)
+  const rawUrl = props.modelUrl || ''
+  const cleanUrl = rawUrl.split('?')[0].toLowerCase()
+  const cleanExt = (props.fileExt || '').toLowerCase()
+
+  const isGlb = cleanUrl.endsWith('.glb') || cleanUrl.endsWith('.gltf') || cleanExt === '.glb' || cleanExt === '.gltf'
+  const isStl = cleanUrl.endsWith('.stl') || cleanExt === '.stl'
+
+  if (rawUrl && isGlb) {
+    loadGLBModel(getAuthorizedUrl(rawUrl))
+  } else if (rawUrl && isStl) {
+    loadSTLModel(getAuthorizedUrl(rawUrl))
   } else {
-    // 自动加载仿真高压泵阀样机
+    // 未上传任何 3D 伴生模型时自动加载工业仿真样机
     loadProceduralDemoModel()
   }
 }
@@ -497,6 +524,9 @@ const clearModelGroup = () => {
     const obj = modelRootGroup.children[0]
     modelRootGroup.remove(obj)
   }
+  modelRootGroup.position.set(0, 0, 0)
+  modelRootGroup.rotation.set(0, 0, 0)
+  modelRootGroup.scale.set(1, 1, 1)
   partsList.value = []
   selectedPartUuid.value = ''
   explodeProgress.value = 0
@@ -510,6 +540,13 @@ const loadGLBModel = (url: string) => {
   modelSource.value = url
 
   const loader = new GLTFLoader()
+  const token = authStore.token || localStorage.getItem('token')
+  if (token) {
+    loader.setRequestHeader({
+      Authorization: `Bearer ${token}`
+    })
+  }
+
   loader.load(
     url,
     (gltf) => {
@@ -574,8 +611,9 @@ const loadGLBModel = (url: string) => {
       }
     },
     (err) => {
-      console.warn('GLB 加载失败，启用高仿真试压机阀组仿真模型:', err)
+      console.error('GLB 加载失败:', err)
       loading.value = false
+      ElMessage.warning('实际 3D 模型加载失败，已切换至系统仿真样机演示')
       loadProceduralDemoModel()
     }
   )
@@ -584,36 +622,40 @@ const loadGLBModel = (url: string) => {
 // 加载外部 STL 模型 (SolidWorks 原生标配轻量网格格式)
 const loadSTLModel = (url: string) => {
   loading.value = true
-  loadingMessage.value = '正在解析 SolidWorks 伴生 STL 模型...'
+  loadingMessage.value = '正在解析 SolidWorks 伴生 STL 实体数模...'
   isProcedural.value = false
   modelSource.value = url
 
   const loader = new STLLoader()
+  const token = authStore.token || localStorage.getItem('token')
+  if (token) {
+    loader.setRequestHeader({
+      Authorization: `Bearer ${token}`
+    })
+  }
+
   loader.load(
     url,
     (geometry) => {
       if (!modelRootGroup) return
       geometry.computeVertexNormals()
+      geometry.center() // 顶点自动精确对齐居中
 
       const material = new THREE.MeshStandardMaterial({
-        color: 0x607d8b,
-        metalness: 0.65,
-        roughness: 0.35,
+        color: 0x78909c,
+        metalness: 0.6,
+        roughness: 0.4,
+        side: THREE.DoubleSide,
         clippingPlanes: sectionEnabled.value && clippingPlane ? [clippingPlane] : []
       })
       const mesh = new THREE.Mesh(geometry, material)
       mesh.castShadow = true
       mesh.receiveShadow = true
 
-      // 居中与比例自适应
+      // 自适应尺寸比例缩放
       geometry.computeBoundingBox()
       const box = geometry.boundingBox || new THREE.Box3().setFromObject(mesh)
       const size = box.getSize(new THREE.Vector3())
-      const center = box.getCenter(new THREE.Vector3())
-
-      mesh.position.x = -center.x
-      mesh.position.y = -center.y
-      mesh.position.z = -center.z
 
       const maxDim = Math.max(size.x, size.y, size.z)
       if (maxDim > 0) {
@@ -626,31 +668,37 @@ const loadSTLModel = (url: string) => {
       const polyCount = geometry.attributes.position ? Math.floor(geometry.attributes.position.count / 3) : 0
       const parsedParts: PartItem[] = [{
         uuid: mesh.uuid,
-        name: props.docName || 'SolidWorks 实体零件 (STL)',
+        name: props.docName || props.docCode || 'SolidWorks 实体零件 (STL)',
         code: props.docCode || 'SW-PART-01',
-        color: '#607d8b',
+        color: '#78909c',
         visible: true,
         mesh,
         originalPos: mesh.position.clone(),
         explodeDir: new THREE.Vector3(0, 1, 0),
-        materialType: 'CAD 金属实体网格',
+        materialType: 'SolidWorks 实体网格',
         polyCount: polyCount
       }]
 
       partsList.value = parsedParts
       loading.value = false
-      ElMessage.success(`SolidWorks STL 伴生模型解析成功，面片数量: ${polyCount}`)
+      ElMessage.success(`实际 3D 图纸 [${props.docCode || 'STL'}] 解析成功！三角形面片数: ${polyCount.toLocaleString()}`)
       resetCamera()
     },
     (xhr) => {
       if (xhr.total > 0) {
         const pct = Math.round((xhr.loaded / xhr.total) * 100)
-        loadingMessage.value = `正在加载 STL 3D 模型 (${pct}%)...`
+        const loadedMB = (xhr.loaded / (1024 * 1024)).toFixed(1)
+        const totalMB = (xhr.total / (1024 * 1024)).toFixed(1)
+        loadingMessage.value = `正在加载实际 STL 3D 模型 (${pct}%, ${loadedMB}MB / ${totalMB}MB)...`
+      } else if (xhr.loaded > 0) {
+        const loadedMB = (xhr.loaded / (1024 * 1024)).toFixed(1)
+        loadingMessage.value = `正在传输 STL 模型数据 (已传输 ${loadedMB}MB)...`
       }
     },
     (err) => {
-      console.warn('STL 加载失败，启用高仿真试压机阀组仿真模型:', err)
+      console.error('STL 加载失败:', err)
       loading.value = false
+      ElMessage.error(`实际 STL 3D 模型加载解析失败: ${err?.message || '网络或数据格式异常'}`)
       loadProceduralDemoModel()
     }
   )

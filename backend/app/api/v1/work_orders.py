@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import require_permission
+from app.core.deps import require_any_permission, require_permission
 from app.core.exceptions import MESException
 from app.core.response import success_response
 from app.models.user import User
@@ -36,7 +36,7 @@ def list_operations(
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("mes:order:view"))
+    current_user: User = Depends(require_any_permission("mes:order:view", "plm:routing:view"))
 ):
     query = db.query(Operation).filter(Operation.is_deleted == False)
     if keyword:
@@ -60,7 +60,7 @@ def list_operations(
 @router.get("/operations/options", summary="获取标准工序下拉选项")
 def get_operation_options(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("mes:order:view"))
+    current_user: User = Depends(require_any_permission("mes:order:view", "plm:routing:view"))
 ):
     ops = db.query(Operation).filter(Operation.is_deleted == False, Operation.status == 1).order_by(Operation.sort_order.asc()).all()
     return success_response(data=[
@@ -79,7 +79,7 @@ def get_operation_options(
 def create_operation(
     op_in: OperationCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("mes:order:create"))
+    current_user: User = Depends(require_any_permission("mes:order:create", "plm:routing:edit"))
 ):
     exists = db.query(Operation).filter(Operation.op_code == op_in.op_code.strip(), Operation.is_deleted == False).first()
     if exists:
@@ -107,7 +107,7 @@ def update_operation(
     op_id: int,
     op_in: OperationUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("mes:order:create"))
+    current_user: User = Depends(require_any_permission("mes:order:create", "plm:routing:edit"))
 ):
     op = db.query(Operation).filter(Operation.id == op_id, Operation.is_deleted == False).first()
     if not op:
@@ -138,7 +138,7 @@ def update_operation(
 def delete_operation(
     op_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("mes:order:create"))
+    current_user: User = Depends(require_any_permission("mes:order:create", "plm:routing:edit"))
 ):
     op = db.query(Operation).filter(Operation.id == op_id, Operation.is_deleted == False).first()
     if not op:

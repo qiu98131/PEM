@@ -110,3 +110,27 @@ def require_permission(permission_code: str):
         )
 
     return permission_checker
+
+
+def require_any_permission(*permission_codes: str):
+    """RBAC 权限点多选拦截器 (支持满足任一权限点即可放行，例如 PLM 工艺与 MES 生产均可管理工序库)"""
+    def permission_checker(
+        current_user: User = Depends(get_current_user),
+        db: Session = Depends(get_db)
+    ) -> User:
+        if current_user.role and current_user.role.upper() in ("ADMIN", "SUPERADMIN"):
+            return current_user
+
+        user_perms_data = permission_service.get_user_permissions(db, current_user.id)
+        user_permissions = set(user_perms_data.get("permissions", []))
+
+        if "*:*:*" in user_permissions or any(p in user_permissions for p in permission_codes):
+            return current_user
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"无操作权限：当前用户缺少以下任一权限点 [{', '.join(permission_codes)}]"
+        )
+
+    return permission_checker
+

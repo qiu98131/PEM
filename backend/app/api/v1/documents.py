@@ -30,6 +30,8 @@ from app.schemas.document import (
     DocumentCompareOut,
     DocumentCompareVersionItem,
     DocumentCreate,
+    DocumentCreateMaterialRequest,
+    DocumentDistributeRequest,
     DocumentPromoteRequest,
     DocumentReactivateRequest,
     DocumentReleaseRequest,
@@ -80,6 +82,8 @@ def _serialize_document(doc: Document) -> dict:
         "flow_instance_id": rev.flow_instance_id if rev else None,
         "change_order_no": rev.change_order_no if rev else None,
         "effective_date": rev.effective_date if rev else None,
+        "distribute_depts": rev.distribute_depts if rev else [],
+        "sign_records": rev.sign_records if rev else None,
         "is_locked": rev.is_locked if rev else False,
         "locked_by": rev.locked_by if rev else None,
         "locked_at": rev.locked_at if rev else None,
@@ -161,6 +165,53 @@ def get_document_options(
             "file_path": rev.file_path if rev else None,
         })
     return success_response(data=options)
+
+
+@router.get("/distribution-departments", summary="获取图纸受控发放目标部门与工段候选列表")
+def get_distribution_departments(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:view"))
+):
+    from app.models.dictionary import DictionaryData, DictionaryType
+    from app.models.organize import Organize
+
+    depts = db.query(Organize).filter(
+        Organize.is_deleted == False,
+        Organize.category.in_(["DEPARTMENT", "WORKSHOP"])
+    ).order_by(Organize.sort_order.asc(), Organize.id.asc()).all()
+
+    dept_list = []
+    for d in depts:
+        if d.name not in ["离职人员", "退休人员"]:
+            dept_list.append({
+                "id": d.id,
+                "name": d.name,
+                "code": d.code,
+                "category": d.category,
+                "manager_name": d.manager_name
+            })
+
+    # MES 标准工作中心工段
+    work_center_type = db.query(DictionaryType).filter(DictionaryType.code == "mes_work_center", DictionaryType.is_deleted == False).first()
+    wc_list = []
+    if work_center_type:
+        wcs = db.query(DictionaryData).filter(DictionaryData.type_id == work_center_type.id, DictionaryData.is_deleted == False).order_by(DictionaryData.sort_order.asc()).all()
+        wc_list = [w.label for w in wcs]
+
+    return success_response(data={
+        "departments": dept_list,
+        "work_centers": wc_list
+    })
+
+
+@router.get("/next-task-no", summary="获取最新非标作业号编号 (T/P+年份+三位流水)")
+def get_next_task_no(
+    is_part: bool = Query(False, description="是否为配件 (True: P前缀, False: T前缀)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:view"))
+):
+    task_no = DocumentService.generate_next_custom_task_no(db, is_part=is_part)
+    return success_response(data={"task_no": task_no, "is_part": is_part})
 
 
 @router.post("", summary="创建图文档对象主档 (自动初始化首版 Revision A)")
@@ -516,6 +567,25 @@ def clone_document_for_project(
     return success_response(data=_serialize_document(new_doc), msg="成功派生新项目临时图纸！")
 
 
+@router.post("/{doc_id}/create-material", summary="非标图纸进主物料档案库 (成本核算建档)")
+def create_material_for_custom_document(
+    doc_id: int,
+    req: DocumentCreateMaterialRequest = DocumentCreateMaterialRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    result = DocumentService.create_or_link_custom_material(
+        db,
+        doc_id=doc_id,
+        user=current_user,
+        is_product=req.is_product or False,
+        is_blank=req.is_blank or False,
+        unit_no=req.unit_no,
+        custom_code=req.custom_code
+    )
+    return success_response(data=result, msg=f"非标主物料 [{result['material_code']}] 建档与关联成功！")
+
+
 @router.post("/{doc_id}/revisions/{rev_id}/release", summary="发布图文档版本 (冻结锁定)")
 def release_document_revision(
     doc_id: int,
@@ -807,8 +877,17 @@ def submit_document_approval(
     if not rev:
         raise PLMException(20007, "指定的图文档版本未找到")
 
-    flow_res = DocumentService.submit_for_approval(db, doc, rev, current_user, req.notes)
-    return success_response(data=flow_res, msg=f"图文档版本 [Rev {rev.revision}] 审批流发起成功，当前处于工艺审查阶段")
+    flow_res = DocumentService.submit_for_approval(
+        db=db,
+        doc=doc,
+        rev=rev,
+        user=current_user,
+        notes=req.notes,
+        reviewer_ids=req.reviewer_ids,
+        approver_id=req.approver_id
+    )
+    return success_response(data=flow_res, msg=f"图文档版本 [Rev {rev.revision}] 审批流发起成功，当前处于工艺与设计多人会签阶段")
+
 
 
 @router.get("/{doc_id}/revisions/{rev_id}/approval-status", summary="查看图文档审批流流转状态并自动同步")
@@ -852,6 +931,25 @@ def approve_document_flow(
         user=current_user
     )
     return success_response(data=res, msg=res.get("msg", "审批操作执行成功"))
+
+
+@router.post("/{doc_id}/revisions/{rev_id}/distribute", summary="图纸受控发放至指定部门/车间并正式发布生效")
+def distribute_document_revision(
+    doc_id: int,
+    rev_id: int,
+    req: DocumentDistributeRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    res = DocumentService.distribute_document_revision(
+        db=db,
+        doc_id=doc_id,
+        rev_id=rev_id,
+        distribute_depts=req.distribute_depts,
+        user=current_user,
+        notes=req.notes
+    )
+    return success_response(data=res, msg=res.get("msg", "图纸受控发放成功"))
 
 
 @router.delete("/{doc_id}", summary="软删除图文档对象及其全部版本")

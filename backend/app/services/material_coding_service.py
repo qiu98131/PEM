@@ -266,10 +266,35 @@ def parse_and_validate_pump_model(raw_code: str) -> Tuple[bool, str, Dict[str, A
     clean = to_half_width(raw_code.strip().upper())
     meta: Dict[str, Any] = {}
 
-    # 1. 专机订单型号匹配
-    if re.match(r"^T\d{5}(?:-\d{2})?$", clean):
+    # 1. 专机/非标成台订单型号匹配：支持裸作业号 / 台序后缀 / 作业号-基准成台编号 / 台序后缀 (如 -02)
+    #    规则 V1.3：T/P + 5位流水，如 T26012, T26012-01, T26012-3DY400-60, T26012-3DY400-60-02, P26012-3DY400-60
+    m_order = re.match(r"^([TP]\d{5})(?:-(?P<tail>.+))?$", clean)
+    if m_order:
         meta["type"] = "CUSTOM_ORDER_MODEL"
-        meta["order_no"] = clean
+        meta["order_no"] = m_order.group(1)
+        tail = m_order.group("tail") or ""
+        if tail:
+            if re.match(r"^\d{2}$", tail):
+                meta["unit_no"] = tail
+                base_model = ""
+            elif "-" in tail and re.search(r"-\d{2}$", tail):
+                parts = tail.rsplit("-", 1)
+                if len(parts) == 2 and parts[1].isdigit() and len(parts[1]) == 2 and ("-" in parts[0] or "/" in parts[0] or "." in parts[0]):
+                    base_model = parts[0]
+                    meta["unit_no"] = parts[1]
+                else:
+                    base_model = tail
+            else:
+                base_model = tail
+
+            if base_model:
+                meta["base_model"] = base_model
+                if "/" in base_model:
+                    ok_base, msg_base, b_meta = parse_and_validate_pump_model(base_model)
+                    if not ok_base:
+                        return False, f"专机订单成品 [{raw_code}] 的基准型号核验失败：{msg_base}", meta
+                    meta["base_nominal_motor_power_kw"] = b_meta.get("nominal_motor_power_kw")
+                    meta["base_hydraulic_power_kw"] = b_meta.get("hydraulic_power_kw")
         return True, "", meta
 
     # 2. 标准往复泵型号匹配: (系列前缀)(功率数字)-(流量)/(压力)
@@ -381,6 +406,14 @@ def validate_item_code(db: Session, code: str, category: str) -> Tuple[bool, str
     # 规则 4.1(4)：自制件 = {所属部件代号}-{零件序号}[M]
     #   坯料在零件编码后增加 M，如 JT75.1-1M (机身75的毛坯/铸件)，M 前编码即所属零件代号。
     elif category == MaterialCategory.LJ.value:
+        m_custom = re.match(r"^([TP]\d{5})-(.+)$", raw)
+        if m_custom:
+            is_blank = bool(re.search(r"\dM$", m_custom.group(2)))
+            meta["type"] = "BLANK_STOCK" if is_blank else "CUSTOM_SELF_MADE"
+            meta["order_no"] = m_custom.group(1)
+            meta["base_part_code"] = m_custom.group(2)[:-1] if is_blank else m_custom.group(2)
+            return True, "", meta
+
         blank_m = re.match(r"^([A-Z0-9]+(?:\.[0-9]+)*-[0-9]+)M$", raw)
         if blank_m:
             meta["type"] = "BLANK_STOCK"
@@ -420,6 +453,39 @@ def validate_item_code(db: Session, code: str, category: str) -> Tuple[bool, str
             ), meta
         return True, "", meta
 
+    # 7. 非标临时件校验 (LS) —— 订单/非标作业专用零部件为成本核算建档
+    #   结构: {作业号T/P+5位}-{原始代号}[M]，末尾 M 表示毛坯 (规则 4.5 增补)
+    #   原始代号部分须本身为合法部件(JT75.1)、零件(JT75.1-1)或产品/总成。
+    elif category == MaterialCategory.LS.value:
+        m = re.match(r"^([TP]\d{5})-(.+)$", raw)
+        if not m:
+            return False, (
+                f"非标临时件(LS)编码 [{raw}] 须采用 '非标作业号-原始代号' 结构 "
+                f"(如 T26012-JT75.1-1，毛坯在末尾加 M 如 T26012-JT75.1-1M，配件如 P26012-JT75.1-1)"
+            ), meta
+        order_no, inner = m.group(1), m.group(2)
+        meta["order_no"] = order_no
+        # 封堵把系列总图/典型结构 (*.0) 借临时件名义建档
+        if re.match(r"^[A-Z0-9]+\.0(?:-[A-Z0-9.]+)?$", inner):
+            return False, (
+                f"非标临时件编码 [{raw}] 的原始代号 [{inner}] 为系列总图/典型结构标识，"
+                f"归图文档与 BOM 模板体系，禁止建档为物料！"
+            ), meta
+        is_blank = bool(re.search(r"\dM$", inner))
+        core = inner[:-1] if is_blank else inner
+        part_ok = re.match(r"^[A-Z0-9]+(?:\.[0-9]+)+-[0-9]+[A-Za-z0-9]*$", core)
+        asm_ok = re.match(r"^[A-Z0-9]+(?:\.[0-9]+)+$", core)
+        model_ok = re.match(r"^[A-Z0-9]+-[A-Z0-9.\/]+$", core)
+        single_part_ok = re.match(r"^[A-Z0-9.\-_]+$", core)
+        if not (part_ok or asm_ok or model_ok or single_part_ok):
+            return False, (
+                f"非标临时件编码 [{raw}] 的原始代号部分 [{core}] 非法："
+                f"应为合法部件代号 (如 JT75.1) 或零件代号 (如 JT75.1-1)"
+            ), meta
+        meta["type"] = "BLANK_STOCK" if is_blank else "TEMPORARY_PART"
+        meta["base_part_code"] = core
+        return True, "", meta
+
     return True, "", meta
 
 
@@ -455,3 +521,7 @@ def format_standard_part_code(std_no: str, spec: str, grade_or_material: str) ->
     clean_spec = to_half_width(spec.strip()).replace(" ", "").upper()
     clean_suffix = to_half_width(grade_or_material.strip()).replace(" ", "").upper()
     return f"{clean_std}-{clean_spec}-{clean_suffix}"
+
+
+# 别名兼容
+validate_material_code = validate_item_code

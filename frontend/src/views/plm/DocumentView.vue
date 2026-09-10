@@ -84,13 +84,13 @@
         </el-form-item>
         <el-form-item
           v-if="currentStageTab === 'TEMPORARY' || currentStageTab === 'ALL'"
-          label="项目合同号"
+          label="非标作业号"
         >
           <el-input
             v-model="searchForm.project_no"
-            placeholder="关联合同/项目号"
+            placeholder="如: T26012 或 P26012"
             clearable
-            style="width: 160px;"
+            style="width: 170px;"
             @keyup.enter="fetchDocuments"
           />
         </el-form-item>
@@ -270,14 +270,23 @@
           </template>
         </el-table-column>
         <el-table-column
-          label="项目合同 / 客户"
-          min-width="150"
+          label="非标作业号 / 客户"
+          min-width="160"
           show-overflow-tooltip
         >
           <template #default="{ row }">
             <div v-if="row.project_no || row.customer_name">
               <div style="font-weight: 600; color: #303133;">
-                {{ row.project_no || '-' }}
+                <el-tag
+                  v-if="row.project_no"
+                  size="small"
+                  type="warning"
+                  effect="plain"
+                  style="font-family: monospace; font-weight: 700; margin-bottom: 2px;"
+                >
+                  {{ row.project_no }}
+                </el-tag>
+                <span v-else>-</span>
               </div>
               <div style="font-size: 12px; color: #909399;">
                 {{ row.customer_name || '非标定制' }}
@@ -431,7 +440,7 @@
         </el-table-column>
         <el-table-column
           label="操作"
-          width="440"
+          width="495"
           align="center"
           fixed="right"
         >
@@ -488,6 +497,15 @@
               >
                 <el-icon><DocumentCopy /></el-icon> 派生
               </el-button>
+              <el-button
+                link
+                type="warning"
+                size="small"
+                title="非标作业成本核算：将此图纸零部件或成台进主物料档案库建档"
+                @click="openCreateMaterialDialog(row)"
+              >
+                <el-icon><Tickets /></el-icon> 进主物料
+              </el-button>
             </template>
 
             <!-- 试制图纸专属：申请转定型 -->
@@ -535,6 +553,28 @@
               @click="openReviseDialog(row)"
             >
               <el-icon><DocumentCopy /></el-icon> 改版
+            </el-button>
+
+            <!-- 受控发放 (已发布状态) -->
+            <el-button
+              v-if="row.lifecycle_state === 'RELEASED'"
+              link
+              type="success"
+              size="small"
+              @click="openDistributeDialog(row)"
+            >
+              <el-icon><Share /></el-icon> 发放
+            </el-button>
+
+            <!-- 审批流与流转历程 (已发布状态) -->
+            <el-button
+              v-if="row.lifecycle_state === 'RELEASED'"
+              link
+              type="primary"
+              size="small"
+              @click="openApprovalDialog(row)"
+            >
+              <el-icon><Tickets /></el-icon> 流程
             </el-button>
 
             <!-- 版本链流水 -->
@@ -724,20 +764,43 @@
           </el-col>
         </el-row>
 
-        <!-- 临时非标图专属关联项目信息 -->
+        <!-- 临时非标图专属关联非标作业号与客户信息 -->
         <el-row
           v-if="formData.drawing_stage === 'TEMPORARY'"
           :gutter="16"
         >
           <el-col :span="12">
             <el-form-item
-              label="关联合同/项目"
+              label="非标作业号"
               prop="project_no"
             >
               <el-input
                 v-model="formData.project_no"
-                placeholder="如: PRJ-2026-HT01"
-              />
+                placeholder="如: T26012(整机) 或 P26012(配件)"
+                clearable
+                @input="formData.project_no = (formData.project_no || '').toUpperCase()"
+              >
+                <template #append>
+                  <el-dropdown @command="handleQuickGenProjectNo">
+                    <el-button type="primary">
+                      生成 <el-icon><ArrowDown /></el-icon>
+                    </el-button>
+                    <template #dropdown>
+                      <el-dropdown-menu>
+                        <el-dropdown-item command="MACHINE">
+                          特殊整机 (T26...)
+                        </el-dropdown-item>
+                        <el-dropdown-item command="PART">
+                          特殊配件 (P26...)
+                        </el-dropdown-item>
+                      </el-dropdown-menu>
+                    </template>
+                  </el-dropdown>
+                </template>
+              </el-input>
+              <div style="font-size: 11px; color: #909399; margin-top: 2px;">
+                规则：(T|P) + 年份 + 三位流水（T-整机，P-配件，如 T26012、P26012）
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -931,6 +994,148 @@
       </template>
     </el-dialog>
 
+    <!-- 图纸受控发放向导弹窗 -->
+    <el-dialog
+      v-model="distributeDialogVisible"
+      :title="`图纸受控发放 — [${currentDistributeDoc?.doc_code}] ${currentDistributeDoc?.doc_name} (Rev ${currentDistributeDoc?.revision})`"
+      width="680px"
+      destroy-on-close
+    >
+      <div v-loading="distributeLoading">
+        <el-alert
+          title="受控发放规则：图纸经会签与技术主管批准发布后，由发起人勾选受控发放的目标生产车间与质保职能部门。确认后将固化受控印章编号并向各部门负责人推送钉钉协同待办/通知，严禁非受控外发或使用作废旧版！"
+          type="success"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 16px;"
+        />
+
+        <!-- 签审完成链条看板卡片 -->
+        <el-card
+          shadow="never"
+          style="margin-bottom: 16px; background: #fbfdff; border: 1px solid #e4e7ed;"
+        >
+          <div style="font-weight: 600; font-size: 14px; margin-bottom: 10px; color: #303133; display: flex; justify-content: space-between;">
+            <span><el-icon><Tickets /></el-icon> 签审归档快照</span>
+            <el-tag
+              type="danger"
+              effect="plain"
+              size="small"
+            >
+              受控编号: {{ currentDistributeDoc?.sign_records?.stamp?.stamp_no || ('CTRL-' + currentDistributeDoc?.doc_code) }}
+            </el-tag>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; font-size: 13px;">
+            <div>
+              <span style="color: #909399;">编制人员：</span>
+              <strong>{{ currentDistributeDoc?.sign_records?.designer?.name || currentDistributeDoc?.created_by || '设计员' }}</strong>
+            </div>
+            <div>
+              <span style="color: #909399;">会签审查：</span>
+              <strong>{{ (currentDistributeDoc?.sign_records?.reviewers || []).map((r: any) => r.name).join('、') || '工艺会签组' }}</strong>
+            </div>
+            <div>
+              <span style="color: #909399;">终审批准：</span>
+              <strong>{{ currentDistributeDoc?.sign_records?.approver?.name || '技术主管' }}</strong>
+            </div>
+          </div>
+        </el-card>
+
+        <el-form label-width="120px">
+          <el-form-item
+            label="受控发放部门"
+            required
+          >
+            <div style="width: 100%;">
+              <div style="margin-bottom: 8px; display: flex; gap: 8px;">
+                <el-button
+                  size="small"
+                  type="primary"
+                  plain
+                  @click="selectAllWorkshops"
+                >
+                  全选生产车间
+                </el-button>
+                <el-button
+                  size="small"
+                  type="success"
+                  plain
+                  @click="selectAllQualityAndDepts"
+                >
+                  全选质保与职能
+                </el-button>
+                <el-button
+                  size="small"
+                  @click="clearDistributeDepts"
+                >
+                  清空
+                </el-button>
+              </div>
+
+              <!-- 分组复选框 -->
+              <el-checkbox-group
+                v-model="distributeDepts"
+                style="display: flex; flex-wrap: wrap; gap: 12px 16px;"
+              >
+                <el-checkbox
+                  v-for="dept in departmentOptions"
+                  :key="dept.id || dept.name"
+                  :label="dept.name"
+                >
+                  <span style="font-weight: 500;">{{ dept.name }}</span>
+                  <small
+                    v-if="dept.manager_name"
+                    style="color: #909399; margin-left: 4px;"
+                  >({{ dept.manager_name }})</small>
+                </el-checkbox>
+              </el-checkbox-group>
+
+              <div
+                v-if="!distributeDepts.length"
+                style="color: #f56c6c; font-size: 12px; margin-top: 6px;"
+              >
+                * 请至少勾选一个图纸受控发放目标部门
+              </div>
+            </div>
+          </el-form-item>
+
+          <el-form-item label="受控通知附言">
+            <el-input
+              v-model="distributeNotes"
+              type="textarea"
+              :rows="2"
+              placeholder="填写给各车间负责人的工程受控图纸下发说明（选填）"
+            />
+          </el-form-item>
+
+          <el-form-item label="协同推送渠道">
+            <div style="display: flex; align-items: center; gap: 16px;">
+              <el-tag type="primary">
+                <el-icon><Bell /></el-icon> 钉钉工作通知 (ActionCard 深层直达)
+              </el-tag>
+              <el-tag type="success">
+                <el-icon><Tickets /></el-icon> 制造中心受控台账登记
+              </el-tag>
+            </div>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <template #footer>
+        <el-button @click="distributeDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="distributing"
+          :disabled="!distributeDepts.length"
+          @click="submitDistribute"
+        >
+          确认受控发放并推送通知
+        </el-button>
+      </template>
+    </el-dialog>
+
     <!-- 图文档在线查图看板弹窗 -->
     <el-dialog
       v-model="previewDialogVisible"
@@ -951,6 +1156,22 @@
             style="margin-left: 6px;"
           >
             {{ getStateName(currentPreviewDoc?.lifecycle_state) }}
+          </el-tag>
+          <el-tag
+            v-if="currentPreviewDoc?.project_no"
+            type="warning"
+            effect="plain"
+            style="margin-left: 8px; font-weight: 700; font-family: monospace;"
+          >
+            非标作业号: {{ currentPreviewDoc.project_no }}
+          </el-tag>
+          <el-tag
+            v-if="currentPreviewDoc?.customer_name"
+            type="info"
+            effect="plain"
+            style="margin-left: 6px;"
+          >
+            客户: {{ currentPreviewDoc.customer_name }}
           </el-tag>
           <el-tag
             v-if="currentPreviewDoc?.change_order_no"
@@ -1030,6 +1251,50 @@
             @click="handleDownload(currentPreviewDoc)"
           >
             <el-icon><Download /></el-icon> 下载源文件
+          </el-button>
+
+          <!-- 受控红章开关 (已发布或有受控快照) -->
+          <el-button
+            v-if="currentPreviewDoc?.lifecycle_state === 'RELEASED' || currentPreviewDoc?.sign_records"
+            size="small"
+            :type="showStamp ? 'danger' : 'default'"
+            plain
+            @click="showStamp = !showStamp"
+          >
+            <el-icon><CircleCheck /></el-icon> {{ showStamp ? '隐藏受控章' : '显示受控章' }}
+          </el-button>
+
+          <!-- 会签签署栏开关 -->
+          <el-button
+            v-if="currentPreviewDoc?.lifecycle_state === 'RELEASED' || currentPreviewDoc?.sign_records"
+            size="small"
+            :type="showSignBlock ? 'primary' : 'default'"
+            plain
+            @click="showSignBlock = !showSignBlock"
+          >
+            <el-icon><Tickets /></el-icon> {{ showSignBlock ? '隐藏签署栏' : '查看签署栏' }}
+          </el-button>
+
+          <!-- 受控分发设置 -->
+          <el-button
+            v-if="currentPreviewDoc?.lifecycle_state === 'RELEASED'"
+            size="small"
+            type="success"
+            plain
+            @click="openDistributeDialog(currentPreviewDoc)"
+          >
+            <el-icon><Share /></el-icon> 受控分发
+          </el-button>
+
+          <!-- 查看完整审批流转历程 -->
+          <el-button
+            v-if="currentPreviewDoc?.flow_instance_id || currentPreviewDoc?.lifecycle_state !== 'DRAFT'"
+            size="small"
+            type="primary"
+            plain
+            @click="openApprovalDialog(currentPreviewDoc)"
+          >
+            <el-icon><Tickets /></el-icon> 审批流历程
           </el-button>
 
           <!-- 审图标注模式开关 -->
@@ -1277,17 +1542,268 @@
             </template>
           </el-result>
         </div>
+
+        <!-- 4. 高保真红色双圈工程受控章 (仅在已发布或含受控快照时显现) -->
+        <div
+          v-if="showStamp && (currentPreviewDoc?.lifecycle_state === 'RELEASED' || currentPreviewDoc?.sign_records)"
+          class="controlled-stamp-overlay"
+        >
+          <svg
+            width="220"
+            height="150"
+            viewBox="0 0 220 150"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <!-- 红色外椭圆/圆环 -->
+            <ellipse
+              cx="110"
+              cy="75"
+              rx="104"
+              ry="70"
+              fill="rgba(255, 255, 255, 0.05)"
+              stroke="#cf1322"
+              stroke-width="3"
+              opacity="0.88"
+            />
+            <!-- 红色内虚线椭圆/圆环 -->
+            <ellipse
+              cx="110"
+              cy="75"
+              rx="97"
+              ry="63"
+              fill="none"
+              stroke="#cf1322"
+              stroke-width="1.5"
+              stroke-dasharray="6,2"
+              opacity="0.88"
+            />
+
+            <!-- 顶部公司名 -->
+            <text
+              x="110"
+              y="33"
+              text-anchor="middle"
+              fill="#cf1322"
+              font-size="13"
+              font-weight="900"
+              letter-spacing="2"
+            >
+              四川杰特机器有限公司
+            </text>
+
+            <!-- 中心受控方框与字样 -->
+            <rect
+              x="36"
+              y="43"
+              width="148"
+              height="25"
+              rx="3"
+              fill="none"
+              stroke="#cf1322"
+              stroke-width="1.8"
+            />
+            <text
+              x="110"
+              y="61"
+              text-anchor="middle"
+              fill="#cf1322"
+              font-size="15"
+              font-weight="900"
+              letter-spacing="4"
+            >
+              ★ 受控图纸 ★
+            </text>
+
+            <!-- 下部图号与受控编号 -->
+            <text
+              x="110"
+              y="83"
+              text-anchor="middle"
+              fill="#cf1322"
+              font-size="11"
+              font-weight="bold"
+            >
+              图号: {{ currentPreviewDoc?.doc_code }} (Rev {{ currentPreviewDoc?.revision }})
+            </text>
+            <text
+              x="110"
+              y="98"
+              text-anchor="middle"
+              fill="#cf1322"
+              font-size="10"
+              font-weight="600"
+            >
+              受控号: {{ currentPreviewDoc?.sign_records?.stamp?.stamp_no || ('CTRL-' + currentPreviewDoc?.doc_code) }}
+            </text>
+
+            <!-- 底部发行部门与受控日期 -->
+            <text
+              x="110"
+              y="114"
+              text-anchor="middle"
+              fill="#cf1322"
+              font-size="9.5"
+              font-weight="600"
+              letter-spacing="1"
+            >
+              技术中心 · {{ currentPreviewDoc?.sign_records?.stamp?.controlled_date || formatTime(currentPreviewDoc?.effective_date || currentPreviewDoc?.created_at).substring(0, 10) }}
+            </text>
+          </svg>
+        </div>
+
+        <!-- 5. 电子会签签署栏与受控分发凭证 (GB/T 10609) -->
+        <div
+          v-if="showSignBlock && (currentPreviewDoc?.lifecycle_state === 'RELEASED' || currentPreviewDoc?.sign_records)"
+          :class="['sign-block-overlay', { 'is-collapsed': isSignBlockCollapsed }]"
+        >
+          <div class="sign-block-header">
+            <div class="sign-title">
+              <el-icon><Tickets /></el-icon>
+              <span>工程图样电子会签签署栏 (GB/T 10609)</span>
+            </div>
+            <div class="sign-actions">
+              <el-tag
+                size="small"
+                type="danger"
+                effect="plain"
+              >
+                {{ currentPreviewDoc?.sign_records?.stamp?.stamp_no || '受控归档' }}
+              </el-tag>
+              <el-button
+                link
+                size="small"
+                type="success"
+                style="margin-left: 6px;"
+                @click="openApprovalDialog(currentPreviewDoc)"
+              >
+                查看审批历程
+              </el-button>
+              <el-button
+                link
+                size="small"
+                type="primary"
+                @click="isSignBlockCollapsed = !isSignBlockCollapsed"
+              >
+                {{ isSignBlockCollapsed ? '展开签署栏' : '折叠' }}
+              </el-button>
+            </div>
+          </div>
+
+          <div
+            v-show="!isSignBlockCollapsed"
+            class="sign-block-body"
+          >
+            <table class="sign-table">
+              <tbody>
+                <tr>
+                  <td class="st-label">
+                    编制人员
+                  </td>
+                  <td class="st-val">
+                    <strong>{{ currentPreviewDoc?.sign_records?.designer?.name || currentPreviewDoc?.created_by || '设计员' }}</strong>
+                    <small class="st-time">{{ currentPreviewDoc?.sign_records?.designer?.date?.substring(0, 10) || '-' }}</small>
+                  </td>
+                  <td class="st-label">
+                    终审批准
+                  </td>
+                  <td class="st-val">
+                    <strong style="color: #67c23a;">{{ currentPreviewDoc?.sign_records?.approver?.name || '技术主管' }}</strong>
+                    <small class="st-time">{{ currentPreviewDoc?.sign_records?.approver?.date?.substring(0, 10) || '-' }}</small>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="st-label">
+                    会签审查
+                  </td>
+                  <td
+                    colspan="3"
+                    class="st-val"
+                  >
+                    <div class="reviewers-list">
+                      <span
+                        v-for="(revItem, idx) in (currentPreviewDoc?.sign_records?.reviewers || [{ name: '工艺会签组', comment: '会签审查合格', date: '' }])"
+                        :key="idx"
+                        class="reviewer-item"
+                      >
+                        <el-icon color="#67c23a"><CircleCheck /></el-icon>
+                        <strong style="margin-left: 2px;">{{ revItem.name }}</strong>
+                        <small style="color: #909399; margin-left: 2px;">({{ revItem.comment || '同意' }})</small>
+                        <small
+                          v-if="revItem.date"
+                          class="st-time"
+                        >{{ revItem.date.substring(0, 10) }}</small>
+                        <span
+                          v-if="idx < (currentPreviewDoc?.sign_records?.reviewers?.length || 1) - 1"
+                          style="color: #c0c4cc; margin: 0 4px;"
+                        >|</span>
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+                <tr>
+                  <td class="st-label">
+                    受控发放
+                  </td>
+                  <td
+                    colspan="3"
+                    class="st-val"
+                  >
+                    <div class="distribute-depts-tags">
+                      <el-tag
+                        v-for="d in (currentPreviewDoc?.sign_records?.distribute?.departments || currentPreviewDoc?.distribute_depts || ['下料车间', '金工车间', '总装车间', '质保部'])"
+                        :key="d"
+                        size="small"
+                        type="success"
+                        effect="light"
+                        style="margin-right: 4px; margin-bottom: 2px;"
+                      >
+                        {{ d }}
+                      </el-tag>
+                      <small style="color: #909399; margin-left: 6px;">
+                        发放人: {{ currentPreviewDoc?.sign_records?.distribute?.distributor || currentPreviewDoc?.sign_records?.distribute?.name || currentPreviewDoc?.created_by || '-' }}
+                      </small>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </el-dialog>
 
     <!-- 工作流会签审批弹窗 -->
     <el-dialog
       v-model="approvalDialogVisible"
-      :title="`图文档会签审批 — [${currentApprovalDoc?.doc_code}] ${currentApprovalDoc?.doc_name} (Rev ${currentApprovalDoc?.revision})`"
-      width="640px"
+      :title="currentApprovalDoc?.lifecycle_state === 'RELEASED'
+        ? `图文档审批历程与流转记录 — [${currentApprovalDoc?.doc_code}] ${currentApprovalDoc?.doc_name} (Rev ${currentApprovalDoc?.revision})`
+        : `图文档会签审批 — [${currentApprovalDoc?.doc_code}] ${currentApprovalDoc?.doc_name} (Rev ${currentApprovalDoc?.revision})`"
+      width="680px"
       destroy-on-close
     >
       <div v-loading="approvalLoading">
+        <!-- 快捷查图看板入口与图样基础信息 -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; background: #f8f9fb; padding: 10px 14px; border-radius: 6px; border: 1px solid #ebeef5;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <el-tag
+              size="small"
+              :type="currentApprovalDoc?.lifecycle_state === 'IN_REVIEW' ? 'warning' : (currentApprovalDoc?.lifecycle_state === 'RELEASED' ? 'success' : 'info')"
+            >
+              {{ currentApprovalDoc?.lifecycle_state === 'IN_REVIEW' ? '会签审批中' : (currentApprovalDoc?.lifecycle_state === 'RELEASED' ? '已发布生效' : currentApprovalDoc?.lifecycle_state) }}
+            </el-tag>
+            <span style="font-weight: 600; color: #303133; font-size: 14px;">{{ currentApprovalDoc?.doc_code }}</span>
+            <span style="color: #606266; font-size: 13px;">{{ currentApprovalDoc?.doc_name }}</span>
+          </div>
+          <el-button
+            type="primary"
+            link
+            :icon="View"
+            @click="openPreviewDialog(currentApprovalDoc)"
+          >
+            在线审查图纸 / 查看受控签署
+          </el-button>
+        </div>
+
         <el-alert
           v-if="currentApprovalDoc?.lifecycle_state === 'DRAFT'"
           title="发起审批后，图纸将进入《PLM 图文档会签与发布审批流》（工艺与标准化审查 → 技术部主管批准），审核通过后自动发布生效并锁定。"
@@ -1298,26 +1814,119 @@
         />
 
         <div v-if="currentApprovalDoc?.lifecycle_state === 'DRAFT'">
-          <el-form label-width="100px">
-            <el-form-item label="送审说明">
+          <el-form label-width="110px">
+            <el-form-item label="会签审查人员">
+              <el-select
+                v-model="approvalReviewerIds"
+                multiple
+                filterable
+                collapse-tags
+                collapse-tags-tooltip
+                placeholder="请选择工艺与标准化会签人员（可多选，并行会签）"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="u in candidateUsers"
+                  :key="u.id"
+                  :label="`${u.name} (${u.role_name || u.dept_name || '工程师'})`"
+                  :value="u.id"
+                />
+              </el-select>
+              <div style="font-size: 12px; color: #909399; margin-top: 4px;">
+                💡 选定多人时将同时派发钉钉待办，需全员签署通过后才流转终审；若未选择则默认由工艺标准化角色代办。
+              </div>
+            </el-form-item>
+
+            <el-form-item label="技术部终审人">
+              <el-select
+                v-model="approvalApproverId"
+                filterable
+                clearable
+                placeholder="请选择技术部主管/总工终审批准人（选填）"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="u in candidateUsers"
+                  :key="u.id"
+                  :label="`${u.name} (${u.role_name || u.dept_name || '技术主管'})`"
+                  :value="u.id"
+                />
+              </el-select>
+            </el-form-item>
+
+            <el-form-item label="送审设计说明">
               <el-input
                 v-model="approvalSubmitNotes"
                 type="textarea"
                 rows="3"
-                placeholder="填写本次图纸设计或改版送审说明，提请工艺与主管会签"
+                placeholder="填写本次图纸设计编制说明或改版要点，提请工艺与主管会签"
               />
             </el-form-item>
           </el-form>
         </div>
 
-        <div v-else-if="currentApprovalDoc?.lifecycle_state === 'IN_REVIEW'">
+        <div v-else-if="currentApprovalDoc?.lifecycle_state === 'IN_REVIEW' || currentApprovalDoc?.lifecycle_state === 'RELEASED'">
+          <!-- 归档/发放状态卡片 (已发布状态专属) -->
+          <div
+            v-if="currentApprovalDoc?.lifecycle_state === 'RELEASED'"
+            style="margin-bottom: 16px;"
+          >
+            <el-alert
+              :title="approvalStatusData?.can_distribute ? '本图纸已通过技术部主管终审批准！当前待发起人执行车间受控发放。' : '本图纸已完成工艺会签、主管终审与车间受控发放，全流程归档生效！'"
+              :type="approvalStatusData?.can_distribute ? 'warning' : 'success'"
+              show-icon
+              :closable="false"
+            />
+            <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; background: #fafafa; padding: 10px 14px; border-radius: 6px; border: 1px solid #ebeef5; font-size: 13px;">
+              <div>
+                <span style="color: #909399;">受控编号：</span>
+                <el-tag
+                  size="small"
+                  type="danger"
+                  effect="plain"
+                  style="font-weight: 700;"
+                >
+                  {{ currentApprovalDoc?.sign_records?.stamp?.stamp_no || approvalStatusData?.sign_records?.stamp?.stamp_no || ('CTRL-' + currentApprovalDoc?.doc_code) }}
+                </el-tag>
+              </div>
+              <div>
+                <span style="color: #909399;">生效时间：</span>
+                <strong>{{ formatTime(currentApprovalDoc?.effective_date || approvalStatusData?.instance?.end_time) }}</strong>
+              </div>
+              <div>
+                <span style="color: #909399;">受控发放车间：</span>
+                <el-tag
+                  v-for="d in (currentApprovalDoc?.distribute_depts || approvalStatusData?.distribute_depts || [])"
+                  :key="d"
+                  size="small"
+                  type="success"
+                  style="margin-right: 4px;"
+                >
+                  {{ d }}
+                </el-tag>
+                <span
+                  v-if="!(currentApprovalDoc?.distribute_depts?.length || approvalStatusData?.distribute_depts?.length)"
+                  style="color: #e6a23c;"
+                >待发放</span>
+              </div>
+            </div>
+          </div>
+
           <div class="workflow-steps-box">
-            <div style="font-weight: 600; margin-bottom: 14px; color: #303133;">
-              当前审批进度：{{ approvalStatusData?.instance?.current_node_name || '流转中' }}
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+              <span style="font-weight: 600; color: #303133;">
+                {{ currentApprovalDoc?.lifecycle_state === 'RELEASED' ? '全流程审批流转时序记录' : '当前审批流转进度' }}
+              </span>
+              <el-tag
+                size="small"
+                :type="approvalStatusData?.instance?.status === 'PASSED' ? 'success' : (approvalStatusData?.instance?.status === 'REJECTED' ? 'danger' : 'warning')"
+              >
+                {{ approvalStatusData?.instance?.status === 'PASSED' ? '流程已归档生效' : (approvalStatusData?.instance?.status === 'REJECTED' ? '流程已驳回' : (approvalStatusData?.instance?.current_node_name || '流转中')) }}
+              </el-tag>
             </div>
             <el-timeline>
               <el-timeline-item
-                timestamp="发起送审"
+                timestamp="发起编制送审"
                 placement="top"
                 type="success"
               >
@@ -1325,9 +1934,17 @@
                   shadow="never"
                   style="padding: 6px 10px;"
                 >
-                  <div>发起人：{{ approvalStatusData?.instance?.initiator_name || currentApprovalDoc?.created_by || authStore.user?.name || '-' }}</div>
-                  <div style="color: #909399; font-size: 12px;">
-                    时间：{{ approvalStatusData?.instance?.start_time }}
+                  <div style="display: flex; justify-content: space-between;">
+                    <span>发起编制人：<strong>{{ approvalStatusData?.instance?.initiator_name || currentApprovalDoc?.created_by || authStore.user?.name || '-' }}</strong></span>
+                    <el-tag
+                      size="small"
+                      type="success"
+                    >
+                      已发起
+                    </el-tag>
+                  </div>
+                  <div style="color: #909399; font-size: 12px; margin-top: 4px;">
+                    送审时间：{{ approvalStatusData?.instance?.start_time }}
                   </div>
                 </el-card>
               </el-timeline-item>
@@ -1343,43 +1960,59 @@
                   style="padding: 6px 10px;"
                 >
                   <div style="display: flex; justify-content: space-between;">
-                    <span>处理人：{{ task.assignee_name }}</span>
+                    <span>处理人：<strong>{{ task.assignee_name }}</strong></span>
                     <el-tag
                       size="small"
                       :type="task.status === 'AGREED' ? 'success' : (task.status === 'REJECTED' ? 'danger' : 'warning')"
                     >
-                      {{ task.status === 'AGREED' ? '已同意' : (task.status === 'REJECTED' ? '已驳回' : '待审批') }}
+                      {{ task.status === 'AGREED' ? (task.node_id === 'node_distribute' ? '已发放' : '已同意') : (task.status === 'REJECTED' ? '已驳回' : '待审批') }}
                     </el-tag>
                   </div>
                   <div
                     v-if="task.comment"
                     style="margin-top: 4px; color: #606266; font-size: 13px;"
                   >
-                    签批意见：{{ task.comment }}
+                    处理意见：{{ task.comment }}
+                  </div>
+                  <div
+                    v-if="task.finish_time"
+                    style="margin-top: 4px; color: #909399; font-size: 12px;"
+                  >
+                    完成时间：{{ task.finish_time }}
                   </div>
                 </el-card>
               </el-timeline-item>
             </el-timeline>
           </div>
 
-          <el-divider content-position="left">
-            会签审批动作
-          </el-divider>
-          <el-form label-width="100px">
-            <el-form-item label="审批意见">
-              <el-input
-                v-model="approvalComment"
-                type="textarea"
-                placeholder="填写本次审查意见"
-              />
-            </el-form-item>
-          </el-form>
+          <div v-if="currentApprovalDoc?.lifecycle_state === 'IN_REVIEW'">
+            <el-divider content-position="left">
+              会签审批动作
+            </el-divider>
+            <el-alert
+              v-if="approvalStatusData?.instance?.current_node_id === 'node_approve_lead'"
+              title="💡 您当前处于【技术部主管终审批准】节点。点击【核准批准并发布】后，系统将自动加盖受控签章并转由发起人进行车间受控发放。"
+              type="warning"
+              show-icon
+              :closable="false"
+              style="margin-bottom: 12px;"
+            />
+            <el-form label-width="100px">
+              <el-form-item label="审批意见">
+                <el-input
+                  v-model="approvalComment"
+                  type="textarea"
+                  placeholder="填写本次审查意见"
+                />
+              </el-form-item>
+            </el-form>
+          </div>
         </div>
       </div>
 
       <template #footer>
         <el-button @click="approvalDialogVisible = false">
-          取消
+          {{ currentApprovalDoc?.lifecycle_state === 'RELEASED' ? '关闭' : '取消' }}
         </el-button>
         <el-button
           v-if="currentApprovalDoc?.lifecycle_state === 'DRAFT'"
@@ -1403,7 +2036,23 @@
             :loading="approvalSubmitting"
             @click="executeApproveFlow('PASS')"
           >
-            会签同意并推进
+            {{ approvalStatusData?.instance?.current_node_id === 'node_approve_lead' ? '核准批准并发布' : '会签同意并推进' }}
+          </el-button>
+        </template>
+        <template v-else-if="currentApprovalDoc?.lifecycle_state === 'RELEASED'">
+          <el-button
+            type="primary"
+            plain
+            @click="openPreviewDialog(currentApprovalDoc)"
+          >
+            <el-icon><View /></el-icon> 查看受控图样与签章
+          </el-button>
+          <el-button
+            v-if="approvalStatusData?.can_distribute"
+            type="success"
+            @click="approvalDialogVisible = false; openDistributeDialog(currentApprovalDoc)"
+          >
+            <el-icon><Share /></el-icon> 去受控发放
           </el-button>
         </template>
       </template>
@@ -1612,6 +2261,15 @@
                     @click="openPreviewDrawerRev(rev)"
                   >
                     <el-icon><View /></el-icon> 查阅
+                  </el-button>
+                  <el-button
+                    v-if="rev.flow_instance_id || rev.lifecycle_state !== 'DRAFT'"
+                    size="small"
+                    type="info"
+                    plain
+                    @click="openApprovalDialog(activeHistoryDoc, rev.id)"
+                  >
+                    <el-icon><Tickets /></el-icon> 流程
                   </el-button>
                 </div>
               </div>
@@ -2060,11 +2718,34 @@
         style="margin-bottom: 16px;"
       />
       <el-form label-width="110px">
-        <el-form-item label="复用项目号">
+        <el-form-item label="新非标作业号">
           <el-input
             v-model="reactivateForm.project_no"
-            placeholder="如: PRJ-2026-HT02"
-          />
+            placeholder="如: T26012(整机) 或 P26012(配件)"
+            clearable
+            @input="reactivateForm.project_no = (reactivateForm.project_no || '').toUpperCase()"
+          >
+            <template #append>
+              <el-dropdown @command="handleQuickGenReactivateProjectNo">
+                <el-button type="primary">
+                  生成 <el-icon><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="MACHINE">
+                      特殊整机 (T26...)
+                    </el-dropdown-item>
+                    <el-dropdown-item command="PART">
+                      特殊配件 (P26...)
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </template>
+          </el-input>
+          <div style="font-size: 11px; color: #909399; margin-top: 2px;">
+            规则：(T|P) + 年份 + 三位流水（如 T26012、P26012）
+          </div>
         </el-form-item>
         <el-form-item label="订货客户名称">
           <el-input
@@ -2097,18 +2778,18 @@
     <!-- 阶段二期深化: 以图改图派生新临时图弹窗 -->
     <el-dialog
       v-model="cloneDialogVisible"
-      :title="`以图改图【派生新项目临时非标图】 — 基准: [${currentCloneDoc?.doc_code}]`"
+      :title="`以图改图【派生新非标临时图】 — 基准: [${currentCloneDoc?.doc_code}]`"
       width="580px"
       destroy-on-close
     >
       <el-alert
-        title="以图改图机制：基于既有非标图直接派生新项目专用的独立主档与首版草稿 (Rev A)，继承原 CAD 与 3D 几何特征以加速改型设计。"
+        title="以图改图机制：基于既有非标图直接派生新非标作业专用的独立主档与首版草稿 (Rev A)，继承原 CAD 与 3D 几何特征以加速改型设计。"
         type="info"
         show-icon
         :closable="false"
         style="margin-bottom: 16px;"
       />
-      <el-form label-width="110px">
+      <el-form label-width="115px">
         <el-form-item
           label="新图文档编码"
           required
@@ -2125,13 +2806,36 @@
           />
         </el-form-item>
         <el-form-item
-          label="目标项目号"
+          label="目标非标作业号"
           required
         >
           <el-input
             v-model="cloneForm.target_project_no"
-            placeholder="如: PRJ-2026-088"
-          />
+            placeholder="如: T26012(整机) 或 P26012(配件)"
+            clearable
+            @input="cloneForm.target_project_no = (cloneForm.target_project_no || '').toUpperCase()"
+          >
+            <template #append>
+              <el-dropdown @command="handleQuickGenCloneProjectNo">
+                <el-button type="primary">
+                  生成 <el-icon><ArrowDown /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="MACHINE">
+                      特殊整机 (T26...)
+                    </el-dropdown-item>
+                    <el-dropdown-item command="PART">
+                      特殊配件 (P26...)
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </template>
+          </el-input>
+          <div style="font-size: 11px; color: #909399; margin-top: 2px;">
+            规则：(T|P) + 年份 + 三位流水（如 T26012、P26012）
+          </div>
         </el-form-item>
         <el-form-item label="目标客户全称">
           <el-input
@@ -2212,11 +2916,117 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 阶段二期深化: 非标临时图纸进主物料成本建档弹窗 -->
+    <el-dialog
+      v-model="createMaterialDialogVisible"
+      :title="`非标作业图纸【进主物料档案库 (成本核算建档)】 — [${currentMatDoc?.doc_code}]`"
+      width="600px"
+      destroy-on-close
+    >
+      <el-alert
+        title="成本核算规范：非标图纸对应物料建档至主物料库 (mm_plm_item)，用于生产领料与车间成本归集。零部件自动组装 {作业号}-{零件码}[M]，成台自动组装 {作业号}-{成品码}[-{台号}]。"
+        type="warning"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 16px;"
+      />
+      <el-form label-width="125px">
+        <el-form-item label="当前非标作业号">
+          <el-tag
+            size="large"
+            type="warning"
+            effect="dark"
+            style="font-family: monospace; font-weight: 700;"
+          >
+            {{ currentMatDoc?.project_no || '未绑定作业号' }}
+          </el-tag>
+          <span
+            v-if="currentMatDoc?.customer_name"
+            style="margin-left: 10px; color: #606266; font-size: 13px;"
+          >
+            客户: {{ currentMatDoc.customer_name }}
+          </span>
+        </el-form-item>
+        <el-form-item label="图纸/原始代号">
+          <span style="font-weight: 600; color: #303133;">{{ currentMatDoc?.doc_code }}</span>
+          <span style="margin-left: 8px; color: #909399;">({{ currentMatDoc?.doc_name }})</span>
+        </el-form-item>
+        <el-form-item
+          label="物料形态类型"
+          required
+        >
+          <el-radio-group
+            v-model="createMatForm.material_kind"
+            @change="updateMatPreviewCode"
+          >
+            <el-radio-button label="PART">
+              零件 / 零部件 (LS/LJ)
+            </el-radio-button>
+            <el-radio-button label="PRODUCT">
+              成台整机 / 成品 (CP)
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item
+          v-if="createMatForm.material_kind === 'PART'"
+          label="毛坯/坯料 [M]"
+        >
+          <el-checkbox
+            v-model="createMatForm.is_blank"
+            @change="updateMatPreviewCode"
+          >
+            这是毛坯/坯料（物料编码末尾追加 M，如 {{ currentMatDoc?.project_no || 'T26012' }}-{{ currentMatDoc?.doc_code }}M）
+          </el-checkbox>
+        </el-form-item>
+
+        <el-form-item
+          v-if="createMatForm.material_kind === 'PRODUCT'"
+          label="成台台号序号"
+        >
+          <el-input
+            v-model="createMatForm.unit_no"
+            placeholder="如: 02 (标识第2台产品，可选)"
+            style="width: 220px;"
+            clearable
+            @input="updateMatPreviewCode"
+          />
+          <div style="font-size: 11px; color: #909399; margin-top: 2px;">
+            留空则为主成台；若填 02 则编码组装为 {{ currentMatDoc?.project_no || 'T26012' }}-{{ currentMatDoc?.doc_code }}-02
+          </div>
+        </el-form-item>
+
+        <el-form-item label="合成主物料编码">
+          <el-input
+            v-model="createMatForm.preview_code"
+            placeholder="生成物料编码"
+            style="font-family: monospace; font-weight: bold; color: #409eff;"
+          />
+          <div style="font-size: 12px; color: #67c23a; margin-top: 4px;">
+            ✔ 符合企业非标主数据编码规范，确认后将在物料主库中建档并与本图纸受控关联
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="createMaterialDialogVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="success"
+          :loading="createMatSubmitting"
+          @click="submitCreateMaterial"
+        >
+          确认进主物料建档
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Search,
@@ -2246,11 +3056,13 @@ import {
   WarningFilled,
   Box,
   FolderRemove,
-  RefreshRight,
-  CircleCheck
+  CircleCheck,
+  Bell
 } from '@element-plus/icons-vue'
 import api from '@/api'
 import ThreeDViewerDialog from '@/components/ThreeDViewerDialog.vue'
+
+const route = useRoute()
 
 
 // ==================== 阶段 2.3+ : 3D 样机在线查看器状态与逻辑 ====================
@@ -2620,7 +3432,7 @@ const openCloneDialog = (row: any) => {
 const submitClone = async () => {
   if (!currentCloneDoc.value) return
   if (!cloneForm.value.target_project_no) {
-    ElMessage.warning('请输入目标项目号')
+    ElMessage.warning('请输入目标非标作业号')
     return
   }
   if (!cloneForm.value.new_doc_code) {
@@ -2635,11 +3447,108 @@ const submitClone = async () => {
       new_doc_name: cloneForm.value.new_doc_name,
       notes: cloneForm.value.notes
     })
-    ElMessage.success(`成功从 [${currentCloneDoc.value.doc_code}] 派生新项目临时图 [${cloneForm.value.new_doc_code}]！`)
+    ElMessage.success(`成功从 [${currentCloneDoc.value.doc_code}] 派生新非标临时图 [${cloneForm.value.new_doc_code}]！`)
     cloneDialogVisible.value = false
     fetchDocuments()
   } catch (e: any) {
     ElMessage.error(e.response?.data?.msg || e.response?.data?.detail || '派生失败')
+  }
+}
+
+// 快速生成非标作业号辅助方法
+const fetchNextTaskNo = async (isPart: boolean) => {
+  try {
+    const res: any = await api.get('/documents/next-task-no', { params: { is_part: isPart } })
+    return res?.task_no || ''
+  } catch (e) {
+    ElMessage.error('获取非标作业号失败')
+    return ''
+  }
+}
+
+const handleQuickGenProjectNo = async (command: string) => {
+  const code = await fetchNextTaskNo(command === 'PART')
+  if (code) {
+    formData.value.project_no = code
+    ElMessage.success(`已生成${command === 'PART' ? '特殊配件' : '特殊整机'}非标作业号: ${code}`)
+  }
+}
+
+const handleQuickGenReactivateProjectNo = async (command: string) => {
+  const code = await fetchNextTaskNo(command === 'PART')
+  if (code) {
+    reactivateForm.value.project_no = code
+    ElMessage.success(`已生成新非标作业号: ${code}`)
+  }
+}
+
+const handleQuickGenCloneProjectNo = async (command: string) => {
+  const code = await fetchNextTaskNo(command === 'PART')
+  if (code) {
+    cloneForm.value.target_project_no = code
+    ElMessage.success(`已生成目标非标作业号: ${code}`)
+  }
+}
+
+// 非标图纸进主物料成本核算建档
+const createMaterialDialogVisible = ref(false)
+const createMatSubmitting = ref(false)
+const currentMatDoc = ref<any>(null)
+const createMatForm = ref({
+  material_kind: 'PART',
+  is_blank: false,
+  unit_no: '',
+  preview_code: ''
+})
+
+const updateMatPreviewCode = () => {
+  if (!currentMatDoc.value) return
+  const taskNo = (currentMatDoc.value.project_no || 'T26012').trim().toUpperCase()
+  const docCode = (currentMatDoc.value.doc_code || '').trim().toUpperCase()
+
+  if (createMatForm.value.material_kind === 'PRODUCT') {
+    if (createMatForm.value.unit_no && createMatForm.value.unit_no.trim()) {
+      const unit = createMatForm.value.unit_no.trim().padStart(2, '0')
+      createMatForm.value.preview_code = `${taskNo}-${docCode}-${unit}`
+    } else {
+      createMatForm.value.preview_code = `${taskNo}-${docCode}`
+    }
+  } else {
+    const blankSuffix = createMatForm.value.is_blank ? 'M' : ''
+    createMatForm.value.preview_code = `${taskNo}-${docCode}${blankSuffix}`
+  }
+}
+
+const openCreateMaterialDialog = (row: any) => {
+  currentMatDoc.value = row
+  const isProd = row.cad_drawing_type === 'ASSEMBLY_DRAWING' || row.doc_type === '3D_MODEL'
+  createMatForm.value = {
+    material_kind: isProd ? 'PRODUCT' : 'PART',
+    is_blank: false,
+    unit_no: '',
+    preview_code: ''
+  }
+  updateMatPreviewCode()
+  createMaterialDialogVisible.value = true
+}
+
+const submitCreateMaterial = async () => {
+  if (!currentMatDoc.value) return
+  createMatSubmitting.value = true
+  try {
+    const res: any = await api.post(`/documents/${currentMatDoc.value.id}/create-material`, {
+      is_product: createMatForm.value.material_kind === 'PRODUCT',
+      is_blank: createMatForm.value.is_blank,
+      unit_no: createMatForm.value.unit_no || undefined,
+      custom_code: createMatForm.value.preview_code || undefined
+    })
+    ElMessage.success(res?.msg || '非标主物料建档成功！已成功建立成本归集通道')
+    createMaterialDialogVisible.value = false
+    fetchDocuments()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || e.response?.data?.detail || '进主物料建档失败')
+  } finally {
+    createMatSubmitting.value = false
   }
 }
 
@@ -2670,12 +3579,15 @@ const submitPromote = async () => {
   }
 }
 
-// 预览相关
+// 预览与受控盖章/会签栏相关
 const previewDialogVisible = ref(false)
 const isPreviewFullscreen = ref(false)
 const currentPreviewDoc = ref<any>(null)
+const showStamp = ref(true)
+const showSignBlock = ref(true)
+const isSignBlockCollapsed = ref(false)
 
-// 审批流相关
+// 审批流相关 (支持多人并行会签)
 const approvalDialogVisible = ref(false)
 const approvalLoading = ref(false)
 const approvalSubmitting = ref(false)
@@ -2683,6 +3595,19 @@ const currentApprovalDoc = ref<any>(null)
 const approvalSubmitNotes = ref('')
 const approvalComment = ref('会签审查合格，准予发布')
 const approvalStatusData = ref<any>(null)
+const approvalReviewerIds = ref<number[]>([])
+const approvalApproverId = ref<number | null>(null)
+const candidateUsers = ref<any[]>([])
+
+// 受控发放相关
+const distributeDialogVisible = ref(false)
+const distributeLoading = ref(false)
+const distributing = ref(false)
+const currentDistributeDoc = ref<any>(null)
+const distributeDepts = ref<string[]>([])
+const distributeNotes = ref('请各车间遵照最新受控工程图样安排生产与检验')
+const departmentOptions = ref<any[]>([])
+const workCenterOptions = ref<string[]>([])
 
 // 改版相关
 const reviseDialogVisible = ref(false)
@@ -2994,9 +3919,28 @@ const handleSupplementPreviewSuccess = async (res: any) => {
 }
 
 // 打开在线查图看板
-const openPreviewDialog = (row: any) => {
+const openPreviewDialog = async (row: any) => {
   currentPreviewDoc.value = { ...row }
+  showStamp.value = true
+  showSignBlock.value = true
+  isSignBlockCollapsed.value = false
   previewDialogVisible.value = true
+
+  // 若图纸已有发布/审批，拉取最新 sign_records 确保签署数据完整
+  const revId = row.current_revision_id || (row.current_revision && row.current_revision.id)
+  if (revId && (row.lifecycle_state === 'RELEASED' || row.lifecycle_state === 'IN_REVIEW')) {
+    try {
+      const statusRes: any = await api.get(`/documents/${row.id}/revisions/${revId}/approval-status`)
+      if (statusRes?.sign_records) {
+        currentPreviewDoc.value.sign_records = statusRes.sign_records
+      }
+      if (statusRes?.distribute_depts) {
+        currentPreviewDoc.value.distribute_depts = statusRes.distribute_depts
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
 }
 
 const togglePreviewFullscreen = () => {
@@ -3023,19 +3967,43 @@ const openPreviewDrawerRev = (rev: any) => {
   previewDialogVisible.value = true
 }
 
-// 审批流弹窗与动作
-const openApprovalDialog = async (row: any) => {
-  currentApprovalDoc.value = row
+const loadCandidateUsers = async () => {
+  if (candidateUsers.value.length) return
+  try {
+    const res: any = await api.get('/users/all')
+    candidateUsers.value = res || []
+  } catch (e) {
+    console.warn('加载用户列表候选失败', e)
+  }
+}
+
+// 审批流弹窗与动作 (支持多人并行会签与主管终审)
+const openApprovalDialog = async (row: any, targetRevId?: number) => {
+  currentApprovalDoc.value = { ...row }
   approvalDialogVisible.value = true
   approvalSubmitNotes.value = ''
+  approvalReviewerIds.value = []
+  approvalApproverId.value = null
   approvalComment.value = '会签审查合格，准予发布'
 
-  const revId = row.current_revision_id || (row.current_revision && row.current_revision.id)
-  if (row.lifecycle_state === 'IN_REVIEW' && revId) {
+  if (row.lifecycle_state === 'DRAFT') {
+    loadCandidateUsers()
+  }
+
+  const revId = targetRevId || row.current_revision_id || (row.current_revision && row.current_revision.id)
+  if (revId) {
+    currentApprovalDoc.value.current_revision_id = revId
+  }
+  if ((row.lifecycle_state === 'IN_REVIEW' || row.lifecycle_state === 'RELEASED') && revId) {
     approvalLoading.value = true
     try {
       const res: any = await api.get(`/documents/${row.id}/revisions/${revId}/approval-status`)
       approvalStatusData.value = res
+      if (res?.instance?.current_node_id === 'node_approve_lead') {
+        approvalComment.value = '经审核符合技术与工艺要求，核准批准并发布'
+      } else if (res?.instance?.current_node_id === 'node_review_craft') {
+        approvalComment.value = '会签审查合格，准予推进'
+      }
     } catch (e: any) {
       ElMessage.error('获取审批流状态失败')
     } finally {
@@ -3055,7 +4023,9 @@ const submitApprovalFlow = async () => {
   approvalSubmitting.value = true
   try {
     await api.post(`/documents/${doc.id}/revisions/${revId}/submit-approval`, {
-      notes: approvalSubmitNotes.value
+      notes: approvalSubmitNotes.value,
+      reviewer_ids: approvalReviewerIds.value.length ? approvalReviewerIds.value : undefined,
+      approver_id: approvalApproverId.value || undefined
     })
     ElMessage.success('已成功发起《PLM 图文档会签与发布审批流》！')
     approvalDialogVisible.value = false
@@ -3082,11 +4052,116 @@ const executeApproveFlow = async (action: 'PASS' | 'REJECT') => {
     })
     ElMessage.success(res?.msg || '审批操作成功！')
     approvalDialogVisible.value = false
-    fetchDocuments()
+    await fetchDocuments()
+
+    // 若主管批准通过且需流转受控发放，提示并发起人一键进入受控发放向导
+    if (action === 'PASS' && (res?.data?.status === 'PASSED' || res?.data?.current_node_name?.includes('受控发放') || res?.data?.can_distribute)) {
+      ElMessageBox.confirm(
+        '技术主管终审已核准批准，图纸正式生效并加盖受控签章！是否立即执行【图纸受控发放】并通知车间？',
+        '图纸审批完成',
+        {
+          confirmButtonText: '立即受控发放',
+          cancelButtonText: '稍后在列表中发放',
+          type: 'success'
+        }
+      ).then(() => {
+        openDistributeDialog(doc, revId)
+      }).catch(() => {})
+    }
   } catch (e: any) {
     ElMessage.error(e.response?.data?.detail || '审批操作失败')
   } finally {
     approvalSubmitting.value = false
+  }
+}
+
+// 受控发放相关方法
+const loadDistributionDepartments = async () => {
+  if (departmentOptions.value.length) return
+  try {
+    const res: any = await api.get('/documents/distribution-departments')
+    departmentOptions.value = res?.departments || []
+    workCenterOptions.value = res?.work_centers || []
+  } catch (e) {
+    console.warn('加载发放部门失败', e)
+  }
+}
+
+const openDistributeDialog = async (row: any, targetRevId?: number) => {
+  currentDistributeDoc.value = { ...row }
+  distributeDepts.value = row.distribute_depts && row.distribute_depts.length ? [...row.distribute_depts] : ['下料车间', '金工车间', '总装车间', '质保部']
+  distributeNotes.value = '请各车间遵照最新受控工程图样安排生产与检验'
+  distributeDialogVisible.value = true
+  distributeLoading.value = true
+  try {
+    await loadDistributionDepartments()
+    const revId = targetRevId || row.current_revision_id || (row.current_revision && row.current_revision.id)
+    if (revId) {
+      currentDistributeDoc.value.current_revision_id = revId
+      const statusRes: any = await api.get(`/documents/${row.id}/revisions/${revId}/approval-status`)
+      if (statusRes?.sign_records) {
+        currentDistributeDoc.value.sign_records = statusRes.sign_records
+      }
+    }
+  } catch (e) {
+    // ignore
+  } finally {
+    distributeLoading.value = false
+  }
+}
+
+const selectAllWorkshops = () => {
+  const wsNames = departmentOptions.value
+    .filter(d => d.name.includes('车间') || d.category === 'WORKSHOP')
+    .map(d => d.name)
+  const set = new Set([...distributeDepts.value, ...wsNames])
+  distributeDepts.value = Array.from(set)
+}
+
+const selectAllQualityAndDepts = () => {
+  const qNames = departmentOptions.value
+    .filter(d => !d.name.includes('车间') || d.category === 'DEPARTMENT')
+    .map(d => d.name)
+  const set = new Set([...distributeDepts.value, ...qNames])
+  distributeDepts.value = Array.from(set)
+}
+
+const clearDistributeDepts = () => {
+  distributeDepts.value = []
+}
+
+const submitDistribute = async () => {
+  if (!currentDistributeDoc.value) return
+  if (!distributeDepts.value.length) {
+    ElMessage.warning('请至少勾选一个图纸受控发放目标部门')
+    return
+  }
+  const doc = currentDistributeDoc.value
+  const revId = doc.current_revision_id || (doc.current_revision && doc.current_revision.id)
+  if (!revId) return
+  distributing.value = true
+  try {
+    const res: any = await api.post(`/documents/${doc.id}/revisions/${revId}/distribute`, {
+      distribute_depts: distributeDepts.value,
+      notes: distributeNotes.value
+    })
+    ElMessage.success(res?.msg || '图纸已成功受控发放至指定部门！')
+    distributeDialogVisible.value = false
+    doc.distribute_depts = distributeDepts.value
+    if (res?.data?.sign_records) {
+      doc.sign_records = res.data.sign_records
+    }
+    if (currentPreviewDoc.value && currentPreviewDoc.value.id === doc.id) {
+      currentPreviewDoc.value.distribute_depts = distributeDepts.value
+      if (res?.data?.sign_records) {
+        currentPreviewDoc.value.sign_records = res.data.sign_records
+      }
+    }
+    fetchDocuments()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.detail || e.message || '受控发放失败')
+  } finally {
+    distributing.value = false
   }
 }
 
@@ -3268,9 +4343,90 @@ const handleDelete = (row: any) => {
   })
 }
 
-onMounted(() => {
-  fetchDocuments()
+// 钉钉待办/工作通知深层链接直达解析与弹窗自动唤起
+const checkRouteParams = async () => {
+  const docId = route.query.doc_id ? Number(route.query.doc_id) : null
+  const revId = route.query.rev_id ? Number(route.query.rev_id) : null
+  const tab = (route.query.tab as string) || ''
+  if (!docId) return
+
+  try {
+    const res: any = await api.get(`/documents/${docId}`)
+    if (!res || !res.id) return
+
+    let targetDoc = {
+      ...res,
+      document_id: res.id,
+      current_revision_id: revId || res.current_revision_id
+    }
+    if (revId && Array.isArray(res.revisions)) {
+      const matchRev = res.revisions.find((r: any) => r.id === revId)
+      if (matchRev) {
+        targetDoc = {
+          ...targetDoc,
+          ...matchRev,
+          id: res.id,
+          document_id: res.id,
+          current_revision_id: matchRev.id
+        }
+      }
+    }
+
+    // 表格同步过滤定位，确保用户关闭弹窗后背景表格第一行依然是此图纸
+    if (res.doc_code) {
+      searchForm.value.keyword = res.doc_code
+      currentStageTab.value = 'ALL'
+    }
+
+    if (tab === 'distribute') {
+      await openDistributeDialog(targetDoc, revId || undefined)
+    } else if (tab === 'preview') {
+      await openPreviewDialog(targetDoc)
+    } else if (tab === 'approval') {
+      await openApprovalDialog(targetDoc, revId || undefined)
+    } else {
+      // 智能识别：若图纸在会签中或草稿待审，自动唤起审批会签弹窗
+      if (targetDoc.lifecycle_state === 'IN_REVIEW' || targetDoc.lifecycle_state === 'DRAFT') {
+        await openApprovalDialog(targetDoc, revId || undefined)
+      } else {
+        // 检查是否有关联的发放待办
+        const targetRevId = revId || targetDoc.current_revision_id
+        if (targetRevId) {
+          try {
+            const statusRes: any = await api.get(`/documents/${targetDoc.id}/revisions/${targetRevId}/approval-status`)
+            if (statusRes?.can_distribute) {
+              await openDistributeDialog(targetDoc, targetRevId)
+              return
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+        // 默认打开审批会签看板
+        await openApprovalDialog(targetDoc, revId || undefined)
+      }
+    }
+  } catch (e) {
+    console.warn('钉钉待办/消息深层路由直达解析失败:', e)
+  }
+}
+
+onMounted(async () => {
+  if (route.query.doc_id) {
+    await checkRouteParams()
+  }
+  await fetchDocuments()
 })
+
+// 监听路由参数变化（支持在图文档界面连续点击不同钉钉通知/待办时无刷新切换）
+watch(
+  () => [route.query.doc_id, route.query.rev_id, route.query.tab],
+  ([newDocId]) => {
+    if (newDocId) {
+      checkRouteParams()
+    }
+  }
+)
 </script>
 
 <style scoped>
@@ -3590,6 +4746,7 @@ onMounted(() => {
 }
 
 .preview-container {
+  position: relative;
   min-height: 72vh;
   background: #2b2b2b;
   border-radius: 6px;
@@ -3604,6 +4761,118 @@ onMounted(() => {
   min-height: calc(100vh - 125px);
   height: calc(100vh - 125px);
   border-radius: 0;
+}
+
+/* 高保真红色双圈工程受控章叠加层 */
+.controlled-stamp-overlay {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  pointer-events: none;
+  z-index: 25;
+  transform: rotate(-12deg);
+  filter: drop-shadow(0 2px 8px rgba(207, 19, 34, 0.35));
+  user-select: none;
+}
+
+/* 电子会签签署栏与受控分发凭证浮层 */
+.sign-block-overlay {
+  position: absolute;
+  bottom: 16px;
+  right: 16px;
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
+  min-width: 440px;
+  max-width: 620px;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: auto;
+}
+
+.sign-block-overlay.is-collapsed {
+  min-width: 280px;
+}
+
+.sign-block-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: #f8f9fb;
+  border-bottom: 1px solid #ebeef5;
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+}
+
+.sign-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.sign-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sign-block-body {
+  padding: 10px 12px;
+}
+
+.sign-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.sign-table td {
+  border: 1px solid #e4e7ed;
+  padding: 6px 8px;
+  vertical-align: middle;
+}
+
+.st-label {
+  width: 72px;
+  background: #f5f7fa;
+  color: #606266;
+  font-weight: 600;
+  text-align: center;
+}
+
+.st-val {
+  color: #303133;
+}
+
+.st-time {
+  color: #909399;
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.reviewers-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.reviewer-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.distribute-depts-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .pdf-viewer-box {

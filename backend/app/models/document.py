@@ -1,6 +1,7 @@
 import enum
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Column,
@@ -59,7 +60,7 @@ class Document(BaseModel):
     status = Column(Integer, default=1, comment="状态: 1有效 0停用")
     current_revision_id = Column(BigInteger, ForeignKey("mm_plm_document_revision.id", use_alter=True, name="fk_doc_current_revision"), nullable=True, comment="当前生效的Revision ID")
     project_id = Column(BigInteger, ForeignKey("mm_erp_project.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联销售项目/订单ID")
-    project_no = Column(String(50), nullable=True, index=True, comment="关联合同/项目编号快照")
+    project_no = Column(String(50), nullable=True, index=True, comment="非标作业号快照 (T26012/P26012)")
     customer_name = Column(String(100), nullable=True, comment="客户名称快照")
     prototype_source_id = Column(BigInteger, nullable=True, comment="转定型来源: 记录原试制图文档ID")
     notes = Column(Text, nullable=True, comment="技术说明与备注")
@@ -85,7 +86,7 @@ class DocumentRevision(BaseModel):
     lifecycle_state = Column(String(30), default="DRAFT", nullable=False, comment="生命周期: DRAFT, IN_REVIEW, RELEASED, OBSOLETE")
     drawing_stage = Column(String(30), default=DrawingStage.STANDARD.value, nullable=False, comment="本版本图样阶段")
     temp_status = Column(String(30), default=TemporaryStatus.ACTIVE.value, nullable=True, comment="本版本临时图状态")
-    project_no = Column(String(50), nullable=True, comment="关联合同/项目编号快照")
+    project_no = Column(String(50), nullable=True, comment="非标作业号快照 (T26012/P26012)")
     customer_name = Column(String(100), nullable=True, comment="客户名称快照")
     file_name = Column(String(255), nullable=True, comment="原始文件名 (如 70MPa_Valve_Block.dwg)")
     file_path = Column(String(255), nullable=True, comment="文件物理相对路径或URL")
@@ -106,6 +107,10 @@ class DocumentRevision(BaseModel):
     locked_by = Column(String(50), nullable=True, comment="检出锁定人用户名/工号")
     locked_at = Column(DateTime, nullable=True, comment="检出锁定时间")
     companion_3d_url = Column(String(255), nullable=True, comment="伴生 3D 轻量化模型文件路径或 URL (.glb/.gltf)")
+
+    # 阶段 2.4: 图纸受控发放部门与电子会签签章记录
+    distribute_depts = Column(JSON, nullable=True, comment="受控发放部门列表快照 (JSON Array)")
+    sign_records = Column(JSON, nullable=True, comment="电子签署与受控印章快照元数据 (编制/审核会签/批准/发放)")
 
     document = relationship("Document", back_populates="revisions", foreign_keys=[document_id])
     annotations = relationship(

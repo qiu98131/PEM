@@ -79,6 +79,15 @@
 
         <div class="right-actions">
           <el-button
+            type="warning"
+            plain
+            icon="Operation"
+            @click="openOpMasterDrawer"
+          >
+            标准工序库维护
+          </el-button>
+
+          <el-button
             v-permission="'plm:routing:edit'"
             type="primary"
             icon="Plus"
@@ -620,20 +629,31 @@
           v-if="!isEditStep"
           label="标准工序库选择"
         >
-          <el-select
-            v-model="selectedOpId"
-            placeholder="选择已有标准工序快速填报"
-            clearable
-            style="width: 100%;"
-            @change="handleOpMasterSelect"
-          >
-            <el-option
-              v-for="op in opMasterList"
-              :key="op.id"
-              :label="`${op.op_code} - ${op.op_name} (${op.work_center || '通用'})`"
-              :value="op.id"
-            />
-          </el-select>
+          <div style="display: flex; gap: 8px; width: 100%;">
+            <el-select
+              v-model="selectedOpId"
+              placeholder="选择已有标准工序快速填报"
+              clearable
+              filterable
+              style="flex: 1;"
+              @change="handleOpMasterSelect"
+            >
+              <el-option
+                v-for="op in opMasterList"
+                :key="op.id"
+                :label="`${op.op_code} - ${op.op_name} (${op.work_center || '通用'})`"
+                :value="op.id"
+              />
+            </el-select>
+            <el-button
+              type="primary"
+              plain
+              icon="Plus"
+              @click="openOpFormDialog(null, true)"
+            >
+              新增工序
+            </el-button>
+          </div>
         </el-form-item>
 
         <el-form-item
@@ -672,10 +692,21 @@
           label="工作中心/设备组"
           prop="work_center"
         >
-          <el-input
+          <el-select
             v-model="stepForm.work_center"
-            placeholder="如 加工中心组 / 试压检验台"
-          />
+            filterable
+            allow-create
+            default-first-option
+            placeholder="选择或输入工作中心/设备组"
+            style="width: 100%;"
+          >
+            <el-option
+              v-for="wc in workCenterDictOptions"
+              :key="wc.value"
+              :label="wc.label"
+              :value="wc.value"
+            />
+          </el-select>
         </el-form-item>
 
         <el-form-item
@@ -1016,6 +1047,351 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 8. 标准工序库维护抽屉 -->
+    <el-drawer
+      v-model="opDrawerVisible"
+      title="标准工序库主档维护 (Standard Operations)"
+      size="840px"
+      direction="rtl"
+      destroy-on-close
+    >
+      <div class="op-drawer-container">
+        <!-- 抽屉顶部搜索与操作栏 -->
+        <div style="display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: center;">
+          <el-input
+            v-model="opQuery.keyword"
+            placeholder="工序编码 / 工序名称"
+            clearable
+            style="width: 220px;"
+            @keyup.enter="fetchOpTableData"
+          >
+            <template #prefix>
+              <el-icon><Search /></el-icon>
+            </template>
+          </el-input>
+          <el-select
+            v-model="opQuery.work_center"
+            placeholder="所属工作中心"
+            clearable
+            filterable
+            style="width: 170px;"
+            @change="fetchOpTableData"
+          >
+            <el-option
+              v-for="wc in workCenterDictOptions"
+              :key="wc.value"
+              :label="wc.label"
+              :value="wc.value"
+            />
+          </el-select>
+          <el-button
+            type="primary"
+            icon="Search"
+            @click="fetchOpTableData"
+          >
+            查询
+          </el-button>
+          <el-button
+            icon="Refresh"
+            @click="resetOpQuery"
+          >
+            重置
+          </el-button>
+          <div style="flex: 1;" />
+          <el-button
+            type="success"
+            icon="Plus"
+            @click="openOpFormDialog(null, false)"
+          >
+            新增标准工序
+          </el-button>
+        </div>
+
+        <!-- 工序表格 -->
+        <el-table
+          v-loading="opTableLoading"
+          :data="opTableData"
+          border
+          stripe
+          style="width: 100%;"
+          height="calc(100vh - 220px)"
+        >
+          <el-table-column
+            prop="sort_order"
+            label="排序"
+            width="65"
+            align="center"
+          />
+          <el-table-column
+            prop="op_code"
+            label="工序编码"
+            width="135"
+          >
+            <template #default="{ row }">
+              <el-tag
+                effect="plain"
+                type="primary"
+                style="font-family: monospace; font-weight: bold;"
+              >
+                {{ row.op_code }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="op_name"
+            label="工序名称"
+            min-width="140"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            prop="work_center"
+            label="工作中心"
+            width="130"
+          >
+            <template #default="{ row }">
+              <el-tag
+                size="small"
+                type="info"
+              >
+                {{ row.work_center || '通用车间' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="standard_hours"
+            label="额定工时"
+            width="95"
+            align="right"
+          >
+            <template #default="{ row }">
+              <span style="font-weight: 500;">{{ row.standard_hours ?? 1.0 }} h</span>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="is_quality_check_point"
+            label="质检卡口"
+            width="95"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-tag
+                v-if="row.is_quality_check_point"
+                size="small"
+                type="danger"
+                effect="dark"
+              >
+                质检卡口
+              </el-tag>
+              <el-tag
+                v-else
+                size="small"
+                type="info"
+              >
+                常规
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="status"
+            label="状态"
+            width="80"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-tag
+                v-if="row.status === 1"
+                type="success"
+                size="small"
+              >
+                启用
+              </el-tag>
+              <el-tag
+                v-else
+                type="warning"
+                size="small"
+              >
+                停用
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="操作"
+            width="120"
+            fixed="right"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                size="small"
+                @click="openOpFormDialog(row, false)"
+              >
+                编辑
+              </el-button>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                @click="handleDeleteOp(row)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <!-- 分页 -->
+        <div style="display: flex; justify-content: flex-end; margin-top: 15px;">
+          <el-pagination
+            v-model:current-page="opQuery.page"
+            v-model:page-size="opQuery.size"
+            :total="opTableTotal"
+            :page-sizes="[10, 20, 50]"
+            layout="total, prev, pager, next, sizes"
+            @current-change="fetchOpTableData"
+            @size-change="fetchOpTableData"
+          />
+        </div>
+      </div>
+    </el-drawer>
+
+    <!-- 9. 新建/编辑标准工序对话框 -->
+    <el-dialog
+      v-model="opFormVisible"
+      :title="opFormTitle"
+      width="580px"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form
+        ref="opFormRef"
+        :model="opFormData"
+        :rules="opFormRules"
+        label-width="110px"
+      >
+        <el-form-item
+          label="工序编码"
+          prop="op_code"
+        >
+          <el-input
+            v-model="opFormData.op_code"
+            :disabled="!!opFormData.id"
+            placeholder="如 OP-10-CUT, OP-20-CNC, OP-70-TEST"
+          />
+        </el-form-item>
+        <el-form-item
+          label="工序名称"
+          prop="op_name"
+        >
+          <el-input
+            v-model="opFormData.op_name"
+            placeholder="如 阀体数控车削加工, 密封面超精研磨"
+          />
+        </el-form-item>
+        <el-form-item
+          label="工作中心"
+          prop="work_center"
+        >
+          <el-select
+            v-model="opFormData.work_center"
+            filterable
+            allow-create
+            default-first-option
+            placeholder="选择或输入工作中心"
+            style="width: 100%;"
+          >
+            <el-option
+              v-for="wc in workCenterDictOptions"
+              :key="wc.value"
+              :label="wc.label"
+              :value="wc.value"
+            >
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span>{{ wc.label }}</span>
+                <el-tag
+                  size="small"
+                  :type="(wc.css_tag as any) || 'info'"
+                >
+                  {{ wc.notes || '车间工段' }}
+                </el-tag>
+              </div>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          label="标准工时(h)"
+          prop="standard_hours"
+        >
+          <el-input-number
+            v-model="opFormData.standard_hours"
+            :min="0.1"
+            :max="999"
+            :step="0.5"
+            :precision="1"
+          />
+          <span style="margin-left: 10px; color: #909399; font-size: 12px;">单件定额基准工时</span>
+        </el-form-item>
+        <el-form-item
+          label="质检卡口"
+          prop="is_quality_check_point"
+        >
+          <el-switch
+            v-model="opFormData.is_quality_check_point"
+            active-text="是 (关键质检控制点/须品检签核)"
+            inactive-text="否 (常规报工工序)"
+          />
+        </el-form-item>
+        <el-form-item
+          label="排序权重"
+          prop="sort_order"
+        >
+          <el-input-number
+            v-model="opFormData.sort_order"
+            :min="1"
+            :step="10"
+          />
+          <span style="margin-left: 10px; color: #909399; font-size: 12px;">建议以 10, 20, 30... 排序</span>
+        </el-form-item>
+        <el-form-item
+          label="工序状态"
+          prop="status"
+        >
+          <el-radio-group v-model="opFormData.status">
+            <el-radio :value="1">
+              启用
+            </el-radio>
+            <el-radio :value="0">
+              停用
+            </el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          label="作业要领说明"
+          prop="notes"
+        >
+          <el-input
+            v-model="opFormData.notes"
+            type="textarea"
+            :rows="3"
+            placeholder="填写本工序的加工标准、工艺要领、夹具刀具或装配注意事项"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="opFormVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="opFormSubmitting"
+          @click="submitOpForm"
+        >
+          保存
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -1023,6 +1399,10 @@
 import { ref, computed, onMounted } from 'vue'
 import api from '@/api'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useDictionary } from '@/composables/useDictionary'
+
+// 加载工作中心字典选项
+const { options: workCenterDictOptions } = useDictionary('mes_work_center')
 
 // 数据状态
 const materialList = ref<any[]>([])
@@ -1042,6 +1422,41 @@ const isEditStep = ref(false)
 const assignDialogVisible = ref(false)
 const checkDrawerVisible = ref(false)
 const reviseDialogVisible = ref(false)
+
+// 标准工序库抽屉与管理状态
+const opDrawerVisible = ref(false)
+const opTableLoading = ref(false)
+const opTableData = ref<any[]>([])
+const opTableTotal = ref(0)
+const opQuery = ref({
+  keyword: '',
+  work_center: '',
+  page: 1,
+  size: 20
+})
+
+const opFormVisible = ref(false)
+const opFormSubmitting = ref(false)
+const opFormTitle = ref('新增标准工序')
+const isQuickAddFromStep = ref(false)
+const opFormRef = ref<any>(null)
+const opFormData = ref({
+  id: null as number | null,
+  op_code: '',
+  op_name: '',
+  work_center: '总装车间',
+  standard_hours: 1.0,
+  is_quality_check_point: false,
+  sort_order: 10,
+  status: 1,
+  notes: ''
+})
+
+const opFormRules = {
+  op_code: [{ required: true, message: '请输入工序编码', trigger: 'blur' }],
+  op_name: [{ required: true, message: '请输入工序名称', trigger: 'blur' }],
+  work_center: [{ required: true, message: '请选择或输入所属工作中心', trigger: 'change' }]
+}
 
 // 当前正在配料的工步
 const currentAssignStep = ref<any | null>(null)
@@ -1135,15 +1550,169 @@ const fetchMaterials = async () => {
   }
 }
 
-// 加载标准工序库
+// 加载标准工序库下拉
 const fetchOpMasters = async () => {
   try {
-    const res: any = await api.get('/work-orders/operations')
-    opMasterList.value = res || []
+    const res: any = await api.get('/work-orders/operations/options')
+    opMasterList.value = Array.isArray(res) ? res : (res?.items || [])
   } catch (err) {
-    console.warn('加载工序库异常，跳过快速填充')
+    console.warn('加载工序库选项异常，尝试回退全量接口', err)
+    try {
+      const fallbackRes: any = await api.get('/work-orders/operations', { params: { size: 100 } })
+      opMasterList.value = fallbackRes?.items || []
+    } catch {
+      opMasterList.value = []
+    }
   }
 }
+
+// 打开标准工序库维护抽屉
+const openOpMasterDrawer = async () => {
+  opDrawerVisible.value = true
+  await fetchOpTableData()
+}
+
+// 查询标准工序表格数据
+const fetchOpTableData = async () => {
+  opTableLoading.value = true
+  try {
+    const params: any = {
+      page: opQuery.value.page,
+      size: opQuery.value.size
+    }
+    if (opQuery.value.keyword.trim()) params.keyword = opQuery.value.keyword.trim()
+    if (opQuery.value.work_center.trim()) params.work_center = opQuery.value.work_center.trim()
+
+    const res: any = await api.get('/work-orders/operations', { params })
+    opTableData.value = res?.items || []
+    opTableTotal.value = res?.total || 0
+  } catch (err: any) {
+    ElMessage.error(err.message || '获取标准工序列表失败')
+  } finally {
+    opTableLoading.value = false
+  }
+}
+
+// 重置查询
+const resetOpQuery = async () => {
+  opQuery.value.keyword = ''
+  opQuery.value.work_center = ''
+  opQuery.value.page = 1
+  await fetchOpTableData()
+}
+
+// 打开新建/编辑工序表单对话框
+const openOpFormDialog = (row: any = null, fromStep = false) => {
+  isQuickAddFromStep.value = fromStep
+  if (row) {
+    opFormTitle.value = `编辑标准工序 - ${row.op_code}`
+    opFormData.value = {
+      id: row.id,
+      op_code: row.op_code,
+      op_name: row.op_name,
+      work_center: row.work_center || '总装车间',
+      standard_hours: row.standard_hours ?? 1.0,
+      is_quality_check_point: !!row.is_quality_check_point,
+      sort_order: row.sort_order ?? 10,
+      status: row.status ?? 1,
+      notes: row.notes || ''
+    }
+  } else {
+    opFormTitle.value = '新增标准工序'
+    opFormData.value = {
+      id: null,
+      op_code: '',
+      op_name: '',
+      work_center: '总装车间',
+      standard_hours: 1.0,
+      is_quality_check_point: false,
+      sort_order: (opTableData.value.length + 1) * 10,
+      status: 1,
+      notes: ''
+    }
+  }
+  opFormVisible.value = true
+}
+
+// 提交工序表单
+const submitOpForm = async () => {
+  if (!opFormRef.value) return
+  await opFormRef.value.validate(async (valid: boolean) => {
+    if (!valid) return
+    opFormSubmitting.value = true
+    try {
+      let savedOp: any = null
+      if (opFormData.value.id) {
+        // 更新
+        const res: any = await api.put(`/work-orders/operations/${opFormData.value.id}`, {
+          op_name: opFormData.value.op_name,
+          work_center: opFormData.value.work_center,
+          standard_hours: opFormData.value.standard_hours,
+          is_quality_check_point: opFormData.value.is_quality_check_point,
+          sort_order: opFormData.value.sort_order,
+          status: opFormData.value.status,
+          notes: opFormData.value.notes
+        })
+        savedOp = res
+        ElMessage.success('标准工序更新成功')
+      } else {
+        // 创建
+        const res: any = await api.post('/work-orders/operations', {
+          op_code: opFormData.value.op_code,
+          op_name: opFormData.value.op_name,
+          work_center: opFormData.value.work_center,
+          standard_hours: opFormData.value.standard_hours,
+          is_quality_check_point: opFormData.value.is_quality_check_point,
+          sort_order: opFormData.value.sort_order,
+          status: opFormData.value.status,
+          notes: opFormData.value.notes
+        })
+        savedOp = res
+        ElMessage.success('标准工序新建成功')
+      }
+
+      opFormVisible.value = false
+      // 刷新工序下拉
+      await fetchOpMasters()
+      // 如果抽屉开着，刷新表格
+      if (opDrawerVisible.value) {
+        await fetchOpTableData()
+      }
+      // 如果是从工步弹窗发起的快速新建，自动选中并回填
+      if (isQuickAddFromStep.value && savedOp) {
+        selectedOpId.value = savedOp.id
+        handleOpMasterSelect(savedOp.id)
+      }
+    } catch (err: any) {
+      ElMessage.error(err.message || '保存工序主档失败')
+    } finally {
+      opFormSubmitting.value = false
+    }
+  })
+}
+
+// 删除工序
+const handleDeleteOp = (row: any) => {
+  ElMessageBox.confirm(
+    `确定要软删除标准工序【${row.op_code} - ${row.op_name}】吗？删除后新工艺路线将无法直接引用，但不影响已建工单历史。`,
+    '删除工序确认',
+    {
+      confirmButtonText: '确认删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(async () => {
+    try {
+      await api.delete(`/work-orders/operations/${row.id}`)
+      ElMessage.success('工序已成功删除')
+      await fetchOpTableData()
+      await fetchOpMasters()
+    } catch (err: any) {
+      ElMessage.error(err.message || '删除工序失败')
+    }
+  }).catch(() => {})
+}
+
 
 // 切换母件物料
 const handleMaterialChange = async (matId: number) => {

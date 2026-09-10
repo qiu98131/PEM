@@ -120,10 +120,10 @@ def main():
     t_meta = doc.add_table(rows=6, cols=2)
     meta_info = [
         ("文 档 编 号：", "MMS-DOC-PLM-2026-003"),
-        ("版   本   号：", "V1.1（二期深化与架构升级实施版）"),
+        ("版   本   号：", "V1.3（非标作业号与成本核算主物料深化版）"),
         ("主 导 部 门：", "研发技术中心 / 信息化推进办公室"),
         ("联 合 编 制：", "高压泵研发室、工艺技术科、生产装配部、售后服务科"),
-        ("最 近 更 新：", "2026 年 09 月 09 日"),
+        ("最 近 更 新：", "2026 年 09 月 10 日"),
         ("适 用 范 围：", "全公司研发设计、工艺工程、生产制造、质量检验与后市场配件业务")
     ]
     for i, (k, v) in enumerate(meta_info):
@@ -143,10 +143,10 @@ def main():
     t_sign = doc.add_table(rows=5, cols=4)
     sign_data = [
         ["签署职责", "签署人", "所属部门 / 职务", "签署意见 / 日期"],
-        ["模块设计编制", "PLM 架构团队 / 系统工程师", "研发中心信息化组", "已完成接口、表结构与分包架构设计 2026-09-09"],
-        ["研发业务会签", "高压泵主任设计师", "技术研发中心", "符合三段式编码与装配体层级结构 2026-09-09"],
-        ["工艺业务会签", "主管工艺师 / 工艺科长", "制造工艺工程部", "满足 CAPP 路线工序工时与材料消耗定额 2026-09-09"],
-        ["总工终审批准", "总工程师 / 技术副总", "总工办", "批准作为 PLM 二期开发与验收基准 2026-09-09"]
+        ["模块设计编制", "PLM 架构团队 / 系统工程师", "研发中心信息化组", "已完成接口、表结构与分包架构设计 2026-09-10"],
+        ["研发业务会签", "高压泵主任设计师", "技术研发中心", "符合非标作业号与物料成本归集规范 2026-09-10"],
+        ["工艺业务会签", "主管工艺师 / 工艺科长", "制造工艺工程部", "满足 CAPP 路线工序工时与材料消耗定额 2026-09-10"],
+        ["总工终审批准", "总工程师 / 技术副总", "总工办", "批准作为 PLM 二期开发与验收基准 2026-09-10"]
     ]
     for r_idx, row in enumerate(sign_data):
         for c_idx, val in enumerate(row):
@@ -155,11 +155,13 @@ def main():
 
     doc.add_paragraph()
     add_custom_heading(doc, "版本修订记录 (Revision History)", level=2)
-    t_rev = doc.add_table(rows=3, cols=5)
+    t_rev = doc.add_table(rows=5, cols=5)
     rev_data = [
         ["版本号", "修订日期", "修订责任人", "主要修订内容与背景说明", "批准人"],
         ["V1.0", "2026-08-28", "PLM架构组", "初始编制发布，包含物料主数据字典、多级BOM树基础CRUD、图文档管理、基础ECN单据。", "项目负责人"],
-        ["V1.1", "2026-09-09", "系统架构组", "1. 全站外键统一为 BigInteger，消除跨表类型风险；\n2. 补齐前端路由 meta.permissions 与 beforeEach 403 鉴权；\n3. 核心视图归位至 views/plm/；\n4. 后端落地 app/plm/ 渐进式分包；\n5. 同步深化功能：CAPP工艺路线、ECN红线比对、超级BOM选配、CAD/3D轻量化圈阅、出厂机台一机一码追溯与维保备件包。", "技术副总"]
+        ["V1.1", "2026-09-09", "系统架构组", "1. 全站外键统一为 BigInteger，消除跨表类型风险；\n2. 补齐前端路由 meta.permissions 与 beforeEach 403 鉴权；\n3. 核心视图归位至 views/plm/；\n4. 后端落地 app/plm/ 渐进式分包；\n5. 同步深化功能：CAPP工艺路线、ECN红线比对、超级BOM选配、CAD/3D轻量化圈阅、出厂机台一机一码追溯与维保备件包。", "技术副总"],
+        ["V1.2", "2026-09-09", "系统架构组", "图纸三阶段管理与全生命周期协同深化：\n1. 图样阶段模型扩展（定型 STANDARD、临时 TEMPORARY、试制 PROTOTYPE）；\n2. 非标交付封存休眠、同类唤醒再启用与以图改图克隆派生；\n3. 试制试验合格转定型与图物同码闭环挂载。", "技术副总"],
+        ["V1.3", "2026-09-10", "系统架构组", "非标作业号与成本核算主物料规范落地：\n1. 临时图纸关联变更为公司核心主数据“非标作业号”（T26xxx/P26xxx）；\n2. 临时图纸一键进主物料核算成本，零部件 T26xxx-零件[M]，成台 T26xxx-成品[-02]；\n3. 落地自动流水推荐与建档接口。", "技术副总"]
     ]
     for r_idx, row in enumerate(rev_data):
         for c_idx, val in enumerate(row):
@@ -559,7 +561,19 @@ def main():
             "group": "3.3 受控图文档与 CAD 集成接口 (/api/v1/documents)",
             "items": [
                 ["方法与路径", "接口功能摘要", "参数 / 请求体", "返回数据 (data)", "权限点点位"],
-                ["GET /api/v1/documents", "分页检索受控图文档", "keyword, doc_type, page, size", "{ items: [], total: n }", "plm:doc:view"],
+                ["GET /api/v1/documents", "分页检索受控图文档", "keyword, doc_type, drawing_stage, temp_status, page, size", "{ items: [], total: n }", "plm:doc:view"],
+                ["POST /api/v1/documents", "创建图文档主档与首版", "Body: DocumentCreate (阶段/项目号/图物同码)", "DocumentOut", "plm:doc:create"],
+                ["GET /api/v1/documents/{id}", "获取图文档主档详情", "Path: doc_id", "DocumentOut (含生效版与全版本流)", "plm:doc:view"],
+                ["PUT /api/v1/documents/{id}", "修改图文档主档属性", "Path: doc_id, Body: DocumentUpdate", "DocumentOut", "plm:doc:edit"],
+                ["DELETE /api/v1/documents/{id}", "软删除图文档单据", "Path: doc_id", "{ success: true }", "plm:doc:delete"],
+                ["POST /api/v1/documents/{id}/revise", "图文档升版派生新版本", "Path: doc_id, Body: ReviseReq", "DocumentOut (产生新版次)", "plm:doc:edit"],
+                ["POST /api/v1/documents/{id}/revisions/{rev_id}/release", "终审发布图纸版本", "Path: doc_id, rev_id", "{ released: true }", "plm:doc:audit"],
+                ["POST /api/v1/documents/{id}/shelve", "临时非标图交付封存休眠", "Path: doc_id, Body: ShelveReq", "DocumentOut (temp_status=SHELVED)", "plm:doc:edit"],
+                ["POST /api/v1/documents/{id}/reactivate", "临时非标图唤醒再启用", "Path: doc_id, Body: ReactivateReq", "DocumentOut (temp_status=ACTIVE)", "plm:doc:edit"],
+                ["POST /api/v1/documents/{id}/promote", "试制图纸试验合格转定型", "Path: doc_id, Body: PromoteReq", "DocumentOut (转为STANDARD)", "plm:doc:edit"],
+                ["POST /api/v1/documents/{id}/clone-project", "以图改图派生新临时图", "Path: doc_id, Body: CloneReq", "DocumentOut (派生新项目临时图)", "plm:doc:create"],
+                ["GET /api/v1/documents/next-task-no", "生成推荐非标作业号", "Query: is_part (false=T整机, true=P配件)", "{ task_no: 'T26012' }", "plm:doc:view"],
+                ["POST /api/v1/documents/{id}/create-material", "临时图纸一键建主物料", "Path: doc_id, Body: CreateMatReq", "{ success: true, material_id... }", "plm:item:create"],
                 ["POST /api/v1/documents/upload", "物理图纸文件上传", "Multipart FormData (PDF/CAD)", "{ file_path, file_size }", "plm:doc:create"],
                 ["POST /api/v1/documents/cad/check-out", "CAD 锁定检出 (防并发)", "Body: { document_id }", "{ checkout_status, locked_by }", "plm:doc:edit"],
                 ["POST /api/v1/documents/cad/check-in", "CAD 检入更新并解锁", "Body: { document_id, file_path }", "更新后的图纸版本", "plm:doc:edit"],
@@ -665,6 +679,21 @@ def main():
 
     doc.add_paragraph()
 
+    p = doc.add_paragraph()
+    p.add_run("4.5 图纸三阶段协同、非标作业号与进主物料成本核算全闭环\n").font.bold = True
+    p.add_run(
+        "1. 定型图纸 (STANDARD)：面向成熟量产标准件与整机，严格走 ECN 工程变更流程；\n"
+        "2. 临时非标图纸 (TEMPORARY) 与非标作业号：专为客户定制订单出图，强绑定公司核心主数据“非标作业号”与客户名称。作业号规则统一为 T26012（特殊整机）或 P26012（配件），交付后封存休眠 (SHELVED)，同类订货可唤醒再启用 (ACTIVE) 或以图改图克隆派生 (clone-project)；\n"
+        "3. 试制图纸 (PROTOTYPE)：新品样机与试验件专用，车间防呆限定批次，考核合格后一键转定型 (promote)；\n"
+        "4. 图物同码双向受控映射：无论新建、改版、派生或转定型，系统自动检索主物料库并受控挂接，实现物料看图、图纸反查物料；\n"
+        "5. 进主物料核算成本全闭环：临时非标图纸一键建立主物料主档以精确核算制造成本：\n"
+        "   • 零部件编码：{非标作业号}-{原始零件码}[M]（如 T26012-JT75.1-1，坯料为 T26012-JT75.1-1M，配件为 P26012-JT75.1-1）；\n"
+        "   • 成台编码：{非标作业号}-{原始成品码}[-{台号序号}]（如基准成台 T26012-3DY400-60，第 2 台产品为 T26012-3DY400-60-02）；\n"
+        "   • 前端一键建档，后端自动建立 Material（LS/CP）、首版 ItemRevision 与 ItemDocument 映射。"
+    )
+
+    doc.add_paragraph()
+
     # 7. 架构演进与落地规范
     add_custom_heading(doc, "第五章 架构分包演进与协作规范", level=1)
     
@@ -702,7 +731,9 @@ def main():
     doc.add_paragraph()
 
     # 输出保存 Word
-    output_docx = os.path.abspath("docs/02-PLM/制造管理系统（PLM）子系统模块设计说明书V1.1.docx")
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    repo_root = os.path.dirname(os.path.dirname(script_dir))
+    output_docx = os.path.join(repo_root, "docs", "02-PLM", "制造管理系统（PLM）子系统模块设计说明书V1.1.docx")
     doc.save(output_docx)
     print(f"Word 文档已成功生成：{output_docx}")
 

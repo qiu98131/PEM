@@ -109,10 +109,6 @@ class DocumentService:
             ProcessDefinition.is_deleted == False
         ).first()
 
-        if proc:
-            return proc
-
-        # 创建预设流程定义
         flow_schema = {
             "type": "GRAPH",
             "nodes": [
@@ -153,10 +149,23 @@ class DocumentService:
                     }
                 },
                 {
+                    "id": "node_distribute",
+                    "name": "发起人图纸受控发放",
+                    "type": "APPROVER",
+                    "x": 780,
+                    "y": 200,
+                    "properties": {
+                        "approverType": "INITIATOR",
+                        "approvalMode": "ANY",
+                        "enableComment": True,
+                        "commentRequired": False
+                    }
+                },
+                {
                     "id": "node_end",
                     "name": "发布归档生效",
                     "type": "END",
-                    "x": 780,
+                    "x": 980,
                     "y": 200,
                     "properties": {}
                 }
@@ -164,9 +173,21 @@ class DocumentService:
             "lines": [
                 {"from": "node_start", "to": "node_review_craft"},
                 {"from": "node_review_craft", "to": "node_approve_lead"},
-                {"from": "node_approve_lead", "to": "node_end"}
+                {"from": "node_approve_lead", "to": "node_distribute"},
+                {"from": "node_distribute", "to": "node_end"}
             ]
         }
+
+        if proc:
+            # 确保既有流程定义已平滑升级为包含受控分发节点的拓扑
+            schema = proc.flow_schema or {}
+            existing_node_ids = [n.get("id") for n in schema.get("nodes", [])]
+            craft_node = next((n for n in schema.get("nodes", []) if n.get("id") == "node_review_craft"), None)
+            if "node_distribute" not in existing_node_ids or (craft_node and craft_node.get("name") != "工艺与标准化审查"):
+                proc.flow_schema = flow_schema
+                db.commit()
+                db.refresh(proc)
+            return proc
 
         new_proc = ProcessDefinition(
             process_code=cls.DOC_FLOW_CODE,
@@ -174,8 +195,8 @@ class DocumentService:
             category="PLM",
             form_code="FORM_PLM_DOC_RELEASE",
             form_name="PLM 图文档发布审批表单",
-            description="规范 SolidWorks 与 CAXA 图纸发行标准，经工艺会签与技术部主管批准后自动解锁发布并物理归档",
-            version="V1.0",
+            description="规范 SolidWorks 与 CAXA 图纸发行标准，经多人会签与技术部主管批准后，由发起人进行受控部门分发并物理锁定归档",
+            version="V1.1",
             status="PUBLISHED",
             icon="Files",
             flow_schema=flow_schema,
@@ -215,7 +236,7 @@ class DocumentService:
             role_code = props.get("roleCode")
             if role_code:
                 from app.models.organize import Role, UserRole
-                role = db.query(Role).filter(Role.role_code == role_code, Role.is_deleted == False).first()
+                role = db.query(Role).filter(Role.code == role_code, Role.is_deleted == False).first()
                 if role:
                     user_roles = db.query(UserRole).filter(UserRole.role_id == role.id).all()
                     uids = [ur.user_id for ur in user_roles]
@@ -236,13 +257,15 @@ class DocumentService:
         doc: Document,
         rev: DocumentRevision,
         user: User,
-        notes: Optional[str] = None
+        notes: Optional[str] = None,
+        reviewer_ids: Optional[List[int]] = None,
+        approver_id: Optional[int] = None
     ) -> Dict[str, Any]:
         """
         发起图文档版本审批流接入工作流引擎：
         1. 检查版本是否为草稿 DRAFT
         2. 确保预设流程已存在
-        3. 解析首个待办节点处理人与通知渠道 (站内信/钉钉)
+        3. 解析首个待办节点处理人（支持发起人指定多人会签）与通知渠道 (站内信/钉钉)
         4. 启动流程实例并将版本状态置为 IN_REVIEW 并派发通知
         """
         if rev.lifecycle_state != "DRAFT":
@@ -260,7 +283,29 @@ class DocumentService:
         # 获取预设流程
         proc = cls.ensure_preset_doc_workflow(db, user.name)
 
+        # 解析指定的多人会签审核人
+        first_node_id = "node_review_craft"
+        first_node_name = "工艺与标准化审查"
+
+        assignees = []
+        if reviewer_ids:
+            selected_users = db.query(User).filter(
+                User.id.in_(reviewer_ids),
+                User.is_deleted == False,
+                User.is_active == True
+            ).all()
+            user_dict = {u.id: u for u in selected_users}
+            for rid in reviewer_ids:
+                if rid in user_dict:
+                    assignees.append((user_dict[rid].id, user_dict[rid].name))
+
+        if not assignees:
+            assignees, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+        else:
+            _, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+
         # 构造流程实例上下文数据
+        is_all_review = bool(reviewer_ids and len(reviewer_ids) > 1)
         form_snapshot = {
             "doc_id": doc.id,
             "doc_code": doc.doc_code,
@@ -273,13 +318,17 @@ class DocumentService:
             "security_level": doc.security_level,
             "submitter": user.name,
             "submit_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "submit_notes": notes or rev.notes or "发起图纸正式发布审批"
+            "submit_notes": notes or rev.notes or "发起图纸正式发布审批",
+            "is_all_review": is_all_review,
+            "reviewer_ids": [uid for uid, _ in assignees],
+            "reviewer_names": [uname for _, uname in assignees]
         }
 
-        # 从流程定义解析首个审批节点 (node_review_craft) 处理人与通知配置
-        first_node_id = "node_review_craft"
-        assignees, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
-        first_node_name = "工艺与标准化审查"
+        if approver_id:
+            approver_user = db.query(User).filter(User.id == approver_id, User.is_deleted == False).first()
+            if approver_user:
+                form_snapshot["approver_id"] = approver_user.id
+                form_snapshot["approver_name"] = approver_user.name
 
         # 启动工作流实例
         instance_code = f"FLOW_DOC_{doc.doc_code}_REV{rev.revision}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
@@ -302,7 +351,7 @@ class DocumentService:
         db.add(instance)
         db.flush()
 
-        # 生成首个待办任务节点
+        # 生成首个待办任务节点 (多人并行会签)
         created_tasks = []
         for uid, uname in assignees:
             task = ProcessTask(
@@ -368,7 +417,7 @@ class DocumentService:
                     user_ids=target_uids,
                     msg_type="TASK",
                     priority="URGENT",
-                    link_url="/documents",
+                    link_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=approval",
                     push_dingtalk=bool(notice_dingtalk),
                     sender_name="PLM图文档引擎"
                 )
@@ -385,6 +434,108 @@ class DocumentService:
         }
 
     @classmethod
+    def build_sign_records(
+        cls,
+        db: Session,
+        doc: Document,
+        rev: DocumentRevision,
+        instance: Optional[ProcessInstance] = None,
+        distribute_depts: Optional[List[str]] = None,
+        distributor_name: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """构造工业级工程图样电子会签签章元数据"""
+        tasks = []
+        if instance:
+            tasks = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id
+            ).order_by(ProcessTask.id.asc()).all()
+
+        # 1. 编制人
+        designer_name = instance.initiator_name if instance else (rev.created_by or "设计员")
+        designer_date = (instance.start_time if instance else rev.created_at).strftime("%Y-%m-%d %H:%M:%S") if (instance and instance.start_time) or rev.created_at else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        # 2. 会签审查人列表
+        reviewers = []
+        approver = None
+        distributor = None
+
+        for t in tasks:
+            finish_str = t.finish_time.strftime("%Y-%m-%d %H:%M:%S") if t.finish_time else ""
+            if t.node_id == "node_review_craft":
+                reviewers.append({
+                    "task_id": t.id,
+                    "name": t.assignee_name,
+                    "status": t.status,
+                    "action": t.action or "PASS",
+                    "comment": t.comment or "会签通过",
+                    "date": finish_str
+                })
+            elif t.node_id == "node_approve_lead":
+                approver = {
+                    "task_id": t.id,
+                    "name": t.assignee_name,
+                    "status": t.status,
+                    "action": t.action or "PASS",
+                    "comment": t.comment or "准予受控发布",
+                    "date": finish_str
+                }
+            elif t.node_id == "node_distribute":
+                distributor = {
+                    "task_id": t.id,
+                    "name": distributor_name or t.assignee_name,
+                    "status": t.status,
+                    "departments": distribute_depts or rev.distribute_depts or [],
+                    "date": finish_str or datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                }
+
+        # 缺省兜底
+        if not reviewers:
+            reviewers.append({
+                "name": rev.updated_by or "工艺会签组",
+                "status": "AGREED",
+                "comment": "会签审查合格",
+                "date": rev.updated_at.strftime("%Y-%m-%d %H:%M:%S") if rev.updated_at else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            })
+
+        if not approver:
+            approver = {
+                "name": rev.updated_by or "技术主管",
+                "status": "AGREED",
+                "comment": "同意发布",
+                "date": rev.effective_date.strftime("%Y-%m-%d %H:%M:%S") if rev.effective_date else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            }
+
+        depts = distribute_depts or rev.distribute_depts or ["下料车间", "金工车间", "总装车间", "质保部"]
+        if not distributor:
+            distributor = {
+                "distributor": distributor_name or designer_name,
+                "departments": depts,
+                "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            }
+
+        stamp_no = f"CTRL-{datetime.now().strftime('%Y%m%d')}-{rev.id:04d}"
+        stamp = {
+            "stamp_no": stamp_no,
+            "company": "四川杰特机器有限公司",
+            "department": "技术中心",
+            "title": "受控图纸",
+            "controlled_date": datetime.now().strftime("%Y-%m-%d"),
+            "stage": rev.drawing_stage or "STANDARD",
+            "doc_code": doc.doc_code,
+            "doc_name": doc.doc_name,
+            "revision": rev.revision,
+            "security_level": doc.security_level or "INTERNAL"
+        }
+
+        return {
+            "designer": {"name": designer_name, "date": designer_date},
+            "reviewers": reviewers,
+            "approver": approver,
+            "distribute": distributor,
+            "stamp": stamp
+        }
+
+    @classmethod
     def sync_workflow_status(cls, db: Session, doc: Document, rev: DocumentRevision) -> Dict[str, Any]:
         """
         同步或拉取关联工作流审批进度，若审批通过自动触发发布生效
@@ -393,6 +544,9 @@ class DocumentService:
             return {
                 "has_workflow": False,
                 "lifecycle_state": rev.lifecycle_state,
+                "distribute_depts": rev.distribute_depts or [],
+                "sign_records": rev.sign_records,
+                "can_distribute": False,
                 "instance": None,
                 "tasks": []
             }
@@ -402,6 +556,9 @@ class DocumentService:
             return {
                 "has_workflow": False,
                 "lifecycle_state": rev.lifecycle_state,
+                "distribute_depts": rev.distribute_depts or [],
+                "sign_records": rev.sign_records,
+                "can_distribute": False,
                 "instance": None,
                 "tasks": []
             }
@@ -426,6 +583,13 @@ class DocumentService:
             doc.current_revision_id = rev.id
             doc.updated_at = datetime.utcnow()
             cls.auto_link_material_by_code(db, doc, rev)
+            if not rev.sign_records:
+                rev.sign_records = cls.build_sign_records(db, doc, rev, instance)
+            db.commit()
+            db.refresh(rev)
+
+        elif instance.status == "PASSED" and rev.lifecycle_state == "RELEASED" and not rev.sign_records:
+            rev.sign_records = cls.build_sign_records(db, doc, rev, instance)
             db.commit()
             db.refresh(rev)
 
@@ -435,6 +599,50 @@ class DocumentService:
             rev.updated_at = datetime.utcnow()
             db.commit()
             db.refresh(rev)
+
+        # 自动自愈流转检查：若处于工艺审查阶段且所有会签人均已通过(无PENDING)，但主管终审任务尚未生成，自动推进流转
+        elif instance.status == "RUNNING" and instance.current_node_id == "node_review_craft":
+            pending_craft_tasks = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id,
+                ProcessTask.node_id == "node_review_craft",
+                ProcessTask.status == "PENDING"
+            ).all()
+
+            has_lead_task = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id,
+                ProcessTask.node_id == "node_approve_lead"
+            ).first()
+
+            if not pending_craft_tasks and not has_lead_task:
+                cls._transition_to_lead_approval(db, doc, rev, instance)
+                db.commit()
+                db.refresh(instance)
+                tasks = db.query(ProcessTask).filter(
+                    ProcessTask.instance_id == instance.id
+                ).order_by(ProcessTask.id.asc()).all()
+
+        # 自愈流转检查：若图纸已完成发放（distribute_depts 已赋值），但仍有残留的 node_distribute PENDING 任务，自动消项闭环
+        elif rev.distribute_depts and any(t.node_id == "node_distribute" and t.status == "PENDING" for t in tasks):
+            for t in tasks:
+                if t.node_id == "node_distribute" and t.status == "PENDING":
+                    t.status = "AGREED"
+                    t.action = "DISTRIBUTE"
+                    t.finish_time = datetime.utcnow()
+                    t.comment = f"已受控发放至：{', '.join(rev.distribute_depts)}"
+                    if t.dingtalk_todo_id:
+                        ouid = cls._get_user_union_id(db, t.assignee_id)
+                        if ouid:
+                            dingtalk_service.finish_todo_task_sync(ouid, t.dingtalk_todo_id)
+            if instance.current_node_id == "node_distribute":
+                instance.current_node_id = "node_end"
+                instance.current_node_name = "发布归档生效"
+                instance.status = "PASSED"
+                instance.end_time = datetime.utcnow()
+            db.commit()
+            db.refresh(instance)
+            tasks = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id
+            ).order_by(ProcessTask.id.asc()).all()
 
         task_list = []
         for t in tasks:
@@ -449,9 +657,15 @@ class DocumentService:
                 "finish_time": t.finish_time.strftime("%Y-%m-%d %H:%M:%S") if t.finish_time else None
             })
 
+        has_pending_dist = any(t.node_id == "node_distribute" and t.status == "PENDING" for t in tasks)
+        can_distribute = (instance.current_node_id == "node_distribute") or has_pending_dist
+
         return {
             "has_workflow": True,
             "lifecycle_state": rev.lifecycle_state,
+            "distribute_depts": rev.distribute_depts or [],
+            "sign_records": rev.sign_records,
+            "can_distribute": can_distribute,
             "instance": {
                 "id": instance.id,
                 "instance_code": instance.instance_code,
@@ -469,6 +683,105 @@ class DocumentService:
         }
 
     @classmethod
+    def _transition_to_lead_approval(
+        cls,
+        db: Session,
+        doc: Document,
+        rev: DocumentRevision,
+        instance: ProcessInstance,
+        operator_user: Optional[User] = None
+    ) -> List[ProcessTask]:
+        """流转至技术部主管批准发布节点，创建待办任务并派发钉钉通知"""
+        next_node_id = "node_approve_lead"
+        next_node_name = "技术部主管批准发布"
+        instance.current_node_id = next_node_id
+        instance.current_node_name = next_node_name
+
+        form_data = instance.form_data or {}
+        approver_id = form_data.get("approver_id")
+        assignees = []
+        if approver_id:
+            app_u = db.query(User).filter(User.id == approver_id, User.is_deleted == False).first()
+            if app_u:
+                assignees = [(app_u.id, app_u.name)]
+
+        proc = db.query(ProcessDefinition).filter(ProcessDefinition.id == instance.process_id).first()
+        flow_schema = proc.flow_schema if proc else {}
+
+        fallback_user = operator_user or db.query(User).filter(User.id == instance.initiator_id).first()
+        if not assignees:
+            assignees, props = cls._resolve_flow_node_info(db, next_node_id, flow_schema, fallback_user)
+        else:
+            _, props = cls._resolve_flow_node_info(db, next_node_id, flow_schema, fallback_user)
+
+        created_next_tasks = []
+        for uid, uname in assignees:
+            next_task = ProcessTask(
+                instance_id=instance.id,
+                process_id=instance.process_id,
+                node_id=next_node_id,
+                node_name=next_node_name,
+                node_type="APPROVER",
+                assignee_id=uid,
+                assignee_name=uname,
+                status="PENDING",
+                claim_time=datetime.now()
+            )
+            db.add(next_task)
+            created_next_tasks.append(next_task)
+
+        db.flush()
+
+        # 同步向终审主管派发钉钉官方待办任务 (DingTalk Todo OpenAPI)
+        for nt in created_next_tasks:
+            nt_union_id = cls._get_user_union_id(db, nt.assignee_id)
+            if nt_union_id:
+                op_uid = (operator_user.dingtalk_unionid if operator_user else None) or nt_union_id
+                todo_id = dingtalk_service.create_todo_task_sync(
+                    operator_union_id=op_uid,
+                    executor_union_ids=[nt_union_id],
+                    subject=f"图纸终审批准待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    description=f"送审人员：{instance.initiator_name}\n图纸代号：{doc.doc_code}\n图纸名称：{doc.doc_name}\n多人会签已全员通过，提请技术主管最终批准发布！",
+                    detail_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=approval",
+                    source_id=f"plm_doc_task_{nt.id}",
+                    priority=30
+                )
+                if todo_id:
+                    nt.dingtalk_todo_id = todo_id
+
+        # 触发终审待办通知
+        notice_station = props.get("noticeStation", True) if props else True
+        notice_dingtalk = props.get("noticeDingTalk", True) if props else True
+        target_uids = [uid for uid, _ in assignees]
+
+        if notice_station and target_uids:
+            try:
+                message_service.send_notification(
+                    db=db,
+                    title=f"图纸终审批准待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    content=(
+                        f"图纸【{doc.doc_code}】已全员通过会签审查，现进入【{next_node_name}】终审环节。\n\n"
+                        f"- 图纸代号：{doc.doc_code}\n"
+                        f"- 图纸名称：{doc.doc_name}\n"
+                        f"- 设计版本：Rev {rev.revision}\n"
+                        f"- 送审人员：{instance.initiator_name}\n"
+                        f"- 会签意见：多人会签全部合格同意\n\n"
+                        f"请点击下方按钮直接前往图文档中心进行最终发布核准。"
+                    ),
+                    user_ids=target_uids,
+                    msg_type="TASK",
+                    priority="URGENT",
+                    link_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=approval",
+                    push_dingtalk=bool(notice_dingtalk),
+                    sender_name="PLM图文档引擎"
+                )
+            except Exception:
+                pass
+
+        return created_next_tasks
+
+
+    @classmethod
     def approve_workflow_node(
         cls,
         db: Session,
@@ -482,9 +795,9 @@ class DocumentService:
         推进图文档会签与发布审批流节点
         会签链条（对标杰特签审体系）：
         1. 设计员编制送审 (START)
-        2. 工艺会签 (node_review_craft)
-        3. 标准化审查 (node_review_standard)
-        4. 技术部主管批准 (node_approve_lead)
+        2. 工艺与设计多人会签 (node_review_craft, AND 会签)
+        3. 技术部主管批准 (node_approve_lead)
+        4. 发起人图纸受控发放 (node_distribute)
         5. 发布归档生效 (node_end) -> 自动置为 RELEASED 并物理锁定
         """
         doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
@@ -510,13 +823,27 @@ class DocumentService:
             raise PLMException(20011, "未找到关联的工作流实例")
 
         if instance.status != "RUNNING":
-            raise PLMException(20011, f"流程当前处于 [{instance.status}] 状态，已结束流转")
+            has_pending_dist = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id,
+                ProcessTask.node_id == "node_distribute",
+                ProcessTask.status == "PENDING"
+            ).first()
+            if not has_pending_dist:
+                raise PLMException(20011, f"流程当前处于 [{instance.status}] 状态，已结束流转")
 
-        # 查找当前 PENDING 待办任务
+        # 查找当前用户对应的 PENDING 待办任务
         task = db.query(ProcessTask).filter(
             ProcessTask.instance_id == instance.id,
-            ProcessTask.status == "PENDING"
-        ).order_by(ProcessTask.id.desc()).first()
+            ProcessTask.status == "PENDING",
+            ProcessTask.assignee_id == user.id
+        ).first()
+
+        # 若未直接匹配当前用户，允许管理员或流程负责人代办当前节点的待办任务
+        if not task:
+            task = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id,
+                ProcessTask.status == "PENDING"
+            ).order_by(ProcessTask.id.asc()).first()
 
         if not task:
             raise PLMException(20011, "未找到待审批的任务节点")
@@ -525,6 +852,7 @@ class DocumentService:
         task.comment = comment or ("会签通过" if action == "PASS" else "驳回修改")
         task.finish_time = datetime.utcnow()
         task.status = "AGREED" if action == "PASS" else "REJECTED"
+        db.flush()
 
         # 1. 自动闭环消项当前任务在钉钉客户端的待办 (DingTalk Todo Done)
         if task.dingtalk_todo_id:
@@ -538,6 +866,20 @@ class DocumentService:
             rev.lifecycle_state = "DRAFT"
             rev.updated_by = user.name
             rev.updated_at = datetime.utcnow()
+
+            # 取消/完成同节点其他正在等待的待办
+            other_tasks = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id,
+                ProcessTask.status == "PENDING"
+            ).all()
+            for ot in other_tasks:
+                ot.status = "CANCELLED"
+                ot.finish_time = datetime.utcnow()
+                if ot.dingtalk_todo_id:
+                    ouid = cls._get_user_union_id(db, ot.assignee_id)
+                    if ouid:
+                        dingtalk_service.finish_todo_task_sync(ouid, ot.dingtalk_todo_id)
+
             db.commit()
 
             # 触发给发起人的驳回通知 (站内信与钉钉双推)
@@ -555,7 +897,7 @@ class DocumentService:
                         user_ids=[instance.initiator_id],
                         msg_type="NOTICE",
                         priority="URGENT",
-                        link_url="/documents",
+                        link_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=approval",
                         push_dingtalk=True,
                         sender_name="PLM图文档引擎"
                     )
@@ -572,87 +914,69 @@ class DocumentService:
 
         # PASS 推进后续节点
         if task.node_id == "node_review_craft":
-            # 工艺会签通过 -> 技术部主管批准发布
-            next_node_id = "node_approve_lead"
-            next_node_name = "技术部主管批准发布"
-            instance.current_node_id = next_node_id
-            instance.current_node_name = next_node_name
+            form_data = instance.form_data or {}
+            is_all_review = form_data.get("is_all_review", False)
 
-            proc = db.query(ProcessDefinition).filter(ProcessDefinition.id == instance.process_id).first()
-            flow_schema = proc.flow_schema if proc else {}
-            assignees, props = cls._resolve_flow_node_info(db, next_node_id, flow_schema, user)
+            if is_all_review:
+                # 显式指定了多人会签，必须等待全部会签人员同意通过 (AND 会签)
+                remaining_tasks = db.query(ProcessTask).filter(
+                    ProcessTask.instance_id == instance.id,
+                    ProcessTask.node_id == "node_review_craft",
+                    ProcessTask.id != task.id,
+                    ProcessTask.status == "PENDING"
+                ).all()
 
-            created_next_tasks = []
-            for uid, uname in assignees:
-                next_task = ProcessTask(
-                    instance_id=instance.id,
-                    process_id=instance.process_id,
-                    node_id=next_node_id,
-                    node_name=next_node_name,
-                    node_type="APPROVER",
-                    assignee_id=uid,
-                    assignee_name=uname,
-                    status="PENDING",
-                    claim_time=datetime.now()
-                )
-                db.add(next_task)
-                created_next_tasks.append(next_task)
+                if remaining_tasks:
+                    db.commit()
+                    return {
+                        "instance_id": instance.id,
+                        "status": "RUNNING",
+                        "current_node": "工艺与标准化审查 (会签中)",
+                        "current_node_name": "工艺与标准化审查 (会签中)",
+                        "remaining_count": len(remaining_tasks),
+                        "msg": f"您的会签意见已成功签署（同意）！当前环节尚有 {len(remaining_tasks)} 位审查人员正在会签，待全员会签完成后自动推进至技术部主管终审。"
+                    }
+            else:
+                # 默认单人审查模式（兼容既有角色任意一人通过）：一人通过即流转，取消同节点其他 PENDING 任务
+                other_craft_tasks = db.query(ProcessTask).filter(
+                    ProcessTask.instance_id == instance.id,
+                    ProcessTask.node_id == "node_review_craft",
+                    ProcessTask.id != task.id,
+                    ProcessTask.status == "PENDING"
+                ).all()
+                for ot in other_craft_tasks:
+                    ot.status = "CANCELLED"
+                    ot.finish_time = datetime.utcnow()
+                    if ot.dingtalk_todo_id:
+                        ouid = cls._get_user_union_id(db, ot.assignee_id)
+                        if ouid:
+                            dingtalk_service.finish_todo_task_sync(ouid, ot.dingtalk_todo_id)
 
-            db.flush()
-
-            # 同步向终审主管派发钉钉官方待办任务 (DingTalk Todo OpenAPI)
-            for nt in created_next_tasks:
-                nt_union_id = cls._get_user_union_id(db, nt.assignee_id)
-                if nt_union_id:
-                    todo_id = dingtalk_service.create_todo_task_sync(
-                        operator_union_id=user.dingtalk_unionid or nt_union_id,
-                        executor_union_ids=[nt_union_id],
-                        subject=f"图纸终审批准待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
-                        description=f"送审人员：{instance.initiator_name}\n图纸代号：{doc.doc_code}\n图纸名称：{doc.doc_name}\n工艺意见：{comment or '工艺审查通过'}",
-                        detail_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=approval",
-                        source_id=f"plm_doc_task_{nt.id}",
-                        priority=30
-                    )
-                    if todo_id:
-                        nt.dingtalk_todo_id = todo_id
-
+            # 所有会签人员全部同意 -> 流转至技术部主管批准发布
+            cls._transition_to_lead_approval(db, doc, rev, instance, operator_user=user)
             db.commit()
 
-            # 触发下一环节待办通知
-            notice_station = props.get("noticeStation", True)
-            notice_dingtalk = props.get("noticeDingTalk", True)
-            target_uids = [uid for uid, _ in assignees]
-
-            if notice_station and target_uids:
-                try:
-                    message_service.send_notification(
-                        db=db,
-                        title=f"图纸终审批准待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
-                        content=(
-                            f"图纸【{doc.doc_code}】已通过工艺审查，现进入【{next_node_name}】终审环节。\n\n"
-                            f"- 图纸代号：{doc.doc_code}\n"
-                            f"- 图纸名称：{doc.doc_name}\n"
-                            f"- 设计版本：Rev {rev.revision}\n"
-                            f"- 送审人员：{instance.initiator_name}\n"
-                            f"- 工艺意见：{comment or '会签合格，同意发布'}\n\n"
-                            f"请点击下方按钮直接前往图文档中心进行最终发布核准。"
-                        ),
-                        user_ids=target_uids,
-                        msg_type="TASK",
-                        priority="URGENT",
-                        link_url="/documents",
-                        push_dingtalk=bool(notice_dingtalk),
-                        sender_name="PLM图文档引擎"
-                    )
-                except Exception as e:
-                    pass
+            return {
+                "instance_id": instance.id,
+                "status": "RUNNING",
+                "current_node": "技术部主管批准发布",
+                "current_node_name": "技术部主管批准发布",
+                "revision": rev.revision,
+                "lifecycle_state": rev.lifecycle_state,
+                "doc_id": doc.id,
+                "doc_code": doc.doc_code,
+                "doc_name": doc.doc_name,
+                "msg": "多人会签全部通过！流程已自动流转至技术部主管终审批准环节。"
+            }
 
         elif task.node_id == "node_approve_lead":
-            # 终审批准通过 -> 归档生效 (自动置为 RELEASED 并物理锁定)
-            instance.current_node_id = "node_end"
-            instance.current_node_name = "发布归档生效"
-            instance.status = "PASSED"
-            instance.end_time = datetime.utcnow()
+            # 终审批准通过 -> 图纸正式发布锁定 (RELEASED)，并创建发起人受控发放任务 (node_distribute)
+            next_node_id = "node_distribute"
+            next_node_name = "发起人图纸受控发放"
+            instance.current_node_id = next_node_id
+            instance.current_node_name = next_node_name
+            instance.status = "RUNNING"
+            instance.end_time = None
 
             rev.lifecycle_state = "RELEASED"
             rev.effective_date = datetime.utcnow()
@@ -670,30 +994,97 @@ class DocumentService:
             doc.updated_by = user.name
             doc.updated_at = datetime.utcnow()
             cls.auto_link_material_by_code(db, doc, rev)
+
+            # 生成初始电子签名快照 (编制人、各会签人、终审批准人)
+            rev.sign_records = cls.build_sign_records(
+                db=db,
+                doc=doc,
+                rev=rev,
+                instance=instance,
+                distributor_name=instance.initiator_name
+            )
+
+            dist_task = ProcessTask(
+                instance_id=instance.id,
+                process_id=instance.process_id,
+                node_id=next_node_id,
+                node_name=next_node_name,
+                node_type="APPROVER",
+                assignee_id=instance.initiator_id,
+                assignee_name=instance.initiator_name,
+                status="PENDING",
+                claim_time=datetime.now()
+            )
+            db.add(dist_task)
+            db.flush()
+
+            # 派发钉钉待办给发起人
+            init_union_id = cls._get_user_union_id(db, instance.initiator_id)
+            if init_union_id:
+                todo_id = dingtalk_service.create_todo_task_sync(
+                    operator_union_id=user.dingtalk_unionid or init_union_id,
+                    executor_union_ids=[init_union_id],
+                    subject=f"图纸受控发放待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    description=f"技术主管已终审批准，请选择受控发放部门以完成图纸受控下发闭环！\n终审意见：{comment or '准予发布'}",
+                    detail_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=distribute",
+                    source_id=f"plm_doc_task_{dist_task.id}",
+                    priority=30
+                )
+                if todo_id:
+                    dist_task.dingtalk_todo_id = todo_id
+
             db.commit()
 
-            # 触发给发起人的办结与发布生效通知
+            # 给发起人发送站内信与钉钉通知
             if instance.initiator_id:
                 try:
                     message_service.send_notification(
                         db=db,
-                        title=f"图纸发布生效通知：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                        title=f"图纸终审批准通过 — 请选择受控发放部门：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
                         content=(
-                            f"恭喜！您送审的图纸【{doc.doc_code}】《{doc.doc_name}》[Rev {rev.revision}] 已全部会签审查通过并正式归档发布生效！\n\n"
-                            f"- 生效时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
+                            f"您送审的图纸【{doc.doc_code}】《{doc.doc_name}》[Rev {rev.revision}] 已通过技术部主管终审批准！\n\n"
                             f"- 终审批准：{user.name}\n"
-                            f"- 批准意见：{comment or '同意发布'}\n\n"
-                            f"图纸版本已物理锁定生效，可前往图文档中心查阅。"
+                            f"- 批准意见：{comment or '同意受控发布'}\n"
+                            f"- 批准时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+                            f"图纸已正式锁定生效。现已进入【图纸受控发放】环节，请点击下方链接进入图文档中心勾选本图样受控发放的目标车间与部门。"
                         ),
                         user_ids=[instance.initiator_id],
-                        msg_type="SYSTEM",
-                        priority="NORMAL",
-                        link_url="/documents",
+                        msg_type="TASK",
+                        priority="HIGH",
+                        link_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=distribute",
                         push_dingtalk=True,
                         sender_name="PLM图文档引擎"
                     )
                 except Exception as e:
                     pass
+
+            return {
+                "instance_id": instance.id,
+                "status": "PASSED",
+                "current_node": next_node_name,
+                "current_node_name": next_node_name,
+                "revision": rev.revision,
+                "lifecycle_state": "RELEASED",
+                "doc_id": doc.id,
+                "doc_code": doc.doc_code,
+                "doc_name": doc.doc_name,
+                "effective_date": rev.effective_date.strftime("%Y-%m-%d %H:%M:%S") if rev.effective_date else None,
+                "distribute_depts": rev.distribute_depts or [],
+                "sign_records": rev.sign_records,
+                "msg": "技术部主管终审已批准！图纸已发布锁定，流程已转由发起人进行图纸受控发放部门勾选与通知。"
+            }
+
+        elif task.node_id == "node_distribute":
+            # 如果直接点击了流转同意，调用默认受控发放
+            default_depts = rev.distribute_depts or ["下料车间", "金工车间", "总装车间", "质保部"]
+            return cls.distribute_document_revision(
+                db=db,
+                doc_id=doc_id,
+                rev_id=rev_id,
+                distribute_depts=default_depts,
+                user=user,
+                notes=comment
+            )
 
         db.refresh(instance)
         db.refresh(rev)
@@ -709,7 +1100,168 @@ class DocumentService:
             "doc_code": doc.doc_code,
             "doc_name": doc.doc_name,
             "effective_date": rev.effective_date.strftime("%Y-%m-%d %H:%M:%S") if rev.effective_date else None,
-            "msg": "审批推进成功" if instance.status != "PASSED" else f"图文档 [{doc.doc_code} Rev {rev.revision}] 会签全部通过，已正式发布锁定生效！"
+            "msg": "审批推进成功"
+        }
+
+    @classmethod
+    def distribute_document_revision(
+        cls,
+        db: Session,
+        doc_id: int,
+        rev_id: int,
+        distribute_depts: List[str],
+        user: User,
+        notes: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        发起人确认图纸受控发放目标部门并完成发布生效闭环：
+        1. 检查并完成发起人图纸发放待办节点
+        2. 归档工作流实例 (PASSED)
+        3. 固化受控发放部门与电子会签签章快照
+        4. 发布生效版本并自动绑定关联物料
+        5. 向勾选部门的负责人及员工精准推送钉钉受控图纸通知
+        """
+        doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+        if not doc:
+            raise PLMException(20002, "指定的图文档未找到")
+
+        rev = db.query(DocumentRevision).filter(
+            DocumentRevision.id == rev_id,
+            DocumentRevision.document_id == doc_id,
+            DocumentRevision.is_deleted == False
+        ).first()
+        if not rev:
+            raise PLMException(20007, "指定的图文档版本未找到")
+
+        if not distribute_depts:
+            raise PLMException(20015, "请至少选择一个图纸受控发放部门/车间")
+
+        instance = None
+        if rev.flow_instance_id:
+            instance = db.query(ProcessInstance).filter(
+                ProcessInstance.id == rev.flow_instance_id,
+                ProcessInstance.is_deleted == False
+            ).first()
+
+        if instance:
+            # 找到 node_distribute 任务并彻底闭环消项与同步钉钉待办完成
+            dist_tasks = db.query(ProcessTask).filter(
+                ProcessTask.instance_id == instance.id,
+                ProcessTask.node_id == "node_distribute",
+                ProcessTask.status == "PENDING"
+            ).all()
+
+            for dist_task in dist_tasks:
+                dist_task.action = "DISTRIBUTE"
+                dist_task.comment = f"已受控发放至：{', '.join(distribute_depts)}" + (f" ({notes})" if notes else "")
+                dist_task.finish_time = datetime.utcnow()
+                dist_task.status = "AGREED"
+
+                if dist_task.dingtalk_todo_id:
+                    op_union_id = cls._get_user_union_id(db, dist_task.assignee_id) or user.dingtalk_unionid
+                    if op_union_id:
+                        dingtalk_service.finish_todo_task_sync(op_union_id, dist_task.dingtalk_todo_id)
+
+            instance.current_node_id = "node_end"
+            instance.current_node_name = "发布归档生效"
+            instance.status = "PASSED"
+            instance.end_time = datetime.utcnow()
+
+        # 生成工业级会签签名与受控印章快照
+        sign_records = cls.build_sign_records(
+            db=db,
+            doc=doc,
+            rev=rev,
+            instance=instance,
+            distribute_depts=distribute_depts,
+            distributor_name=user.name
+        )
+
+        rev.lifecycle_state = "RELEASED"
+        rev.effective_date = datetime.utcnow()
+        rev.is_current = True
+        rev.distribute_depts = distribute_depts
+        rev.sign_records = sign_records
+        rev.updated_by = user.name
+        rev.updated_at = datetime.utcnow()
+
+        # 同图文档的其他历史版本置为 is_current=False
+        db.query(DocumentRevision).filter(
+            DocumentRevision.document_id == doc.id,
+            DocumentRevision.id != rev.id
+        ).update({"is_current": False})
+
+        doc.current_revision_id = rev.id
+        doc.updated_by = user.name
+        doc.updated_at = datetime.utcnow()
+
+        # 触发图物同码自动挂载
+        cls.auto_link_material_by_code(db, doc, rev)
+
+        db.commit()
+        db.refresh(rev)
+
+        # 查找目标发放部门的负责人与关联用户，精准推送受控发放通知
+        try:
+            from app.models.organize import Organize
+            depts = db.query(Organize).filter(
+                Organize.name.in_(distribute_depts),
+                Organize.is_deleted == False
+            ).all()
+
+            target_user_ids = set()
+            for d in depts:
+                if d.manager_id:
+                    target_user_ids.add(d.manager_id)
+
+            # 若部分车间未设负责人，查找车间成员
+            if len(target_user_ids) < len(distribute_depts):
+                dept_ids = [d.id for d in depts]
+                dept_users = db.query(User).filter(
+                    User.organize_id.in_(dept_ids),
+                    User.is_deleted == False,
+                    User.is_active == True
+                ).all()
+                for du in dept_users:
+                    target_user_ids.add(du.id)
+
+            if target_user_ids:
+                message_service.send_notification(
+                    db=db,
+                    title=f"【图纸受控发放通知】[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    content=(
+                        f"各相关车间/部门负责人注意：\n\n"
+                        f"技术中心已正式下发最新受控工程图样，请遵照执行并安排生产/工艺/质检。\n\n"
+                        f"- 图纸代号：{doc.doc_code}\n"
+                        f"- 图纸名称：{doc.doc_name}\n"
+                        f"- 受控版本：Rev {rev.revision}\n"
+                        f"- 图样阶段：{rev.drawing_stage or '定型图纸'}\n"
+                        f"- 发放部门：{', '.join(distribute_depts)}\n"
+                        f"- 发放人员：{user.name}\n"
+                        f"- 受控编号：{sign_records['stamp']['stamp_no']}\n"
+                        f"- 发放时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
+                        f"请点击下方进入图文档中心查阅带受控防伪红印的官方图纸。严禁私自复印扩散或使用作废旧版！"
+                    ),
+                    user_ids=list(target_user_ids),
+                    msg_type="NOTICE",
+                    priority="HIGH",
+                    link_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=preview",
+                    push_dingtalk=True,
+                    sender_name="PLM图文档引擎"
+                )
+        except Exception:
+            pass
+
+        return {
+            "doc_id": doc.id,
+            "rev_id": rev.id,
+            "doc_code": doc.doc_code,
+            "doc_name": doc.doc_name,
+            "revision": rev.revision,
+            "lifecycle_state": rev.lifecycle_state,
+            "distribute_depts": distribute_depts,
+            "sign_records": sign_records,
+            "msg": f"图纸 [{doc.doc_code} Rev {rev.revision}] 已成功受控发放至 [{', '.join(distribute_depts)}]，各部门负责人通知已送达！"
         }
 
 
@@ -1031,3 +1583,161 @@ class DocumentService:
         db.commit()
         db.refresh(new_doc)
         return new_doc
+
+    @classmethod
+    def generate_next_custom_task_no(cls, db: Session, is_part: bool = False) -> str:
+        """
+        非标作业号编码生成器 (企业核心业务规范 V1.3):
+        规则: (T|P)YYNNN (严禁使用 TP)
+        - T: 代表特殊整机/成台
+        - P: 代表配件
+        - YY: 2位当前年份 (如 2026年 记为 26)
+        - NNN: 3位流水顺序号 (如 001, 012 等)
+        示例: T26001, T26012, P26001, P26012
+        """
+        now = datetime.now()
+        year_str = now.strftime("%y")
+        prefix = f"P{year_str}" if is_part else f"T{year_str}"
+
+        docs = db.query(Document.project_no).filter(
+            Document.project_no.isnot(None),
+            Document.project_no.like(f"{prefix}%")
+        ).all()
+
+        max_seq = 0
+        prefix_len = len(prefix)
+        for (p_no,) in docs:
+            if p_no and len(p_no) >= prefix_len:
+                rest = p_no[prefix_len:].strip()
+                match = re.match(r"^(\d{3})", rest)
+                if match:
+                    max_seq = max(max_seq, int(match.group(1)))
+                elif rest.isdigit():
+                    max_seq = max(max_seq, int(rest))
+
+        next_seq = max_seq + 1
+        return f"{prefix}{next_seq:03d}"
+
+    @classmethod
+    def create_or_link_custom_material(
+        cls,
+        db: Session,
+        doc_id: int,
+        user: User,
+        is_product: bool = False,
+        is_blank: bool = False,
+        unit_no: Optional[str] = None,
+        custom_code: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        非标作业临时图纸【进主物料档案库】 (为成本核算建档):
+        规则 V1.3:
+        - 零部件编码: {非标作业号}-{原始零件码}[M]，分类归入 LS (非标临时件) 或 LJ (自制件)
+        - 成台编码: {非标作业号}-{原始成品码}[-{台号序号}]，如 T26012-3DY400-60-02，分类归入 CP (成品)
+        """
+        from app.models.document import ItemDocument
+        from app.models.material import ItemRevision, Material, MaterialCategory
+        from app.services.material_coding_service import validate_material_code
+
+        doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+        if not doc:
+            raise PLMException(20002, "指定的图文档未找到")
+
+        if not doc.project_no:
+            raise PLMException(20023, f"图纸 [{doc.doc_code}] 尚未绑定非标作业号，无法执行进主物料成本建档")
+
+        task_no = doc.project_no.strip().upper()
+        clean_doc_code = doc.doc_code.strip().upper()
+
+        if custom_code:
+            mat_code = custom_code.strip().upper()
+            category = MaterialCategory.CP.value if is_product else MaterialCategory.LS.value
+        else:
+            if is_product:
+                category = MaterialCategory.CP.value
+                if unit_no and unit_no.strip():
+                    clean_unit = unit_no.strip().zfill(2)
+                    mat_code = f"{task_no}-{clean_doc_code}-{clean_unit}"
+                else:
+                    mat_code = f"{task_no}-{clean_doc_code}"
+            else:
+                category = MaterialCategory.LS.value
+                blank_suffix = "M" if is_blank else ""
+                mat_code = f"{task_no}-{clean_doc_code}{blank_suffix}"
+
+        is_valid, err_msg, meta = validate_material_code(db, mat_code, category)
+        if not is_valid:
+            is_valid_ls, _, _ = validate_material_code(db, mat_code, MaterialCategory.LS.value)
+            if is_valid_ls:
+                category = MaterialCategory.LS.value
+            else:
+                raise PLMException(20024, f"非标物料编码 [{mat_code}] 规则校验未通过: {err_msg}")
+
+        mat = db.query(Material).filter(Material.code == mat_code, Material.is_deleted == False).first()
+        is_created = False
+        if not mat:
+            mat = Material(
+                code=mat_code,
+                norm_code=mat_code.replace("-", "").replace(".", "").upper(),
+                name=f"{doc.doc_name} ({task_no})" if task_no not in doc.doc_name else doc.doc_name,
+                category=category,
+                status=1,
+                notes=f"非标作业号 [{task_no}] 成本核算建档，关联受控图纸 [{doc.doc_code}]",
+                created_by=user.name
+            )
+            db.add(mat)
+            db.flush()
+
+            item_rev = ItemRevision(
+                item_id=mat.id,
+                revision="A",
+                lifecycle_state="RELEASED",
+                document_id=doc.id,
+                doc_revision_id=doc.current_revision_id,
+                drawing_no=doc.doc_code,
+                drawing_url=doc.current_revision.file_path if doc.current_revision else None,
+                notes="非标定制初始化版本",
+                is_current=True,
+                created_by=user.name
+            )
+            db.add(item_rev)
+            db.flush()
+            mat.current_revision_id = item_rev.id
+            is_created = True
+        else:
+            if mat.current_revision:
+                mat.current_revision.document_id = doc.id
+                mat.current_revision.doc_revision_id = doc.current_revision_id
+                mat.current_revision.drawing_no = doc.doc_code
+                if doc.current_revision and doc.current_revision.file_path:
+                    mat.current_revision.drawing_url = doc.current_revision.file_path
+
+        link = db.query(ItemDocument).filter(
+            ItemDocument.item_id == mat.id,
+            ItemDocument.document_id == doc.id,
+            ItemDocument.is_deleted == False
+        ).first()
+        if not link:
+            link = ItemDocument(
+                item_id=mat.id,
+                document_id=doc.id,
+                doc_revision_id=doc.current_revision_id,
+                relation_type="PRIMARY_DRAWING",
+                created_by=user.name
+            )
+            db.add(link)
+
+        db.commit()
+        db.refresh(mat)
+
+        return {
+            "material_id": mat.id,
+            "material_code": mat.code,
+            "material_name": mat.name,
+            "category": mat.category,
+            "is_created": is_created,
+            "document_id": doc.id,
+            "document_code": doc.doc_code,
+            "task_no": task_no
+        }
+

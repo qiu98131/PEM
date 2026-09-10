@@ -391,8 +391,9 @@ onMounted(async () => {
 
   // 如果已经在钉钉客户端且已成功免登
   if (authStore.isDingTalk) {
+    const redirect = (route.query.redirect as string) || '/'
     if (authStore.user) {
-      router.push('/')
+      router.push(redirect)
       return
     } else {
       // 自动触发免登
