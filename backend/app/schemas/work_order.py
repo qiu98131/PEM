@@ -52,6 +52,11 @@ class WorkOrderBase(BaseModel):
     status: Optional[str] = "IN_PROGRESS"
     priority: Optional[str] = "NORMAL"
     due_time: Optional[datetime] = None
+    job_no: Optional[str] = None
+    doc_code: Optional[str] = None
+    doc_revision: Optional[str] = None
+    drawing_url: Optional[str] = None
+    dist_id: Optional[int] = None
 
 
 class WorkOrderCreate(WorkOrderBase):
@@ -66,6 +71,11 @@ class WorkOrderUpdate(BaseModel):
     status: Optional[str] = None
     priority: Optional[str] = None
     due_time: Optional[datetime] = None
+    job_no: Optional[str] = None
+    doc_code: Optional[str] = None
+    doc_revision: Optional[str] = None
+    drawing_url: Optional[str] = None
+    dist_id: Optional[int] = None
 
 
 class WorkOrderOut(WorkOrderBase):

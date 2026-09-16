@@ -358,7 +358,7 @@ def main():
             show_message("PLM 检入提示", err_msg, is_error=True)
     else:
         # 不存在：自动创建并入库首发版本 Rev A
-        print(f">>> 该图纸为首发图样，正在自动创建图文档主档...")
+        print(">>> 该图纸为首发图样，正在自动创建图文档主档...")
         doc_type = "3D_MODEL" if raw_ext.lower() in [".sldprt", ".sldasm", ".step", ".stp", ".stl"] else "2D_CAD"
         create_payload = {
             "doc_code": doc_code,

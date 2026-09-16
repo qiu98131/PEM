@@ -56,10 +56,18 @@ class WorkOrder(BaseModel):
     start_time = Column(DateTime, default=datetime.utcnow, comment="开工时间")
     due_time = Column(DateTime, nullable=True, comment="截止交期")
 
+    # 贯通技术资料受控发放与车间加工装配
+    job_no = Column(String(20), index=True, nullable=True, comment="非标作业号 (T26012/P26012)")
+    doc_code = Column(String(50), nullable=True, comment="关联工程图纸代号 (如 T26012-JT75.1-1)")
+    doc_revision = Column(String(20), nullable=True, comment="关联工程图纸版本 (如 A)")
+    drawing_url = Column(String(255), nullable=True, comment="伴生轻量化预览链接 (PDF/GLB)")
+    dist_id = Column(BigInteger, ForeignKey("mm_plm_doc_distribution.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联技术资料受控发放单ID")
+
     project = relationship("Project", back_populates="work_orders")
     material = relationship("Material", foreign_keys=[material_id])
     operation = relationship("Operation", foreign_keys=[operation_id])
     manager = relationship("User", foreign_keys=[manager_id])
+    distribution = relationship("DocDistribution", back_populates="work_orders", foreign_keys=[dist_id])
     reports = relationship("WorkReport", back_populates="work_order", cascade="all, delete-orphan")
 
 

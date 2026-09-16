@@ -1,4 +1,4 @@
-﻿import { useAuthStore } from '@/stores/auth'
+import { useAuthStore } from '@/stores/auth'
 import type { Directive, DirectiveBinding } from 'vue'
 
 /**
@@ -7,6 +7,11 @@ import type { Directive, DirectiveBinding } from 'vue'
  */
 export function hasPermission(requiredPerms: string | string[]): boolean {
   if (!requiredPerms || (Array.isArray(requiredPerms) && requiredPerms.length === 0)) {
+    return true
+  }
+
+  // 0. 开发阶段所有人权限全部开通
+  if (import.meta.env.DEV) {
     return true
   }
 
@@ -32,6 +37,11 @@ export function hasPermission(requiredPerms: string | string[]): boolean {
  */
 export function hasRole(requiredRoles: string | string[]): boolean {
   if (!requiredRoles || (Array.isArray(requiredRoles) && requiredRoles.length === 0)) {
+    return true
+  }
+
+  // 0. 开发阶段所有人角色全部开通
+  if (import.meta.env.DEV) {
     return true
   }
 

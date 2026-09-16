@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import require_permission
+from app.core.deps import require_any_permission, require_permission
 from app.core.exceptions import ERPException
 from app.core.response import success_response
 from app.models.partner import Customer, StorageLocation, Supplier, Warehouse
@@ -66,7 +66,7 @@ def list_customers(
 @router.get("/customers/options", summary="获取客户快捷下拉选项")
 def get_customer_options(
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("erp:partner:view"))
+    current_user: User = Depends(require_any_permission("erp:partner:view", "erp:order:view", "erp:order:edit"))
 ):
     customers = db.query(Customer).filter(Customer.is_deleted == False, Customer.status == 1).order_by(Customer.id.asc()).all()
     return success_response(data=[
@@ -85,14 +85,36 @@ def get_customer_options(
 def create_customer(
     cust_in: CustomerCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("erp:partner:edit"))
+    current_user: User = Depends(require_any_permission("erp:partner:edit", "erp:order:edit"))
 ):
-    exists = db.query(Customer).filter(Customer.customer_code == cust_in.customer_code.strip(), Customer.is_deleted == False).first()
-    if exists:
-        raise ERPException(30003, f"客户编码 [{cust_in.customer_code}] 已存在")
+    code = (cust_in.customer_code or "").strip()
+    if not code:
+        import datetime
+        now = datetime.datetime.now()
+        prefix = f"CUST-{now.strftime('%Y%m')}-"
+        last_cust = (
+            db.query(Customer)
+            .filter(Customer.customer_code.like(f"{prefix}%"))
+            .order_by(Customer.id.desc())
+            .first()
+        )
+        seq = 1
+        if last_cust and last_cust.customer_code.startswith(prefix):
+            suffix = last_cust.customer_code[len(prefix):]
+            if suffix.isdigit():
+                seq = int(suffix) + 1
+        candidate_code = f"{prefix}{seq:03d}"
+        while db.query(Customer).filter(Customer.customer_code == candidate_code).first():
+            seq += 1
+            candidate_code = f"{prefix}{seq:03d}"
+        code = candidate_code
+    else:
+        exists = db.query(Customer).filter(Customer.customer_code == code, Customer.is_deleted == False).first()
+        if exists:
+            raise ERPException(30003, f"客户编码 [{code}] 已存在")
 
     customer = Customer(
-        customer_code=cust_in.customer_code.strip(),
+        customer_code=code,
         customer_name=cust_in.customer_name.strip(),
         short_name=cust_in.short_name,
         industry=cust_in.industry,

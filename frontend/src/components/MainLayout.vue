@@ -34,7 +34,7 @@
               v-for="item in displayMenus"
               :key="item.path || item.id"
             >
-              <!-- 目录节点 (含子菜单) -->
+              <!-- 一级目录节点 (含子菜单) -->
               <el-sub-menu
                 v-if="item.children && item.children.length > 0"
                 :index="item.path || String(item.id)"
@@ -43,16 +43,43 @@
                   <el-icon><component :is="resolveIcon(item.icon)" /></el-icon>
                   <span>{{ item.name }}</span>
                 </template>
-                <el-menu-item
+
+                <template
                   v-for="sub in item.children"
                   :key="sub.path || sub.id"
-                  :index="sub.path"
                 >
-                  <el-icon><component :is="resolveIcon(sub.icon)" /></el-icon>
-                  <template #title>
-                    {{ sub.name }}
-                  </template>
-                </el-menu-item>
+                  <!-- 二级内部目录节点 (如: 销售管理 / 生产调度) -->
+                  <el-sub-menu
+                    v-if="sub.children && sub.children.length > 0"
+                    :index="sub.path || String(sub.id)"
+                  >
+                    <template #title>
+                      <el-icon><component :is="resolveIcon(sub.icon)" /></el-icon>
+                      <span>{{ sub.name }}</span>
+                    </template>
+                    <el-menu-item
+                      v-for="grand in sub.children"
+                      :key="grand.path || grand.id"
+                      :index="grand.path"
+                    >
+                      <el-icon><component :is="resolveIcon(grand.icon)" /></el-icon>
+                      <template #title>
+                        {{ grand.name }}
+                      </template>
+                    </el-menu-item>
+                  </el-sub-menu>
+
+                  <!-- 二级普通菜单项 -->
+                  <el-menu-item
+                    v-else
+                    :index="sub.path"
+                  >
+                    <el-icon><component :is="resolveIcon(sub.icon)" /></el-icon>
+                    <template #title>
+                      {{ sub.name }}
+                    </template>
+                  </el-menu-item>
+                </template>
               </el-sub-menu>
 
               <!-- 单级菜单节点 -->
@@ -303,7 +330,8 @@ const defaultMenuTree = [
       { id: 'bom', name: '多级 BOM 树与谱系', type: 'MENU', path: '/bom-designer', icon: 'Share' },
       { id: 'routing', name: 'CAPP 工艺路线与工时', type: 'MENU', path: '/routings', icon: 'Connection' },
       { id: 'ecn', name: '工程变更管理', type: 'MENU', path: '/ecn', icon: 'Tickets' },
-      { id: 'equip', name: '出厂机台与一机一码', type: 'MENU', path: '/equipments', icon: 'Monitor' }
+      { id: 'equip', name: '出厂机台与一机一码', type: 'MENU', path: '/equipments', icon: 'Monitor' },
+      { id: 'tech-notice', name: '技术通知与长周期采购', type: 'MENU', path: '/plm/tech-notice', icon: 'Promotion' }
     ]
   },
   {
@@ -313,9 +341,54 @@ const defaultMenuTree = [
     path: 'erp',
     icon: 'Tickets',
     children: [
-      { id: 'proj', name: '项目立项与销售订单', type: 'MENU', path: '/projects', icon: 'Folder' },
-      { id: 'partner', name: '业务伙伴与仓库主档', type: 'MENU', path: '/partners', icon: 'OfficeBuilding' },
-      { id: 'wo', name: '生产工单管理', type: 'MENU', path: '/work-orders', icon: 'List' }
+      {
+        id: 'erp-sales',
+        name: '销售管理',
+        type: 'DIR',
+        path: 'erp-sales',
+        icon: 'TrendCharts',
+        children: [
+          { id: 'sales-portal', name: '销售管理工作台', type: 'MENU', path: '/erp/sales', icon: 'DataBoard' },
+          { id: 'sales-order', name: '非标销售订单', type: 'MENU', path: '/erp/order', icon: 'Document' },
+          { id: 'proj', name: '项目立项台账', type: 'MENU', path: '/projects', icon: 'Folder' },
+          { id: 'job-chain', name: '作业号全链视图', type: 'MENU', path: '/erp/job-chain', icon: 'Share' },
+          { id: 'partner', name: '业务伙伴与客户主档', type: 'MENU', path: '/partners', icon: 'OfficeBuilding' }
+        ]
+      },
+      {
+        id: 'erp-plan',
+        name: '计划与制造调度',
+        type: 'DIR',
+        path: 'erp-plan',
+        icon: 'Calendar',
+        children: [
+          { id: 'mps', name: '主生产计划 (MPS)', type: 'MENU', path: '/erp/mps', icon: 'Calendar' },
+          { id: 'mrp', name: '物料需求计划 (MRP)', type: 'MENU', path: '/erp/mrp', icon: 'Cpu' }
+        ]
+      },
+      {
+        id: 'erp-scm',
+        name: '采购与仓储供应链',
+        type: 'DIR',
+        path: 'erp-scm',
+        icon: 'Goods',
+        children: [
+          { id: 'pur', name: '采购管理与价格库', type: 'MENU', path: '/erp/purchase', icon: 'Goods' },
+          { id: 'rcpt', name: '收货质检与处置', type: 'MENU', path: '/erp/receipt', icon: 'Checked' },
+          { id: 'stock', name: '库存凭证与预警', type: 'MENU', path: '/erp/stock', icon: 'Box' },
+          { id: 'ship', name: '包装发运与交付', type: 'MENU', path: '/erp/shipping', icon: 'Van' }
+        ]
+      },
+      {
+        id: 'erp-cost',
+        name: '成本核算与财务',
+        type: 'DIR',
+        path: 'erp-cost',
+        icon: 'Money',
+        children: [
+          { id: 'cost', name: '制造成本与作业损益', type: 'MENU', path: '/erp/cost', icon: 'Money' }
+        ]
+      }
     ]
   },
   {
@@ -338,9 +411,10 @@ const displayMenus = computed(() => {
   return defaultMenuTree
 })
 
-onMounted(() => {
-  if (authStore.user?.id) {
-    authStore.fetchUserPermissions(authStore.user.id)
+onMounted(async () => {
+  const uid = authStore.user?.id || JSON.parse(localStorage.getItem('user') || '{}')?.id
+  if (uid) {
+    await authStore.fetchUserPermissions(uid)
   }
   fetchUnreadCount()
 })
@@ -494,6 +568,20 @@ const handleUserCommand = (command: string) => {
 
 .jnpf-menu {
   border-right: none;
+}
+
+.jnpf-menu :deep(.el-sub-menu .el-sub-menu__title) {
+  background-color: #000c17 !important;
+}
+
+.jnpf-menu :deep(.el-sub-menu .el-menu) {
+  background-color: #000810 !important;
+}
+
+.jnpf-menu :deep(.el-sub-menu__title:hover),
+.jnpf-menu :deep(.el-menu-item:hover) {
+  background-color: rgba(24, 144, 255, 0.15) !important;
+  color: #fff !important;
 }
 
 .jnpf-menu :deep(.el-menu-item.is-active) {

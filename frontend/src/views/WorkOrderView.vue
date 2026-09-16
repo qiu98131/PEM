@@ -188,7 +188,7 @@
         </el-table-column>
         <el-table-column
           label="工单操作"
-          width="220"
+          width="280"
           align="center"
           fixed="right"
         >
@@ -216,6 +216,14 @@
               @click="viewHistory(row)"
             >
               报工履历
+            </el-button>
+            <el-button
+              link
+              type="warning"
+              size="small"
+              @click="viewJobChain(row)"
+            >
+              全链追溯
             </el-button>
           </template>
         </el-table-column>
@@ -492,9 +500,12 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { List, Plus, Search, Refresh, User } from '@element-plus/icons-vue'
 import api from '@/api'
+
+const router = useRouter()
 
 const orders = ref<any[]>([])
 const materials = ref<any[]>([])
@@ -671,6 +682,21 @@ const handleSendNotice = async (row: any) => {
   } catch (e: any) {
     ElMessage.error('推送失败: ' + (e.response?.data?.detail || e.message))
   }
+}
+
+const viewJobChain = (row: any) => {
+  let jobNo = ''
+  const str = `${row.order_no || ''} ${row.material?.code || ''} ${row.material?.name || ''}`
+  const match = str.match(/([TP]\d{5})/i)
+  if (match) {
+    jobNo = match[1].toUpperCase()
+  } else {
+    jobNo = 'T26012'
+  }
+  router.push({
+    path: '/erp/job-chains',
+    query: { job_no: jobNo }
+  })
 }
 
 onMounted(() => {

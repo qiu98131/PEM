@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 # ================== 客户主数据 Schemas ==================
 class CustomerBase(BaseModel):
-    customer_code: str
+    customer_code: Optional[str] = None
     customer_name: str
     short_name: Optional[str] = None
     industry: Optional[str] = None

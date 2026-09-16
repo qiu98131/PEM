@@ -7,7 +7,19 @@ export const useAuthStore = defineStore('auth', {
     user: JSON.parse(localStorage.getItem('user') || 'null'),
     token: localStorage.getItem('token') || '',
     permissions: JSON.parse(localStorage.getItem('permissions') || '[]'),
-    menus: JSON.parse(localStorage.getItem('menus') || '[]'),
+    menus: (() => {
+      try {
+        const list = JSON.parse(localStorage.getItem('menus') || '[]')
+        const isLegacy = list.some(m => m.code === 'erp:dir' && m.children?.some(c => c.type === 'MENU'))
+        if (isLegacy) {
+          localStorage.removeItem('menus')
+          return []
+        }
+        return list
+      } catch (e) {
+        return []
+      }
+    })(),
     isDingTalk: false,
     authLoading: false,
     lastAuthError: null
@@ -24,9 +36,9 @@ export const useAuthStore = defineStore('auth', {
         return
       }
 
-      // 3. 普通浏览器模式：如果本地已有合法登录信息，尝试刷新权限
+      // 3. 普通浏览器模式：如果本地已有合法登录信息，强制刷新最新分级权限树
       if (this.token && this.user) {
-        this.fetchUserPermissions(this.user.id)
+        await this.fetchUserPermissions(this.user.id)
       }
     },
 

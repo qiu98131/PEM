@@ -5,6 +5,42 @@ export type ClientOptions = {
 };
 
 /**
+ * AdoptOpinionRequest
+ */
+export type AdoptOpinionRequest = {
+    /**
+     * Dept Code
+     */
+    dept_code: string;
+    /**
+     * Reply Comment
+     */
+    reply_comment: string;
+};
+
+/**
+ * AttachmentItem
+ */
+export type AttachmentItem = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Size
+     */
+    size?: number | null;
+    /**
+     * Uploaded At
+     */
+    uploaded_at?: string | null;
+};
+
+/**
  * BOMAddItemRequest
  *
  * 添加子项请求，支持指定所属父装配节点 (可指定当前顶层整机或整机树下的任意子部件)
@@ -507,6 +543,44 @@ export type BaseDataTypeUpdate = {
 };
 
 /**
+ * BatchPlanningParamsRequest
+ */
+export type BatchPlanningParamsRequest = {
+    /**
+     * Material Ids
+     */
+    material_ids?: Array<number> | null;
+    /**
+     * Category
+     */
+    category?: string | null;
+    /**
+     * Purch Lead Time Days
+     */
+    purch_lead_time_days?: number | null;
+    /**
+     * Prod Lead Time Days
+     */
+    prod_lead_time_days?: number | null;
+    /**
+     * Moq
+     */
+    moq?: number | null;
+    /**
+     * Lot Increment
+     */
+    lot_increment?: number | null;
+    /**
+     * Loss Rate
+     */
+    loss_rate?: number | null;
+    /**
+     * Is Common
+     */
+    is_common?: boolean | null;
+};
+
+/**
  * Body_batch_delete_logins_api_v1_logs_logins_batch_delete_post
  */
 export type BodyBatchDeleteLoginsApiV1LogsLoginsBatchDeletePost = {
@@ -570,6 +644,16 @@ export type BodyUploadCompanion3dModelApiV1DocumentsDocIdRevisionsRevIdCompanion
  * Body_upload_document_file_api_v1_documents_upload_post
  */
 export type BodyUploadDocumentFileApiV1DocumentsUploadPost = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_upload_order_attachment_api_v1_erp_orders_upload_attachment_post
+ */
+export type BodyUploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPost = {
     /**
      * File
      */
@@ -1701,6 +1785,14 @@ export type DocumentAnnotationUpdate = {
  */
 export type DocumentApprovalRequest = {
     /**
+     * Reviewer Ids
+     */
+    reviewer_ids?: Array<number> | null;
+    /**
+     * Approver Id
+     */
+    approver_id?: number | null;
+    /**
      * Notes
      */
     notes?: string | null;
@@ -1709,7 +1801,7 @@ export type DocumentApprovalRequest = {
 /**
  * DocumentCloneForProjectRequest
  *
- * 以已有临时图/定型图为基线，派生新项目的非标临时图
+ * 以已有临时图/定型图为基线，派生新非标作业号的临时图
  */
 export type DocumentCloneForProjectRequest = {
     /**
@@ -1846,6 +1938,46 @@ export type DocumentCreate = {
      * Effective Date
      */
     effective_date?: string | null;
+};
+
+/**
+ * DocumentCreateMaterialRequest
+ *
+ * 非标临时图纸进主物料成本建档请求
+ */
+export type DocumentCreateMaterialRequest = {
+    /**
+     * Is Product
+     */
+    is_product?: boolean | null;
+    /**
+     * Is Blank
+     */
+    is_blank?: boolean | null;
+    /**
+     * Unit No
+     */
+    unit_no?: string | null;
+    /**
+     * Custom Code
+     */
+    custom_code?: string | null;
+};
+
+/**
+ * DocumentDistributeRequest
+ *
+ * 图文档受控分发请求
+ */
+export type DocumentDistributeRequest = {
+    /**
+     * Distribute Depts
+     */
+    distribute_depts: Array<string>;
+    /**
+     * Notes
+     */
+    notes?: string | null;
 };
 
 /**
@@ -2531,6 +2663,20 @@ export type EquipmentRunningHoursUpdate = {
 };
 
 /**
+ * FastReviewRequest
+ */
+export type FastReviewRequest = {
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Comment
+     */
+    comment?: string | null;
+};
+
+/**
  * FormDataSubmitRequest
  */
 export type FormDataSubmitRequest = {
@@ -2666,6 +2812,32 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * LeadershipOpinionReceiverItem
+ */
+export type LeadershipOpinionReceiverItem = {
+    /**
+     * User Id
+     */
+    user_id: number;
+    /**
+     * Username
+     */
+    username?: string | null;
+    /**
+     * Real Name
+     */
+    real_name?: string | null;
+    /**
+     * Is Read
+     */
+    is_read?: boolean;
+    /**
+     * Read At
+     */
+    read_at?: string | null;
 };
 
 /**
@@ -2812,6 +2984,38 @@ export type MaterialCreate = {
      * Maintenance Guide
      */
     maintenance_guide?: string | null;
+};
+
+/**
+ * MaterialPlanningParamsUpdate
+ *
+ * 物料计划参数批量或单项维护
+ */
+export type MaterialPlanningParamsUpdate = {
+    /**
+     * Purch Lead Time Days
+     */
+    purch_lead_time_days?: number | null;
+    /**
+     * Prod Lead Time Days
+     */
+    prod_lead_time_days?: number | null;
+    /**
+     * Moq
+     */
+    moq?: number | null;
+    /**
+     * Lot Increment
+     */
+    lot_increment?: number | null;
+    /**
+     * Loss Rate
+     */
+    loss_rate?: number | null;
+    /**
+     * Is Common
+     */
+    is_common?: boolean | null;
 };
 
 /**
@@ -3092,6 +3296,102 @@ export type OperationUpdate = {
      * Notes
      */
     notes?: string | null;
+};
+
+/**
+ * OrderDepartmentReviewRequest
+ *
+ * 六部门初审与再次确认请求
+ */
+export type OrderDepartmentReviewRequest = {
+    /**
+     * Dept Code
+     */
+    dept_code: string;
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Comment
+     */
+    comment?: string | null;
+    /**
+     * Is Reconfirm
+     */
+    is_reconfirm?: boolean;
+};
+
+/**
+ * OrderDeriveBomRequest
+ */
+export type OrderDeriveBomRequest = {
+    /**
+     * Line Id
+     */
+    line_id: number;
+    /**
+     * Super Bom Id
+     */
+    super_bom_id: number;
+    /**
+     * Selected Options
+     */
+    selected_options: {
+        [key: string]: string;
+    };
+    /**
+     * Target Item Id
+     */
+    target_item_id?: number | null;
+};
+
+/**
+ * OrderLeadershipReviewRequest
+ *
+ * 第四阶段：领导终审请求
+ */
+export type OrderLeadershipReviewRequest = {
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Vp Comment
+     */
+    vp_comment?: string | null;
+    /**
+     * Gm Comment
+     */
+    gm_comment?: string | null;
+    /**
+     * Receiver User Ids
+     */
+    receiver_user_ids?: Array<number> | null;
+};
+
+/**
+ * OrderMarketReviewRequest
+ *
+ * 第三阶段：市场部经理审核请求
+ */
+export type OrderMarketReviewRequest = {
+    /**
+     * Action
+     */
+    action: string;
+    /**
+     * Comment
+     */
+    comment?: string | null;
+    /**
+     * Adoption Opinion
+     */
+    adoption_opinion?: string | null;
+    /**
+     * Risk Identification
+     */
+    risk_identification?: string | null;
 };
 
 /**
@@ -4002,6 +4302,278 @@ export type RoutingStepUpdate = {
      * Description
      */
     description?: string | null;
+};
+
+/**
+ * SalesOrderCreate
+ */
+export type SalesOrderCreate = {
+    /**
+     * Order No
+     */
+    order_no?: string | null;
+    /**
+     * Customer Id
+     */
+    customer_id?: number | null;
+    /**
+     * Customer Name
+     */
+    customer_name: string;
+    /**
+     * Order Type
+     */
+    order_type?: string;
+    /**
+     * Sign Date
+     */
+    sign_date?: string | null;
+    /**
+     * Promise Date
+     */
+    promise_date?: string | null;
+    /**
+     * Total Amount
+     */
+    total_amount?: number | null;
+    /**
+     * Tax Rate
+     */
+    tax_rate?: number | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Contract No
+     */
+    contract_no?: string | null;
+    /**
+     * Contract Type
+     */
+    contract_type?: string | null;
+    /**
+     * Risk Level
+     */
+    risk_level?: string | null;
+    /**
+     * Risk Attachments
+     */
+    risk_attachments?: Array<AttachmentItem> | null;
+    /**
+     * Contract Attachments
+     */
+    contract_attachments?: Array<AttachmentItem> | null;
+    /**
+     * Salesperson Id
+     */
+    salesperson_id?: number | null;
+    /**
+     * Salesperson Name
+     */
+    salesperson_name?: string | null;
+    /**
+     * Market Adoption Opinion
+     */
+    market_adoption_opinion?: string | null;
+    /**
+     * Market Risk Identification
+     */
+    market_risk_identification?: string | null;
+    /**
+     * Leadership Opinion Receivers
+     */
+    leadership_opinion_receivers?: Array<LeadershipOpinionReceiverItem> | null;
+    /**
+     * Leadership Vp Comment
+     */
+    leadership_vp_comment?: string | null;
+    /**
+     * Leadership Gm Comment
+     */
+    leadership_gm_comment?: string | null;
+    /**
+     * Lines
+     */
+    lines?: Array<SalesOrderLineCreate>;
+};
+
+/**
+ * SalesOrderLineCreate
+ */
+export type SalesOrderLineCreate = {
+    /**
+     * Line No
+     */
+    line_no?: number;
+    /**
+     * Material Id
+     */
+    material_id: number;
+    /**
+     * Material Code
+     */
+    material_code?: string | null;
+    /**
+     * Material Name
+     */
+    material_name?: string | null;
+    /**
+     * Spec
+     */
+    spec?: string | null;
+    /**
+     * Bom Id
+     */
+    bom_id?: number | null;
+    /**
+     * Qty
+     */
+    qty?: number;
+    /**
+     * Unit
+     */
+    unit?: string;
+    /**
+     * Unit Price
+     */
+    unit_price?: number | null;
+    /**
+     * Tax Rate
+     */
+    tax_rate?: number | null;
+    /**
+     * Amount
+     */
+    amount?: number | null;
+    /**
+     * Is Closed
+     */
+    is_closed?: boolean | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Schedules
+     */
+    schedules?: Array<SalesOrderScheduleCreate> | null;
+};
+
+/**
+ * SalesOrderScheduleCreate
+ */
+export type SalesOrderScheduleCreate = {
+    /**
+     * Set No
+     */
+    set_no?: string;
+    /**
+     * Qty
+     */
+    qty?: number;
+    /**
+     * Promise Date
+     */
+    promise_date: string;
+    /**
+     * Shipped Qty
+     */
+    shipped_qty?: number | null;
+    /**
+     * Status
+     */
+    status?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * SalesOrderUpdate
+ */
+export type SalesOrderUpdate = {
+    /**
+     * Customer Id
+     */
+    customer_id?: number | null;
+    /**
+     * Customer Name
+     */
+    customer_name?: string | null;
+    /**
+     * Order Type
+     */
+    order_type?: string | null;
+    /**
+     * Sign Date
+     */
+    sign_date?: string | null;
+    /**
+     * Promise Date
+     */
+    promise_date?: string | null;
+    /**
+     * Tax Rate
+     */
+    tax_rate?: number | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Lines
+     */
+    lines?: Array<SalesOrderLineCreate> | null;
+    /**
+     * Contract No
+     */
+    contract_no?: string | null;
+    /**
+     * Contract Type
+     */
+    contract_type?: string | null;
+    /**
+     * Risk Level
+     */
+    risk_level?: string | null;
+    /**
+     * Risk Attachments
+     */
+    risk_attachments?: Array<AttachmentItem> | null;
+    /**
+     * Contract Attachments
+     */
+    contract_attachments?: Array<AttachmentItem> | null;
+    /**
+     * Salesperson Id
+     */
+    salesperson_id?: number | null;
+    /**
+     * Salesperson Name
+     */
+    salesperson_name?: string | null;
+    /**
+     * Market Adoption Opinion
+     */
+    market_adoption_opinion?: string | null;
+    /**
+     * Market Risk Identification
+     */
+    market_risk_identification?: string | null;
+    /**
+     * Leadership Opinion Receivers
+     */
+    leadership_opinion_receivers?: Array<LeadershipOpinionReceiverItem> | null;
+    /**
+     * Leadership Vp Comment
+     */
+    leadership_vp_comment?: string | null;
+    /**
+     * Leadership Gm Comment
+     */
+    leadership_gm_comment?: string | null;
 };
 
 /**
@@ -8999,6 +9571,87 @@ export type CreateMaterialApiV1MaterialsPostResponses = {
     200: unknown;
 };
 
+export type GetPlanningReadinessDashboardApiV1MaterialsPlanningReadinessGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Category
+         *
+         * 按物料分类过滤: CP, BJ, LJ, WG, BZ, LS
+         */
+        category?: string | null;
+    };
+    url: '/api/v1/materials/planning-readiness';
+};
+
+export type GetPlanningReadinessDashboardApiV1MaterialsPlanningReadinessGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlanningReadinessDashboardApiV1MaterialsPlanningReadinessGetError = GetPlanningReadinessDashboardApiV1MaterialsPlanningReadinessGetErrors[keyof GetPlanningReadinessDashboardApiV1MaterialsPlanningReadinessGetErrors];
+
+export type GetPlanningReadinessDashboardApiV1MaterialsPlanningReadinessGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type BatchUpdatePlanningParamsApiV1MaterialsBatchPlanningParamsPostData = {
+    body: BatchPlanningParamsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/materials/batch-planning-params';
+};
+
+export type BatchUpdatePlanningParamsApiV1MaterialsBatchPlanningParamsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BatchUpdatePlanningParamsApiV1MaterialsBatchPlanningParamsPostError = BatchUpdatePlanningParamsApiV1MaterialsBatchPlanningParamsPostErrors[keyof BatchUpdatePlanningParamsApiV1MaterialsBatchPlanningParamsPostErrors];
+
+export type BatchUpdatePlanningParamsApiV1MaterialsBatchPlanningParamsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateSingleMaterialPlanningParamsApiV1MaterialsMaterialIdPlanningParamsPutData = {
+    body: MaterialPlanningParamsUpdate;
+    path: {
+        /**
+         * Material Id
+         */
+        material_id: number;
+    };
+    query?: never;
+    url: '/api/v1/materials/{material_id}/planning-params';
+};
+
+export type UpdateSingleMaterialPlanningParamsApiV1MaterialsMaterialIdPlanningParamsPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateSingleMaterialPlanningParamsApiV1MaterialsMaterialIdPlanningParamsPutError = UpdateSingleMaterialPlanningParamsApiV1MaterialsMaterialIdPlanningParamsPutErrors[keyof UpdateSingleMaterialPlanningParamsApiV1MaterialsMaterialIdPlanningParamsPutErrors];
+
+export type UpdateSingleMaterialPlanningParamsApiV1MaterialsMaterialIdPlanningParamsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type DeleteMaterialApiV1MaterialsMaterialIdDeleteData = {
     body?: never;
     path: {
@@ -9310,6 +9963,50 @@ export type GetDocumentOptionsApiV1DocumentsOptionsGetResponses = {
     200: unknown;
 };
 
+export type GetDistributionDepartmentsApiV1DocumentsDistributionDepartmentsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/documents/distribution-departments';
+};
+
+export type GetDistributionDepartmentsApiV1DocumentsDistributionDepartmentsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetNextTaskNoApiV1DocumentsNextTaskNoGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Is Part
+         *
+         * 是否为配件 (True: P前缀, False: T前缀)
+         */
+        is_part?: boolean;
+    };
+    url: '/api/v1/documents/next-task-no';
+};
+
+export type GetNextTaskNoApiV1DocumentsNextTaskNoGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetNextTaskNoApiV1DocumentsNextTaskNoGetError = GetNextTaskNoApiV1DocumentsNextTaskNoGetErrors[keyof GetNextTaskNoApiV1DocumentsNextTaskNoGetErrors];
+
+export type GetNextTaskNoApiV1DocumentsNextTaskNoGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type DeleteDocumentApiV1DocumentsDocIdDeleteData = {
     body?: never;
     path: {
@@ -9562,6 +10259,34 @@ export type CloneDocumentForProjectApiV1DocumentsDocIdCloneProjectPostResponses 
     200: unknown;
 };
 
+export type CreateMaterialForCustomDocumentApiV1DocumentsDocIdCreateMaterialPostData = {
+    body?: DocumentCreateMaterialRequest;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/create-material';
+};
+
+export type CreateMaterialForCustomDocumentApiV1DocumentsDocIdCreateMaterialPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateMaterialForCustomDocumentApiV1DocumentsDocIdCreateMaterialPostError = CreateMaterialForCustomDocumentApiV1DocumentsDocIdCreateMaterialPostErrors[keyof CreateMaterialForCustomDocumentApiV1DocumentsDocIdCreateMaterialPostErrors];
+
+export type CreateMaterialForCustomDocumentApiV1DocumentsDocIdCreateMaterialPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type ReleaseDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdReleasePostData = {
     body?: DocumentReleaseRequest;
     path: {
@@ -9798,6 +10523,38 @@ export type GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalSt
 export type GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetError = GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetErrors[keyof GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetErrors];
 
 export type GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostData = {
+    body: DocumentDistributeRequest;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+        /**
+         * Rev Id
+         */
+        rev_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/revisions/{rev_id}/distribute';
+};
+
+export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostError = DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostErrors[keyof DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostErrors];
+
+export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostResponses = {
     /**
      * Successful Response
      */
@@ -12259,6 +13016,559 @@ export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErr
 export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetError = GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors[keyof GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetErrors];
 
 export type GetEquipmentHealthAnalysisApiV1EquipmentsAssetIdHealthAnalysisGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostData = {
+    body: BodyUploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPost;
+    path?: never;
+    query?: {
+        /**
+         * Category
+         *
+         * 附件分类: contract(合同), risk(风险依据)
+         */
+        category?: string;
+    };
+    url: '/api/v1/erp/orders/upload-attachment';
+};
+
+export type UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostError = UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostErrors[keyof UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostErrors];
+
+export type UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DownloadOrderAttachmentApiV1ErpOrdersAttachmentFileCategoryFilenameGetData = {
+    body?: never;
+    path: {
+        /**
+         * Category
+         */
+        category: string;
+        /**
+         * Filename
+         */
+        filename: string;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/attachment-file/{category}/{filename}';
+};
+
+export type DownloadOrderAttachmentApiV1ErpOrdersAttachmentFileCategoryFilenameGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadOrderAttachmentApiV1ErpOrdersAttachmentFileCategoryFilenameGetError = DownloadOrderAttachmentApiV1ErpOrdersAttachmentFileCategoryFilenameGetErrors[keyof DownloadOrderAttachmentApiV1ErpOrdersAttachmentFileCategoryFilenameGetErrors];
+
+export type DownloadOrderAttachmentApiV1ErpOrdersAttachmentFileCategoryFilenameGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListSalesOrdersApiV1ErpOrdersGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         */
+        keyword?: string | null;
+        /**
+         * Customer Id
+         */
+        customer_id?: number | null;
+        /**
+         * Status
+         */
+        status?: string | null;
+        /**
+         * Order Type
+         */
+        order_type?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/erp/orders';
+};
+
+export type ListSalesOrdersApiV1ErpOrdersGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSalesOrdersApiV1ErpOrdersGetError = ListSalesOrdersApiV1ErpOrdersGetErrors[keyof ListSalesOrdersApiV1ErpOrdersGetErrors];
+
+export type ListSalesOrdersApiV1ErpOrdersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateSalesOrderApiV1ErpOrdersPostData = {
+    body: SalesOrderCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/orders';
+};
+
+export type CreateSalesOrderApiV1ErpOrdersPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateSalesOrderApiV1ErpOrdersPostError = CreateSalesOrderApiV1ErpOrdersPostErrors[keyof CreateSalesOrderApiV1ErpOrdersPostErrors];
+
+export type CreateSalesOrderApiV1ErpOrdersPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteSalesOrderApiV1ErpOrdersIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}';
+};
+
+export type DeleteSalesOrderApiV1ErpOrdersIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteSalesOrderApiV1ErpOrdersIdDeleteError = DeleteSalesOrderApiV1ErpOrdersIdDeleteErrors[keyof DeleteSalesOrderApiV1ErpOrdersIdDeleteErrors];
+
+export type DeleteSalesOrderApiV1ErpOrdersIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetSalesOrderDetailApiV1ErpOrdersIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}';
+};
+
+export type GetSalesOrderDetailApiV1ErpOrdersIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetSalesOrderDetailApiV1ErpOrdersIdGetError = GetSalesOrderDetailApiV1ErpOrdersIdGetErrors[keyof GetSalesOrderDetailApiV1ErpOrdersIdGetErrors];
+
+export type GetSalesOrderDetailApiV1ErpOrdersIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateSalesOrderApiV1ErpOrdersIdPutData = {
+    body: SalesOrderUpdate;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}';
+};
+
+export type UpdateSalesOrderApiV1ErpOrdersIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateSalesOrderApiV1ErpOrdersIdPutError = UpdateSalesOrderApiV1ErpOrdersIdPutErrors[keyof UpdateSalesOrderApiV1ErpOrdersIdPutErrors];
+
+export type UpdateSalesOrderApiV1ErpOrdersIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SubmitOrderReviewApiV1ErpOrdersIdSubmitReviewPostData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/submit-review';
+};
+
+export type SubmitOrderReviewApiV1ErpOrdersIdSubmitReviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitOrderReviewApiV1ErpOrdersIdSubmitReviewPostError = SubmitOrderReviewApiV1ErpOrdersIdSubmitReviewPostErrors[keyof SubmitOrderReviewApiV1ErpOrdersIdSubmitReviewPostErrors];
+
+export type SubmitOrderReviewApiV1ErpOrdersIdSubmitReviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ConfirmOrderAndSignJobApiV1ErpOrdersIdConfirmPostData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/confirm';
+};
+
+export type ConfirmOrderAndSignJobApiV1ErpOrdersIdConfirmPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmOrderAndSignJobApiV1ErpOrdersIdConfirmPostError = ConfirmOrderAndSignJobApiV1ErpOrdersIdConfirmPostErrors[keyof ConfirmOrderAndSignJobApiV1ErpOrdersIdConfirmPostErrors];
+
+export type ConfirmOrderAndSignJobApiV1ErpOrdersIdConfirmPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeriveBomForOrderApiV1ErpOrdersIdDeriveBomPostData = {
+    body: OrderDeriveBomRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/derive-bom';
+};
+
+export type DeriveBomForOrderApiV1ErpOrdersIdDeriveBomPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeriveBomForOrderApiV1ErpOrdersIdDeriveBomPostError = DeriveBomForOrderApiV1ErpOrdersIdDeriveBomPostErrors[keyof DeriveBomForOrderApiV1ErpOrdersIdDeriveBomPostErrors];
+
+export type DeriveBomForOrderApiV1ErpOrdersIdDeriveBomPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CheckOrderAtpApiV1ErpOrdersIdAtpGetData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/atp';
+};
+
+export type CheckOrderAtpApiV1ErpOrdersIdAtpGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckOrderAtpApiV1ErpOrdersIdAtpGetError = CheckOrderAtpApiV1ErpOrdersIdAtpGetErrors[keyof CheckOrderAtpApiV1ErpOrdersIdAtpGetErrors];
+
+export type CheckOrderAtpApiV1ErpOrdersIdAtpGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetJobChainViewApiV1ErpJobsJobNoChainGetData = {
+    body?: never;
+    path: {
+        /**
+         * Job No
+         */
+        job_no: string;
+    };
+    query?: never;
+    url: '/api/v1/erp/jobs/{job_no}/chain';
+};
+
+export type GetJobChainViewApiV1ErpJobsJobNoChainGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetJobChainViewApiV1ErpJobsJobNoChainGetError = GetJobChainViewApiV1ErpJobsJobNoChainGetErrors[keyof GetJobChainViewApiV1ErpJobsJobNoChainGetErrors];
+
+export type GetJobChainViewApiV1ErpJobsJobNoChainGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReviewOrderFastApiV1ErpOrdersIdReviewFastPostData = {
+    body: FastReviewRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review/fast';
+};
+
+export type ReviewOrderFastApiV1ErpOrdersIdReviewFastPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReviewOrderFastApiV1ErpOrdersIdReviewFastPostError = ReviewOrderFastApiV1ErpOrdersIdReviewFastPostErrors[keyof ReviewOrderFastApiV1ErpOrdersIdReviewFastPostErrors];
+
+export type ReviewOrderFastApiV1ErpOrdersIdReviewFastPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReviewOrderDepartmentApiV1ErpOrdersIdReviewDeptPostData = {
+    body: OrderDepartmentReviewRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review/dept';
+};
+
+export type ReviewOrderDepartmentApiV1ErpOrdersIdReviewDeptPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReviewOrderDepartmentApiV1ErpOrdersIdReviewDeptPostError = ReviewOrderDepartmentApiV1ErpOrdersIdReviewDeptPostErrors[keyof ReviewOrderDepartmentApiV1ErpOrdersIdReviewDeptPostErrors];
+
+export type ReviewOrderDepartmentApiV1ErpOrdersIdReviewDeptPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AdoptDeptReviewOpinionApiV1ErpOrdersIdReviewAdoptPostData = {
+    body: AdoptOpinionRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review/adopt';
+};
+
+export type AdoptDeptReviewOpinionApiV1ErpOrdersIdReviewAdoptPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AdoptDeptReviewOpinionApiV1ErpOrdersIdReviewAdoptPostError = AdoptDeptReviewOpinionApiV1ErpOrdersIdReviewAdoptPostErrors[keyof AdoptDeptReviewOpinionApiV1ErpOrdersIdReviewAdoptPostErrors];
+
+export type AdoptDeptReviewOpinionApiV1ErpOrdersIdReviewAdoptPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReviewOrderMarketApiV1ErpOrdersIdReviewMarketPostData = {
+    body: OrderMarketReviewRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review/market';
+};
+
+export type ReviewOrderMarketApiV1ErpOrdersIdReviewMarketPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReviewOrderMarketApiV1ErpOrdersIdReviewMarketPostError = ReviewOrderMarketApiV1ErpOrdersIdReviewMarketPostErrors[keyof ReviewOrderMarketApiV1ErpOrdersIdReviewMarketPostErrors];
+
+export type ReviewOrderMarketApiV1ErpOrdersIdReviewMarketPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReviewOrderLeadershipApiV1ErpOrdersIdReviewLeadershipPostData = {
+    body: OrderLeadershipReviewRequest;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review/leadership';
+};
+
+export type ReviewOrderLeadershipApiV1ErpOrdersIdReviewLeadershipPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReviewOrderLeadershipApiV1ErpOrdersIdReviewLeadershipPostError = ReviewOrderLeadershipApiV1ErpOrdersIdReviewLeadershipPostErrors[keyof ReviewOrderLeadershipApiV1ErpOrdersIdReviewLeadershipPostErrors];
+
+export type ReviewOrderLeadershipApiV1ErpOrdersIdReviewLeadershipPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ConfirmOrderLeadershipOpinionReadApiV1ErpOrdersIdReviewReadOpinionPostData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review/read-opinion';
+};
+
+export type ConfirmOrderLeadershipOpinionReadApiV1ErpOrdersIdReviewReadOpinionPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmOrderLeadershipOpinionReadApiV1ErpOrdersIdReviewReadOpinionPostError = ConfirmOrderLeadershipOpinionReadApiV1ErpOrdersIdReviewReadOpinionPostErrors[keyof ConfirmOrderLeadershipOpinionReadApiV1ErpOrdersIdReviewReadOpinionPostErrors];
+
+export type ConfirmOrderLeadershipOpinionReadApiV1ErpOrdersIdReviewReadOpinionPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetOrderReviewProgressApiV1ErpOrdersIdReviewProgressGetData = {
+    body?: never;
+    path: {
+        /**
+         * Id
+         */
+        id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/orders/{id}/review-progress';
+};
+
+export type GetOrderReviewProgressApiV1ErpOrdersIdReviewProgressGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetOrderReviewProgressApiV1ErpOrdersIdReviewProgressGetError = GetOrderReviewProgressApiV1ErpOrdersIdReviewProgressGetErrors[keyof GetOrderReviewProgressApiV1ErpOrdersIdReviewProgressGetErrors];
+
+export type GetOrderReviewProgressApiV1ErpOrdersIdReviewProgressGetResponses = {
     /**
      * Successful Response
      */

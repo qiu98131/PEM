@@ -17,6 +17,7 @@ router = APIRouter(prefix="/pressure-tests", tags=["打压测试与PLC数据(MES
 @router.get("", summary="获取打压测试记录列表")
 def list_tests(
     sn_code: Optional[str] = None,
+    job_no: Optional[str] = None,
     result: Optional[str] = None,
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
@@ -26,6 +27,8 @@ def list_tests(
     q = db.query(PressureTestRecord).filter(PressureTestRecord.is_deleted == False)
     if sn_code:
         q = q.filter(PressureTestRecord.sn_code.ilike(f"%{sn_code.strip()}%"))
+    if job_no:
+        q = q.filter(PressureTestRecord.job_no.ilike(f"%{job_no.strip()}%"))
     if result:
         q = q.filter(PressureTestRecord.result == result)
 
@@ -46,8 +49,11 @@ def record_pressure_test(
     current_user: User = Depends(require_permission("mes:pressure:create"))
 ):
     """录入或由PLC/组态自动上传打压测试数据与曲线"""
-    # 自动生成出厂压力标定证书编号
-    cert_no = f"CALIB-{datetime.datetime.now().strftime('%Y%m%d')}-{item.sn_code[-4:]}"
+    # 自动生成出厂压力标定证书编号 (若关联作业号则体现作业号前缀)
+    if item.job_no:
+        cert_no = f"CERT-{item.job_no}-{datetime.datetime.now().strftime('%Y%m%d')}-{item.sn_code[-4:]}"
+    else:
+        cert_no = f"CALIB-{datetime.datetime.now().strftime('%Y%m%d')}-{item.sn_code[-4:]}"
 
     # 自动校验是否合格 (实际降压不超过允许降压值，且达到目标压力)
     is_pass = (item.actual_max_pressure >= item.target_pressure_mpa * 0.99) and (item.actual_drop_mpa <= item.allow_drop_mpa)

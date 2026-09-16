@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -9,6 +10,7 @@ from app.core.database import get_db
 from app.core.deps import require_permission
 from app.core.exceptions import PLMException
 from app.core.response import success_response
+from app.erp.errors import ERPBusinessError, ERPErrorCode
 from app.models.bom import BOMHeader, BOMItem
 from app.models.material import ItemRevision, Material, MaterialCategory
 from app.models.user import User
@@ -16,6 +18,7 @@ from app.schemas.material import (
     ItemRevisionOut,
     MaterialCodeValidateRequest,
     MaterialCreate,
+    MaterialPlanningParamsUpdate,
     MaterialReleaseRequest,
     MaterialReviseRequest,
     MaterialUpdate,
@@ -86,6 +89,13 @@ def _serialize_material(mat: Material) -> dict:
         "rated_lifespan_hours": rev.rated_lifespan_hours if rev else 0.0,
         "failure_mode": rev.failure_mode if rev else None,
         "maintenance_guide": rev.maintenance_guide if rev else None,
+        # ERP 三期计划参数
+        "purch_lead_time_days": rev.purch_lead_time_days if rev else 7,
+        "prod_lead_time_days": rev.prod_lead_time_days if rev else 3,
+        "moq": rev.moq if rev else 1.0,
+        "lot_increment": rev.lot_increment if rev else 1.0,
+        "loss_rate": rev.loss_rate if rev else 0.0,
+        "is_common": rev.is_common if rev else False,
         "created_at": mat.created_at,
         "updated_at": mat.updated_at,
         "created_by": mat.created_by,
@@ -317,6 +327,215 @@ def create_material(
     db.refresh(mat)
 
     return success_response(data=_serialize_material(mat), msg="物料主档及初始工程版本创建成功")
+
+
+class BatchPlanningParamsRequest(BaseModel):
+    material_ids: Optional[List[int]] = None
+    category: Optional[str] = None
+    purch_lead_time_days: Optional[int] = None
+    prod_lead_time_days: Optional[int] = None
+    moq: Optional[float] = None
+    lot_increment: Optional[float] = None
+    loss_rate: Optional[float] = None
+    is_common: Optional[bool] = None
+
+
+@router.get("/planning-readiness", summary="物料计划参数齐套度看板 (三期 Gate-M1 80%齐套率核心度量)")
+def get_planning_readiness_dashboard(
+    category: Optional[str] = Query(None, description="按物料分类过滤: CP, BJ, LJ, WG, BZ, LS"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:view"))
+):
+    query = db.query(Material).filter(Material.is_deleted == False)
+    if category:
+        query = query.filter(Material.category == category.upper())
+
+    materials = query.all()
+    total_materials = len(materials)
+
+    category_names = {
+        "CP": "成品 (整机/成台)",
+        "BJ": "部件 (总成族)",
+        "LJ": "自制件 (图样零件)",
+        "WG": "外购件 (标准外购)",
+        "BZ": "标准件 (国标/行标)",
+        "LS": "临时非标件 (非标专用)",
+    }
+
+    # 按分类聚合
+    category_map = {}
+    for cat_code, cat_name in category_names.items():
+        category_map[cat_code] = {
+            "category": cat_code,
+            "category_name": cat_name,
+            "total_count": 0,
+            "ready_count": 0,
+            "readiness_rate": 100.0
+        }
+
+    ready_materials = 0
+    blocked_items = []
+
+    for m in materials:
+        cat = m.category if m.category in category_map else "LJ"
+        if cat not in category_map:
+            category_map[cat] = {
+                "category": cat,
+                "category_name": f"分类 ({cat})",
+                "total_count": 0,
+                "ready_count": 0,
+                "readiness_rate": 100.0
+            }
+
+        category_map[cat]["total_count"] += 1
+        rev = m.current_revision
+
+        missing_reasons = []
+        if not rev:
+            missing_reasons.append("缺失工程版本(Revision)")
+        else:
+            if rev.purch_lead_time_days is None or rev.purch_lead_time_days < 0:
+                missing_reasons.append("采购提前期缺失或非法")
+            if rev.prod_lead_time_days is None or rev.prod_lead_time_days < 0:
+                missing_reasons.append("制造提前期缺失或非法")
+            if rev.moq is None or rev.moq <= 0:
+                missing_reasons.append("最小起订量(MOQ)缺失或非法")
+            if rev.lot_increment is None or rev.lot_increment <= 0:
+                missing_reasons.append("批量增量缺失或非法")
+            if rev.loss_rate is None or rev.loss_rate < 0 or rev.loss_rate >= 1:
+                missing_reasons.append("工废损耗率缺失或超出0~1区间")
+
+        if len(missing_reasons) == 0:
+            ready_materials += 1
+            category_map[cat]["ready_count"] += 1
+        else:
+            if len(blocked_items) < 100:  # 限制前100条输出
+                blocked_items.append({
+                    "material_id": m.id,
+                    "material_code": m.code,
+                    "material_name": m.name,
+                    "category": m.category,
+                    "revision": rev.revision if rev else "无",
+                    "missing_params": missing_reasons
+                })
+
+    for cat_data in category_map.values():
+        if cat_data["total_count"] > 0:
+            cat_data["readiness_rate"] = round(cat_data["ready_count"] / cat_data["total_count"] * 100.0, 2)
+        else:
+            cat_data["readiness_rate"] = 100.0
+
+    overall_rate = round(ready_materials / total_materials * 100.0, 2) if total_materials > 0 else 100.0
+
+    return success_response(data={
+        "total_materials": total_materials,
+        "ready_materials": ready_materials,
+        "overall_readiness_rate": overall_rate,
+        "target_rate": 80.0,
+        "is_gate_m1_ready": overall_rate >= 80.0,
+        "category_stats": list(category_map.values()),
+        "blocked_items": blocked_items
+    })
+
+
+@router.post("/batch-planning-params", summary="批量初始化或维护物料计划参数")
+def batch_update_planning_params(
+    req: BatchPlanningParamsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:edit"))
+):
+    query = db.query(Material).filter(Material.is_deleted == False)
+    if req.material_ids:
+        query = query.filter(Material.id.in_(req.material_ids))
+    elif req.category:
+        query = query.filter(Material.category == req.category.upper())
+    else:
+        raise PLMException(20001, "必须指定 material_ids 列表或 category 分类以进行批量设置")
+
+    materials = query.all()
+    updated_count = 0
+    now = datetime.utcnow()
+
+    for m in materials:
+        rev = m.current_revision
+        if not rev:
+            continue
+        if req.purch_lead_time_days is not None:
+            rev.purch_lead_time_days = req.purch_lead_time_days
+        if req.prod_lead_time_days is not None:
+            rev.prod_lead_time_days = req.prod_lead_time_days
+        if req.moq is not None:
+            rev.moq = req.moq
+        if req.lot_increment is not None:
+            rev.lot_increment = req.lot_increment
+        if req.loss_rate is not None:
+            rev.loss_rate = req.loss_rate
+        if req.is_common is not None:
+            rev.is_common = req.is_common
+        rev.updated_by = current_user.name
+        rev.updated_at = now
+        m.updated_by = current_user.name
+        m.updated_at = now
+        updated_count += 1
+
+    db.commit()
+    return success_response(
+        data={"updated_count": updated_count},
+        msg=f"已成功批量更新 {updated_count} 个物料的计划参数"
+    )
+
+
+@router.put("/{material_id}/planning-params", summary="单个物料计划参数维护 (提前期/MOQ/批量增量/损耗率/通用性)")
+def update_single_material_planning_params(
+    material_id: int,
+    params_in: MaterialPlanningParamsUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:item:edit"))
+):
+    mat = db.query(Material).filter(Material.id == material_id, Material.is_deleted == False).first()
+    if not mat:
+        raise PLMException(20002, "指定的物料档案未找到或已被删除")
+
+    rev = mat.current_revision
+    if not rev:
+        raise PLMException(20003, "该物料未建立任何工程版本，无法维护计划参数")
+
+    if params_in.purch_lead_time_days is not None:
+        if params_in.purch_lead_time_days < 0:
+            raise ERPBusinessError(ERPErrorCode.PLANNING_PARAMS_MISSING, "采购提前期必须 >= 0 天")
+        rev.purch_lead_time_days = params_in.purch_lead_time_days
+
+    if params_in.prod_lead_time_days is not None:
+        if params_in.prod_lead_time_days < 0:
+            raise ERPBusinessError(ERPErrorCode.PLANNING_PARAMS_MISSING, "制造提前期必须 >= 0 天")
+        rev.prod_lead_time_days = params_in.prod_lead_time_days
+
+    if params_in.moq is not None:
+        if params_in.moq <= 0:
+            raise ERPBusinessError(ERPErrorCode.PLANNING_PARAMS_MISSING, "最小起订量(MOQ)必须 > 0")
+        rev.moq = params_in.moq
+
+    if params_in.lot_increment is not None:
+        if params_in.lot_increment <= 0:
+            raise ERPBusinessError(ERPErrorCode.PLANNING_PARAMS_MISSING, "批量增量倍数必须 > 0")
+        rev.lot_increment = params_in.lot_increment
+
+    if params_in.loss_rate is not None:
+        if not (0.0 <= params_in.loss_rate < 1.0):
+            raise ERPBusinessError(ERPErrorCode.PLANNING_PARAMS_MISSING, "工废损耗率必须在 0.0 到 1.0 之间")
+        rev.loss_rate = params_in.loss_rate
+
+    if params_in.is_common is not None:
+        rev.is_common = params_in.is_common
+
+    rev.updated_by = current_user.name
+    rev.updated_at = datetime.utcnow()
+    mat.updated_by = current_user.name
+    mat.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(mat)
+
+    return success_response(data=_serialize_material(mat), msg="物料计划参数已更新")
 
 
 @router.get("/{material_id}", summary="获取指定物料详情 (含当前工程版本与版本列表)")

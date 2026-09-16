@@ -339,6 +339,10 @@ class DingTalkService:
             else:
                 raise Exception(f"钉钉工作通知发送失败 [{data.get('errcode')}]: {data.get('errmsg')}")
 
+    def send_work_notice_sync(self, user_ids: list[str] = None, to_all_user: bool = False, title: str = "", text: str = "", single_url: Optional[str] = None) -> Dict[str, Any]:
+        """发送钉钉工作通知同步包装器"""
+        return self._run_sync(self.send_work_notice(user_ids=user_ids, to_all_user=to_all_user, title=title, text=text, single_url=single_url))
+
     async def sync_departments_from_dingtalk(self, db: Session) -> Dict[str, Any]:
         """全量同步钉钉通讯录部门层级结构"""
         token = await self.get_access_token()

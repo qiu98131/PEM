@@ -27,8 +27,8 @@ class PLMException(AppException):
 
 class ERPException(AppException):
     """ERP 业务模块异常 3xxxx"""
-    def __init__(self, code: int = 30001, msg: str = "ERP 业务处理异常", data: any = None):
-        super().__init__(code=code, msg=msg, data=data)
+    def __init__(self, code: int = 30001, msg: str = "ERP 业务处理异常", data: any = None, message: str = None):
+        super().__init__(code=code, msg=msg, data=data, message=message)
 
 class MESException(AppException):
     """MES 业务模块异常 4xxxx"""

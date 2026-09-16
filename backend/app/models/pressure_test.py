@@ -21,8 +21,10 @@ class PressureTestRecord(BaseModel):
     __tablename__ = "mm_mes_pressure_test"
 
     sn_code = Column(String(50), index=True, nullable=False, comment="被测工件/试验机SN")
+    job_no = Column(String(20), index=True, nullable=True, comment="所属非标作业号 (如 T26012)")
     project_id = Column(BigInteger, ForeignKey("mm_erp_project.id"), nullable=True, comment="关联项目ID")
     work_order_id = Column(BigInteger, ForeignKey("mm_mes_work_order.id"), nullable=True, comment="关联工单ID")
+    stage = Column(String(30), default="FINAL_ACCEPTANCE", nullable=False, comment="检验阶段: IN_PROCESS(过程首检/件试), FINAL_ACCEPTANCE(出厂验收终检)")
     test_type = Column(String(50), default="水压耐压/爆破试验", comment="测试类型: 气密性试验, 水压耐压试验, 爆破极限试验")
     target_pressure_mpa = Column(Float, nullable=False, comment="目标保压压力MPa")
     hold_time_seconds = Column(Integer, default=300, comment="设定保压时长(秒)")

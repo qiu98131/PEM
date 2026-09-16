@@ -116,3 +116,39 @@ def test_warehouse_and_storage_location_structure(client, admin_headers):
     res_list_after = client.get("/api/v1/partners/warehouses", headers=admin_headers)
     assert not any(w["id"] == wh_id for w in res_list_after.json()["data"])
 
+
+def test_quick_create_customer_auto_code_and_order_linkage(client, admin_headers):
+    """测试快速新增客户自动生成编码及与销售订单联动"""
+    # 1. 不传 customer_code 快速创建客户
+    res_quick = client.post("/api/v1/partners/customers", json={
+        "customer_name": f"中广核特种装备分公司-{uuid.uuid4().hex[:4]}",
+        "short_name": "中广核特装",
+        "contact_person": "赵工程师",
+        "contact_phone": "13888889999"
+    }, headers=admin_headers)
+    assert res_quick.status_code == 200
+    new_cust = res_quick.json()["data"]
+    assert new_cust["id"] > 0
+    assert new_cust["customer_code"].startswith("CUST-")
+    assert new_cust["customer_name"].startswith("中广核特种装备分公司")
+
+    # 2. 查询快捷下拉选项包含该客户
+    res_opts = client.get("/api/v1/partners/customers/options", headers=admin_headers)
+    assert res_opts.status_code == 200
+    opts = res_opts.json()["data"]
+    assert any(o["id"] == new_cust["id"] for o in opts)
+
+    # 3. 创建销售订单绑定该 customer_id
+    res_order = client.post("/api/v1/erp/orders", json={
+        "customer_id": new_cust["id"],
+        "customer_name": new_cust["customer_name"],
+        "order_type": "T",
+        "contract_type": "A",
+        "lines": []
+    }, headers=admin_headers)
+    assert res_order.status_code == 200
+    order_data = res_order.json()["data"]
+    assert order_data["customer_id"] == new_cust["id"]
+    assert order_data["customer_name"] == new_cust["customer_name"]
+
+

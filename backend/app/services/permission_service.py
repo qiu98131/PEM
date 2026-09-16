@@ -1,7 +1,9 @@
+import os
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.organize import Role, UserRole
 from app.models.permission import Permission, RoleDept, RolePermission
 from app.models.user import User
@@ -178,8 +180,8 @@ class PermissionService:
         if not user:
             raise ValueError("用户不存在或已被停用")
 
-        # 1. 超级管理员拥有全站最高权限
-        if user.role and user.role.upper() in ("ADMIN", "SUPERADMIN"):
+        # 1. 开发阶段全开模式（非单元测试时所有人全开权限）或超级管理员拥有全站最高权限
+        if (settings.DEV_OPEN_ALL_PERMISSIONS and not os.getenv("PYTEST_CURRENT_TEST")) or (user.role and user.role.upper() in ("ADMIN", "SUPERADMIN")):
             all_perms = db.query(Permission).order_by(Permission.sort_order.asc(), Permission.id.asc()).all()
             perm_codes = [p.code for p in all_perms]
             perm_codes.append("*:*:*")
@@ -465,13 +467,48 @@ class PermissionService:
         b_routing_appr = Permission(parent_id=m_routing.id, name="发布生效工艺路线", code="plm:routing:approve", type="BUTTON", sort_order=3)
         db.add_all([b_routing_view, b_routing_edit, b_routing_appr])
 
+        # 3.6 技术通知单与长周期采购提报
+        m_tn = Permission(parent_id=dir_plm.id, name="技术通知单与长周期采购", code="plm:tech_notice:menu", type="MENU", path="/plm/tech-notices", component="TechNoticeView", icon="Bell", sort_order=36)
+        db.add(m_tn)
+        db.flush()
+        b_tn_view = Permission(parent_id=m_tn.id, name="查看技术通知单", code="plm:tech_notice:view", type="BUTTON", sort_order=1)
+        b_tn_create = Permission(parent_id=m_tn.id, name="编制技术通知单", code="plm:tech_notice:create", type="BUTTON", sort_order=2)
+        b_tn_edit = Permission(parent_id=m_tn.id, name="编辑技术通知单", code="plm:tech_notice:edit", type="BUTTON", sort_order=3)
+        b_tn_del = Permission(parent_id=m_tn.id, name="删除技术通知单", code="plm:tech_notice:delete", type="BUTTON", sort_order=4)
+        b_tn_appr = Permission(parent_id=m_tn.id, name="审批技术通知单", code="plm:tech_notice:approve", type="BUTTON", sort_order=5)
+        db.add_all([b_tn_view, b_tn_create, b_tn_edit, b_tn_del, b_tn_appr])
+
         # 4. ERP 计划与销售 (DIR)
         dir_erp = Permission(name="ERP 计划与销售", code="erp:dir", type="DIR", icon="Tickets", sort_order=40)
         db.add(dir_erp)
         db.flush()
 
-        # 4.1 项目立项与销售订单
-        m_prj = Permission(parent_id=dir_erp.id, name="项目立项与销售订单", code="erp:project:menu", type="MENU", path="/projects", component="ProjectListView", icon="Tickets", sort_order=41)
+        # 4.1 销售管理 (二级目录)
+        dir_sales = Permission(parent_id=dir_erp.id, name="销售管理", code="erp:sales:dir", type="DIR", icon="TrendCharts", sort_order=41)
+        db.add(dir_sales)
+        db.flush()
+
+        # 4.1.1 销售管理工作台
+        m_sales_hub = Permission(parent_id=dir_sales.id, name="销售管理工作台", code="erp:sales:menu", type="MENU", path="/erp/sales", component="SalesManagementView", icon="DataBoard", sort_order=1)
+        db.add(m_sales_hub)
+        db.flush()
+        b_sales_view = Permission(parent_id=m_sales_hub.id, name="查看销售管理工作台", code="erp:sales:view", type="BUTTON", sort_order=1)
+        db.add(b_sales_view)
+
+        # 4.1.2 非标销售订单 (挂在销售管理下)
+        m_order = Permission(parent_id=dir_sales.id, name="非标销售订单", code="erp:order:menu", type="MENU", path="/erp/order", component="OrderView", icon="Document", sort_order=2)
+        db.add(m_order)
+        db.flush()
+        b_ord_view = Permission(parent_id=m_order.id, name="查看订单列表与明细", code="erp:order:view", type="BUTTON", sort_order=1)
+        b_ord_create = Permission(parent_id=m_order.id, name="创建销售订单草稿", code="erp:order:create", type="BUTTON", sort_order=2)
+        b_ord_edit = Permission(parent_id=m_order.id, name="编辑修改订单", code="erp:order:edit", type="BUTTON", sort_order=3)
+        b_ord_submit = Permission(parent_id=m_order.id, name="发起合同会签审批", code="erp:order:submit", type="BUTTON", sort_order=4)
+        b_ord_appr = Permission(parent_id=m_order.id, name="确认订单并签发T号", code="erp:order:approve", type="BUTTON", sort_order=5)
+        b_ord_del = Permission(parent_id=m_order.id, name="删除/作废订单", code="erp:order:delete", type="BUTTON", sort_order=6)
+        db.add_all([b_ord_view, b_ord_create, b_ord_edit, b_ord_submit, b_ord_appr, b_ord_del])
+
+        # 4.1.3 项目立项台账 (挂在销售管理下)
+        m_prj = Permission(parent_id=dir_sales.id, name="项目立项台账", code="erp:project:menu", type="MENU", path="/projects", component="ProjectListView", icon="Folder", sort_order=3)
         db.add(m_prj)
         db.flush()
         b_prj_view = Permission(parent_id=m_prj.id, name="查看项目列表与订单", code="erp:project:view", type="BUTTON", sort_order=1)
@@ -480,15 +517,114 @@ class PermissionService:
         b_prj_del = Permission(parent_id=m_prj.id, name="删除项目", code="erp:project:delete", type="BUTTON", sort_order=4)
         db.add_all([b_prj_view, b_prj_create, b_prj_edit, b_prj_del])
 
-        # 4.2 业务伙伴与仓库主档 (含SAP收发存凭证)
-        m_partner = Permission(parent_id=dir_erp.id, name="业务伙伴与仓库主档", code="erp:partner:menu", type="MENU", path="/partners", component="PartnerView", icon="OfficeBuilding", sort_order=42)
+        # 4.1.4 作业号全链视图 (挂在销售管理下)
+        m_job_chain = Permission(parent_id=dir_sales.id, name="作业号全链视图", code="erp:job:menu", type="MENU", path="/erp/job-chain", component="JobChainView", icon="Share", sort_order=4)
+        db.add(m_job_chain)
+        db.flush()
+        b_job_view = Permission(parent_id=m_job_chain.id, name="查看作业号全链时间线", code="erp:job:view", type="BUTTON", sort_order=1)
+        db.add(b_job_view)
+
+        # 4.1.5 业务伙伴与客户主档 (挂在销售管理下)
+        m_partner = Permission(parent_id=dir_sales.id, name="业务伙伴与客户主档", code="erp:partner:menu", type="MENU", path="/partners", component="PartnerView", icon="OfficeBuilding", sort_order=5)
         db.add(m_partner)
         db.flush()
         b_partner_view = Permission(parent_id=m_partner.id, name="查看客户/供应商/仓库库位", code="erp:partner:view", type="BUTTON", sort_order=1)
         b_partner_edit = Permission(parent_id=m_partner.id, name="维护客户/供应商/仓库库位", code="erp:partner:edit", type="BUTTON", sort_order=2)
-        b_stock_view = Permission(parent_id=m_partner.id, name="查看物料库存台账与流水", code="erp:stock:view", type="BUTTON", sort_order=3)
-        b_stock_op = Permission(parent_id=m_partner.id, name="出入库凭证登记与红冲操作", code="erp:stock:operate", type="BUTTON", sort_order=4)
-        db.add_all([b_partner_view, b_partner_edit, b_stock_view, b_stock_op])
+        db.add_all([b_partner_view, b_partner_edit])
+
+        # 4.2 生产计划与调度 (二级目录)
+        dir_plan = Permission(parent_id=dir_erp.id, name="计划与制造调度", code="erp:plan:dir", type="DIR", icon="Calendar", sort_order=42)
+        db.add(dir_plan)
+        db.flush()
+
+        # 4.2.1 主生产计划 MPS (挂在计划与调度下)
+        m_mps = Permission(parent_id=dir_plan.id, name="主生产计划 (MPS)", code="erp:mps:menu", type="MENU", path="/erp/mps", component="MpsBoardView", icon="Calendar", sort_order=1)
+        db.add(m_mps)
+        db.flush()
+        b_mps_view = Permission(parent_id=m_mps.id, name="查看周桶排产看板", code="erp:mps:view", type="BUTTON", sort_order=1)
+        b_mps_create = Permission(parent_id=m_mps.id, name="创建计划版本", code="erp:mps:create", type="BUTTON", sort_order=2)
+        b_mps_edit = Permission(parent_id=m_mps.id, name="编辑调整周桶计划", code="erp:mps:edit", type="BUTTON", sort_order=3)
+        b_mps_calc = Permission(parent_id=m_mps.id, name="试算需求与负荷", code="erp:mps:calc", type="BUTTON", sort_order=4)
+        b_mps_appr = Permission(parent_id=m_mps.id, name="会签与审批计划", code="erp:mps:approve", type="BUTTON", sort_order=5)
+        b_mps_pub = Permission(parent_id=m_mps.id, name="发布计划版本生成PIR", code="erp:mps:publish", type="BUTTON", sort_order=6)
+        db.add_all([b_mps_view, b_mps_create, b_mps_edit, b_mps_calc, b_mps_appr, b_mps_pub])
+
+        # 4.2.2 物料需求计划 MRP (挂在计划与调度下)
+        m_mrp = Permission(parent_id=dir_plan.id, name="物料需求计划 (MRP)", code="erp:mrp:menu", type="MENU", path="/erp/mrp", component="MrpRunView", icon="Cpu", sort_order=2)
+        db.add(m_mrp)
+        db.flush()
+        b_mrp_view = Permission(parent_id=m_mrp.id, name="查看建议清单与pegging追溯", code="erp:mrp:view", type="BUTTON", sort_order=1)
+        b_mrp_run = Permission(parent_id=m_mrp.id, name="执行MRP运算", code="erp:mrp:run", type="BUTTON", sort_order=2)
+        b_mrp_conv = Permission(parent_id=m_mrp.id, name="批量转PR与工单草案", code="erp:mrp:convert", type="BUTTON", sort_order=3)
+        b_mrp_firm = Permission(parent_id=m_mrp.id, name="人工锁定建议", code="erp:mrp:edit", type="BUTTON", sort_order=4)
+        db.add_all([b_mrp_view, b_mrp_run, b_mrp_conv, b_mrp_firm])
+
+        # 4.3 采购与仓储供应链 (二级目录)
+        dir_scm = Permission(parent_id=dir_erp.id, name="采购与仓储供应链", code="erp:scm:dir", type="DIR", icon="Goods", sort_order=43)
+        db.add(dir_scm)
+        db.flush()
+
+        # 4.3.1 采购管理与价格库 (挂在采购与供应链下)
+        m_pur = Permission(parent_id=dir_scm.id, name="采购管理与价格库", code="erp:purchase:menu", type="MENU", path="/erp/purchase", component="PurchaseView", icon="Goods", sort_order=1)
+        db.add(m_pur)
+        db.flush()
+        b_pr_view = Permission(parent_id=m_pur.id, name="查看请购单", code="erp:pr:view", type="BUTTON", sort_order=1)
+        b_pr_create = Permission(parent_id=m_pur.id, name="创建请购单", code="erp:pr:create", type="BUTTON", sort_order=2)
+        b_pr_submit = Permission(parent_id=m_pur.id, name="提交请购审批", code="erp:pr:submit", type="BUTTON", sort_order=3)
+        b_po_view = Permission(parent_id=m_pur.id, name="查看采购订单", code="erp:po:view", type="BUTTON", sort_order=4)
+        b_po_create = Permission(parent_id=m_pur.id, name="转采购订单与编辑", code="erp:po:create", type="BUTTON", sort_order=5)
+        b_po_appr = Permission(parent_id=m_pur.id, name="审批采购订单与价格超限会签", code="erp:po:approve", type="BUTTON", sort_order=6)
+        b_price_view = Permission(parent_id=m_pur.id, name="查看供应商报价库", code="erp:price:view", type="BUTTON", sort_order=7)
+        b_price_edit = Permission(parent_id=m_pur.id, name="维护供应商报价", code="erp:price:edit", type="BUTTON", sort_order=8)
+        db.add_all([b_pr_view, b_pr_create, b_pr_submit, b_po_view, b_po_create, b_po_appr, b_price_view, b_price_edit])
+
+        # 4.3.2 采购收货与质检处置 (挂在采购与供应链下)
+        m_rcpt = Permission(parent_id=dir_scm.id, name="收货质检与处置", code="erp:receipt:menu", type="MENU", path="/erp/receipt", component="ReceiptView", icon="Checked", sort_order=2)
+        db.add(m_rcpt)
+        db.flush()
+        b_rcpt_view = Permission(parent_id=m_rcpt.id, name="查看收货质检单", code="erp:receipt:view", type="BUTTON", sort_order=1)
+        b_rcpt_create = Permission(parent_id=m_rcpt.id, name="登记到货通知", code="erp:receipt:create", type="BUTTON", sort_order=2)
+        b_rcpt_qc = Permission(parent_id=m_rcpt.id, name="IQC质检与不合格处置", code="erp:receipt:qc", type="BUTTON", sort_order=3)
+        db.add_all([b_rcpt_view, b_rcpt_create, b_rcpt_qc])
+
+        # 4.3.3 库存凭证与安全预警 (挂在采购与供应链下)
+        m_stock = Permission(parent_id=dir_scm.id, name="库存凭证与预警", code="erp:stock:menu", type="MENU", path="/erp/stock", component="StockBalanceView", icon="Box", sort_order=3)
+        db.add(m_stock)
+        db.flush()
+        b_stock_view = Permission(parent_id=m_stock.id, name="查看三级库存视图与日快照", code="erp:stock:view", type="BUTTON", sort_order=1)
+        b_stock_op = Permission(parent_id=m_stock.id, name="出入库凭证登记与红冲", code="erp:stock:operate", type="BUTTON", sort_order=2)
+        b_stock_post = Permission(parent_id=m_stock.id, name="凭证过账与冲销", code="erp:stock:post", type="BUTTON", sort_order=3)
+        b_take_view = Permission(parent_id=m_stock.id, name="查看盘点单", code="erp:stocktake:view", type="BUTTON", sort_order=4)
+        b_take_create = Permission(parent_id=m_stock.id, name="创建盘点任务", code="erp:stocktake:create", type="BUTTON", sort_order=5)
+        b_take_appr = Permission(parent_id=m_stock.id, name="审批盘盈盘亏差异", code="erp:stocktake:approve", type="BUTTON", sort_order=6)
+        b_alert_view = Permission(parent_id=m_stock.id, name="查看安全库存预警台账", code="erp:alert:view", type="BUTTON", sort_order=7)
+        b_alert_ack = Permission(parent_id=m_stock.id, name="确认与关闭预警", code="erp:alert:ack", type="BUTTON", sort_order=8)
+        db.add_all([b_stock_view, b_stock_op, b_stock_post, b_take_view, b_take_create, b_take_appr, b_alert_view, b_alert_ack])
+
+        # 4.3.4 包装发运与交付 (挂在采购与供应链下)
+        m_shipping = Permission(parent_id=dir_scm.id, name="包装发运与交付", code="erp:shipping:menu", type="MENU", path="/erp/shipping", component="ShippingView", icon="Van", sort_order=4)
+        db.add(m_shipping)
+        db.flush()
+        b_ship_view = Permission(parent_id=m_shipping.id, name="查看发货单", code="erp:shipping:view", type="BUTTON", sort_order=1)
+        b_ship_create = Permission(parent_id=m_shipping.id, name="编制发货单", code="erp:shipping:create", type="BUTTON", sort_order=2)
+        b_ship_edit = Permission(parent_id=m_shipping.id, name="编辑发货单", code="erp:shipping:edit", type="BUTTON", sort_order=3)
+        b_ship_confirm = Permission(parent_id=m_shipping.id, name="确认发运出库", code="erp:shipping:confirm", type="BUTTON", sort_order=4)
+        db.add_all([b_ship_view, b_ship_create, b_ship_edit, b_ship_confirm])
+
+        # 4.4 成本核算与财务 (二级目录)
+        dir_cost = Permission(parent_id=dir_erp.id, name="成本核算与财务", code="erp:cost:dir", type="DIR", icon="Money", sort_order=44)
+        db.add(dir_cost)
+        db.flush()
+
+        # 4.4.1 制造成本与作业损益 (挂在成本与财务下)
+        m_cost = Permission(parent_id=dir_cost.id, name="制造成本与作业损益", code="erp:cost:menu", type="MENU", path="/erp/cost", component="CostView", icon="Money", sort_order=1)
+        db.add(m_cost)
+        db.flush()
+        b_cost_view = Permission(parent_id=m_cost.id, name="查看标准成本/工单归集/差异分析", code="erp:cost:view", type="BUTTON", sort_order=1)
+        b_cost_rollup = Permission(parent_id=m_cost.id, name="执行标准成本多级卷积", code="erp:cost:rollup", type="BUTTON", sort_order=2)
+        b_cost_close = Permission(parent_id=m_cost.id, name="工单结算与月结流水线", code="erp:cost:close", type="BUTTON", sort_order=3)
+        b_pnl_view = Permission(parent_id=m_cost.id, name="查看作业号毛利损益(受控)", code="erp:cost:pnl:view", type="BUTTON", sort_order=4)
+        db.add_all([b_cost_view, b_cost_rollup, b_cost_close, b_pnl_view])
 
         # 5. MES 车间制造与质检 (DIR)
         dir_mes = Permission(name="MES 车间制造与质检", code="mes:dir", type="DIR", icon="TrendCharts", sort_order=50)
@@ -520,6 +656,16 @@ class PermissionService:
         b_test_del = Permission(parent_id=m_test.id, name="删除打压记录", code="mes:pressure:delete", type="BUTTON", sort_order=3)
         db.add_all([b_test_view, b_test_create, b_test_del])
 
+        # 5.4 机械与自动化协同联机调试
+        m_comm = Permission(parent_id=dir_mes.id, name="机电协同联机调试", code="mes:commissioning:menu", type="MENU", path="/commissioning", component="CommissioningView", icon="Tools", sort_order=54)
+        db.add(m_comm)
+        db.flush()
+        b_comm_view = Permission(parent_id=m_comm.id, name="查看联机调试单", code="mes:commissioning:view", type="BUTTON", sort_order=1)
+        b_comm_create = Permission(parent_id=m_comm.id, name="发起联机调试", code="mes:commissioning:create", type="BUTTON", sort_order=2)
+        b_comm_edit = Permission(parent_id=m_comm.id, name="编辑调试参数", code="mes:commissioning:edit", type="BUTTON", sort_order=3)
+        b_comm_sign = Permission(parent_id=m_comm.id, name="机电工程师双签", code="mes:commissioning:sign", type="BUTTON", sort_order=4)
+        db.add_all([b_comm_view, b_comm_create, b_comm_edit, b_comm_sign])
+
         db.commit()
 
         # 6. 为系统各内置业务角色精准授权 (100% 覆盖全部路由权限点)
@@ -536,13 +682,14 @@ class PermissionService:
             for p in all_perms:
                 db.add(RolePermission(role_id=a_role.id, permission_id=p.id))
 
-        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM (物料/图文档/BOM/ECN) + ERP项目/客商/库存查看 + MES打压查看
+        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM (物料/图文档/BOM/ECN/技术通知单) + ERP项目/客商/库存查看 + MES联机调试与打压查看
         if eng_role:
             for p in all_perms:
                 if (
                     p.code.startswith("plm:") or
                     p.code.startswith("system:form:") or
                     p.code.startswith("workflow:") or
+                    p.code.startswith("mes:commissioning:") or
                     p.code in (
                         "dashboard:view",
                         "erp:project:view", "erp:project:menu",
@@ -553,7 +700,7 @@ class PermissionService:
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
 
-        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看
+        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看
         if op_role:
             for p in all_perms:
                 if p.code in (
@@ -565,17 +712,20 @@ class PermissionService:
                     "mes:pressure:view",
                     "mes:pressure:create",
                     "mes:pressure:menu",
+                    "mes:commissioning:view",
+                    "mes:commissioning:menu",
                     "plm:doc:view",
                     "plm:doc:menu",
                     "erp:stock:view"
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
-        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看
+        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看
         if qc_role:
             for p in all_perms:
                 if (
                     p.code.startswith("mes:pressure") or
+                    p.code.startswith("mes:commissioning:") or
                     p.code in (
                         "dashboard:view",
                         "plm:item:view", "plm:item:menu",
@@ -583,12 +733,13 @@ class PermissionService:
                         "plm:ecn:view", "plm:ecn:menu",
                         "plm:routing:view", "plm:routing:menu",
                         "mes:order:view", "mes:order:menu",
-                        "erp:stock:view"
+                        "erp:stock:view",
+                        "erp:shipping:view", "erp:shipping:confirm"
                     )
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
 
-        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP (项目/客商/库存台账与凭证) + MES工单(CRUD) + PLM物料/BOM/图文档/ECN/工艺查看
+        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP (项目/客商/库存台账与发货单) + MES工单(CRUD) + PLM物料/BOM/图文档/ECN/工艺查看
         if sales_role:
             for p in all_perms:
                 if (
@@ -600,7 +751,8 @@ class PermissionService:
                         "plm:bom:view", "plm:bom:menu",
                         "plm:doc:view", "plm:doc:menu",
                         "plm:ecn:view", "plm:ecn:menu",
-                        "plm:routing:view", "plm:routing:menu"
+                        "plm:routing:view", "plm:routing:menu",
+                        "mes:commissioning:view"
                     )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))

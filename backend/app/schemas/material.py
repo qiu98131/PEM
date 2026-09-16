@@ -29,6 +29,13 @@ class ItemRevisionBase(BaseModel):
     rated_lifespan_hours: Optional[float] = 0.0
     failure_mode: Optional[str] = None
     maintenance_guide: Optional[str] = None
+    # ERP 三期物料计划参数
+    purch_lead_time_days: Optional[int] = 7
+    prod_lead_time_days: Optional[int] = 3
+    moq: Optional[float] = 1.0
+    lot_increment: Optional[float] = 1.0
+    loss_rate: Optional[float] = 0.0
+    is_common: Optional[bool] = False
 
 
 class ItemRevisionCreate(ItemRevisionBase):
@@ -54,6 +61,12 @@ class ItemRevisionUpdate(BaseModel):
     rated_lifespan_hours: Optional[float] = None
     failure_mode: Optional[str] = None
     maintenance_guide: Optional[str] = None
+    purch_lead_time_days: Optional[int] = None
+    prod_lead_time_days: Optional[int] = None
+    moq: Optional[float] = None
+    lot_increment: Optional[float] = None
+    loss_rate: Optional[float] = None
+    is_common: Optional[bool] = None
 
 
 class ItemRevisionOut(ItemRevisionBase):
@@ -223,3 +236,43 @@ class WhereUsedItemOut(BaseModel):
     unit: str
     process_notes: Optional[str] = None
     is_substitute: bool
+
+
+class MaterialPlanningParamsUpdate(BaseModel):
+    """物料计划参数批量或单项维护"""
+    purch_lead_time_days: Optional[int] = None
+    prod_lead_time_days: Optional[int] = None
+    moq: Optional[float] = None
+    lot_increment: Optional[float] = None
+    loss_rate: Optional[float] = None
+    is_common: Optional[bool] = None
+
+
+class PlanningReadinessCategoryStat(BaseModel):
+    """按物料分类统计的计划参数齐套情况"""
+    category: str
+    category_name: str
+    total_count: int
+    ready_count: int
+    readiness_rate: float  # 百分比 0.0 ~ 100.0
+
+
+class PlanningReadinessIssueItem(BaseModel):
+    """缺参阻断物料明细清单 (影响 MRP 运算)"""
+    material_id: int
+    material_code: str
+    material_name: str
+    category: str
+    revision: str
+    missing_params: list[str]
+
+
+class PlanningReadinessDashboardOut(BaseModel):
+    """物料计划参数齐套度看板全量输出"""
+    total_materials: int
+    ready_materials: int
+    overall_readiness_rate: float
+    target_rate: float = 80.0
+    is_gate_m1_ready: bool
+    category_stats: list[PlanningReadinessCategoryStat]
+    blocked_items: list[PlanningReadinessIssueItem]

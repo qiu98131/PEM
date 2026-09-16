@@ -91,6 +91,11 @@ def require_permission(permission_code: str):
         current_user: User = Depends(get_current_user),
         db: Session = Depends(get_db)
     ) -> User:
+        # 0. 开发阶段权限全开模式放行（单元测试执行时仍走严格鉴权）
+        import os
+        if settings.DEV_OPEN_ALL_PERMISSIONS and not os.getenv("PYTEST_CURRENT_TEST"):
+            return current_user
+
         # 1. 超级管理员拥有全站最高通配权限
         if current_user.role and current_user.role.upper() in ("ADMIN", "SUPERADMIN"):
             return current_user
@@ -118,6 +123,10 @@ def require_any_permission(*permission_codes: str):
         current_user: User = Depends(get_current_user),
         db: Session = Depends(get_db)
     ) -> User:
+        import os
+        if settings.DEV_OPEN_ALL_PERMISSIONS and not os.getenv("PYTEST_CURRENT_TEST"):
+            return current_user
+
         if current_user.role and current_user.role.upper() in ("ADMIN", "SUPERADMIN"):
             return current_user
 

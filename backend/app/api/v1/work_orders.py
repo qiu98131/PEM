@@ -153,6 +153,7 @@ def delete_operation(
 @router.get("", summary="获取生产工单列表")
 def list_work_orders(
     status: Optional[str] = None,
+    job_no: Optional[str] = None,
     keyword: Optional[str] = None,
     operation_id: Optional[int] = None,
     page: int = Query(1, ge=1),
@@ -163,11 +164,19 @@ def list_work_orders(
     query = db.query(WorkOrder).filter(WorkOrder.is_deleted == False)
     if status:
         query = query.filter(WorkOrder.status == status)
+    if job_no:
+        query = query.filter(WorkOrder.job_no == job_no.strip().upper())
     if operation_id:
         query = query.filter(WorkOrder.operation_id == operation_id)
     if keyword:
         kw = f"%{keyword.strip()}%"
-        query = query.filter((WorkOrder.order_no.ilike(kw)) | (WorkOrder.current_step.ilike(kw)) | (WorkOrder.manager_name.ilike(kw)))
+        query = query.filter(
+            (WorkOrder.order_no.ilike(kw))
+            | (WorkOrder.current_step.ilike(kw))
+            | (WorkOrder.manager_name.ilike(kw))
+            | (WorkOrder.doc_code.ilike(kw))
+            | (WorkOrder.job_no.ilike(kw))
+        )
 
     total = query.count()
     items = query.order_by(WorkOrder.id.desc()).offset((page - 1) * size).limit(size).all()
@@ -226,6 +235,11 @@ def create_work_order(
         status=item.status or "IN_PROGRESS",
         priority=item.priority or "NORMAL",
         due_time=item.due_time,
+        job_no=item.job_no.strip().upper() if item.job_no else None,
+        doc_code=item.doc_code.strip() if item.doc_code else None,
+        doc_revision=item.doc_revision,
+        drawing_url=item.drawing_url,
+        dist_id=item.dist_id,
         created_by=current_user.name
     )
     db.add(wo)
@@ -268,6 +282,17 @@ def update_work_order(
         wo.priority = item.priority
     if item.due_time is not None:
         wo.due_time = item.due_time
+
+    if item.job_no is not None:
+        wo.job_no = item.job_no.strip().upper() if item.job_no else None
+    if item.doc_code is not None:
+        wo.doc_code = item.doc_code.strip() if item.doc_code else None
+    if item.doc_revision is not None:
+        wo.doc_revision = item.doc_revision
+    if item.drawing_url is not None:
+        wo.drawing_url = item.drawing_url
+    if item.dist_id is not None:
+        wo.dist_id = item.dist_id
 
     wo.updated_by = current_user.name
     wo.updated_at = datetime.utcnow()

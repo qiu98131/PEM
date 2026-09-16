@@ -138,6 +138,31 @@ class Material(BaseModel):
     def lifecycle_state(self):
         return self.current_revision.lifecycle_state if self.current_revision else "DRAFT"
 
+    # ================= ERP 三期计划参数代理访问 =================
+    @property
+    def purch_lead_time_days(self):
+        return self.current_revision.purch_lead_time_days if self.current_revision else 7
+
+    @property
+    def prod_lead_time_days(self):
+        return self.current_revision.prod_lead_time_days if self.current_revision else 3
+
+    @property
+    def moq(self):
+        return self.current_revision.moq if self.current_revision else 1.0
+
+    @property
+    def lot_increment(self):
+        return self.current_revision.lot_increment if self.current_revision else 1.0
+
+    @property
+    def loss_rate(self):
+        return self.current_revision.loss_rate if self.current_revision else 0.0
+
+    @property
+    def is_common(self):
+        return self.current_revision.is_common if self.current_revision else False
+
 
 class ItemRevision(BaseModel):
     """
@@ -174,6 +199,14 @@ class ItemRevision(BaseModel):
     rated_lifespan_hours = Column(Float, default=0.0, nullable=True, comment="额定寿命小时数 (MTBF/工作小时数，如密封圈300h、填料800h)")
     failure_mode = Column(String(100), nullable=True, comment="典型失效模式 (如 摩擦磨损、高压冲刷气蚀、老化变形、交变疲劳)")
     maintenance_guide = Column(Text, nullable=True, comment="拆装与维保更换工艺操作指引")
+
+    # ================= ERP 三期物料计划参数 (MRP / 采购 / 制造参数) =================
+    purch_lead_time_days = Column(Integer, default=7, nullable=False, comment="采购提前期(天，默认7天)")
+    prod_lead_time_days = Column(Integer, default=3, nullable=False, comment="制造提前期(天，默认3天)")
+    moq = Column(Float, default=1.0, nullable=False, comment="最小起订量/批量(MOQ)")
+    lot_increment = Column(Float, default=1.0, nullable=False, comment="批量递增倍数 (如按包/打装凑整)")
+    loss_rate = Column(Float, default=0.0, nullable=False, comment="标准工废损耗率 (0~1之间，如0.05代表5%)")
+    is_common = Column(Boolean, default=False, nullable=False, comment="是否通用公共物料(False=作业号专用, True=公共池)")
 
     item = relationship("Material", back_populates="revisions", foreign_keys=[item_id])
     document = relationship("Document", foreign_keys=[document_id])

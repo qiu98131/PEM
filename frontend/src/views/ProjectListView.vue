@@ -49,6 +49,12 @@
           >
             <el-icon><Plus /></el-icon> 创建新项目订单
           </el-button>
+          <el-button
+            type="warning"
+            @click="openGlobalGantt"
+          >
+            <el-icon><Calendar /></el-icon> 全厂项目排产甘特看板
+          </el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -160,11 +166,19 @@
         </el-table-column>
         <el-table-column
           label="操作"
-          width="160"
+          width="230"
           align="center"
           fixed="right"
         >
           <template #default="{ row }">
+            <el-button
+              link
+              type="warning"
+              size="small"
+              @click="viewProjectGantt(row)"
+            >
+              甘特排程
+            </el-button>
             <el-button
               link
               type="primary"
@@ -337,17 +351,98 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 全厂项目排产甘特看板 抽屉 -->
+    <el-drawer
+      v-model="ganttDrawerVisible"
+      title="全厂非标装备项目排产与交付进度甘特看板 (ERP-GANTT)"
+      size="86%"
+      destroy-on-close
+    >
+      <div
+        v-loading="ganttLoading"
+        style="display: flex; flex-direction: column; gap: 20px;"
+      >
+        <div style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc; padding: 12px 18px; border-radius: 6px; border: 1px solid #e2e8f0;">
+          <div>
+            <span style="font-weight: 700; color: #1e293b; font-size: 15px;">全厂在制非标装备交付矩阵</span>
+            <span style="font-size: 12px; color: #64748b; margin-left: 10px;">
+              共监控 {{ projectsGanttList.length }} 个机台项目排产 (45天标准基准)
+            </span>
+          </div>
+          <el-button
+            size="small"
+            type="primary"
+            plain
+            @click="fetchProjectsGantt"
+          >
+            <el-icon><Refresh /></el-icon> 刷新排产数据
+          </el-button>
+        </div>
+
+        <div
+          v-for="prj in projectsGanttList"
+          :key="prj.project_id"
+          style="margin-bottom: 16px;"
+        >
+          <GanttChart
+            :tasks="prj.tasks"
+            :summary="prj.summary"
+            @task-click="handleGlobalTaskClick(prj, $event)"
+          />
+        </div>
+
+        <el-empty
+          v-if="!ganttLoading && projectsGanttList.length === 0"
+          description="暂无在制项目排产数据"
+        />
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Refresh, Plus, Tickets, InfoFilled } from '@element-plus/icons-vue'
+import { Search, Refresh, Plus, Tickets, InfoFilled, Calendar } from '@element-plus/icons-vue'
+import GanttChart from '@/components/GanttChart.vue'
+import { useRouter } from 'vue-router'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
+const router = useRouter()
+const ganttDrawerVisible = ref(false)
+const ganttLoading = ref(false)
+const projectsGanttList = ref<any[]>([])
+
+const fetchProjectsGantt = async () => {
+  ganttLoading.value = true
+  try {
+    const res: any = await api.get('/erp/projects/gantt')
+    projectsGanttList.value = res || []
+  } catch (e: any) {
+    ElMessage.error('获取全厂项目排产甘特数据失败')
+  } finally {
+    ganttLoading.value = false
+  }
+}
+
+const openGlobalGantt = () => {
+  ganttDrawerVisible.value = true
+  fetchProjectsGantt()
+}
+
+const viewProjectGantt = (row: any) => {
+  router.push({
+    path: '/erp/job-chain',
+    query: { job_no: row.job_no }
+  })
+}
+
+const handleGlobalTaskClick = (prj: any, task: any) => {
+  ElMessage.info(`项目 [${prj.job_no}] 阶段 P${task.stage_no}: ${task.name}`)
+}
 const projects = ref<any[]>([])
 const customerOptions = ref<any[]>([])
 const loading = ref(false)

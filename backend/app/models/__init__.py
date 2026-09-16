@@ -7,8 +7,10 @@ from app.models.bom import (
     VariantOption,
 )
 from app.models.codegen import CodegenConfig
+from app.models.commissioning import CommissioningRecord
 from app.models.data_center import BaseDataType, DataServiceApi, Dataset, DataSource, StandardField, WidgetMapping
 from app.models.dictionary import DictionaryData, DictionaryType
+from app.models.doc_distribution import DocDistribution
 from app.models.document import (
     AnnotationType,
     Document,
@@ -34,14 +36,18 @@ from app.models.form_design import FormDataRecord, FormDesign
 from app.models.log import LoginLog, OperationLog
 from app.models.material import ItemRevision, Material, MaterialCategory
 from app.models.message import Message, MessageUser
+from app.models.order import SalesOrder, SalesOrderLine, SalesOrderSchedule
 from app.models.organize import Organize, Position, Role, UserRole
 from app.models.partner import Customer, StorageLocation, Supplier, Warehouse
 from app.models.permission import Permission, RoleDept, RolePermission
 from app.models.pressure_test import PressureTestRecord
-from app.models.project import Project
+from app.models.project import Job, Project
 from app.models.routing import RoutingHeader, RoutingStep, RoutingStepMaterial
 from app.models.service_kit import EquipmentAsset, ServiceKit, ServiceKitItem
+from app.models.shipping import ShippingOrder
 from app.models.stock_movement import StockMovement, StockMovementType
+from app.models.supplier_price import SupplierPrice
+from app.models.tech_notice import TechNotice, TechNoticeItem
 from app.models.user import User
 from app.models.work_order import Operation, WorkOrder, WorkReport
 from app.models.workflow import ProcessDefinition, ProcessInstance, ProcessTask
@@ -92,6 +98,11 @@ __all__ = [
     "RedlineAction",
     "ExecutionStatus",
     "Project",
+    "Job",
+    "SalesOrder",
+    "SalesOrderLine",
+    "SalesOrderSchedule",
+    "SupplierPrice",
     "StockMovement",
     "StockMovementType",
     "Operation",
@@ -116,4 +127,9 @@ __all__ = [
     "ServiceKit",
     "ServiceKitItem",
     "EquipmentAsset",
+    "TechNotice",
+    "TechNoticeItem",
+    "DocDistribution",
+    "CommissioningRecord",
+    "ShippingOrder",
 ]

@@ -206,6 +206,16 @@ const routes: RouteRecordRaw[] = [
           permissions: ['plm:equip:menu', 'plm:bom:view', 'plm:item:view', 'mes:pressure:view']
         }
       },
+      {
+        path: 'plm/tech-notice',
+        alias: ['/plm/tech-notices', 'tech-notices', 'tech-notice'],
+        name: 'TechNotice',
+        component: () => import('@/views/plm/TechNoticeView.vue'),
+        meta: {
+          title: '技术通知与长周期采购',
+          permissions: ['plm:tech_notice:menu', 'plm:tech_notice:view']
+        }
+      },
       { path: 'boms', redirect: '/bom-designer' },
       {
         path: 'projects',
@@ -223,6 +233,34 @@ const routes: RouteRecordRaw[] = [
         meta: {
           title: 'ERP 业务伙伴与仓库主档',
           permissions: ['erp:partner:menu', 'erp:partner:view', 'erp:stock:view']
+        }
+      },
+      {
+        path: 'erp/sales',
+        alias: ['/sales', 'sales'],
+        name: 'SalesManagement',
+        component: () => import('@/views/erp/SalesManagementView.vue'),
+        meta: {
+          title: '销售管理工作台',
+          permissions: ['erp:order:view', 'erp:project:view']
+        }
+      },
+      {
+        path: 'erp/order',
+        name: 'SalesOrder',
+        component: () => import('@/views/erp/OrderView.vue'),
+        meta: {
+          title: '非标销售订单',
+          permissions: ['erp:order:menu', 'erp:order:view']
+        }
+      },
+      {
+        path: 'erp/job-chain/:jobNo?',
+        name: 'JobChain',
+        component: () => import('@/views/erp/JobChainView.vue'),
+        meta: {
+          title: '作业号全链视图',
+          permissions: ['erp:job:menu', 'erp:job:view']
         }
       },
       {

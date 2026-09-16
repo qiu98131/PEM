@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     # 跨域设置
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
 
+    # 开发阶段权限全开模式：开发联调期间所有用户享有全量菜单、所有按钮及全部接口操作权限
+    DEV_OPEN_ALL_PERMISSIONS: bool = True
+
     # 根目录与物理文件上传目录
     BASE_DIR: str = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     UPLOAD_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads")

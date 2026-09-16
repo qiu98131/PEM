@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict
 
 class PressureTestBase(BaseModel):
     sn_code: str
+    job_no: Optional[str] = None
+    stage: Optional[str] = "FINAL_ACCEPTANCE"
     project_id: Optional[int] = None
     work_order_id: Optional[int] = None
     test_type: Optional[str] = "水压耐压/爆破试验"
