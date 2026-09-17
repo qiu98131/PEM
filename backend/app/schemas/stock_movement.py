@@ -48,6 +48,27 @@ class StockMovementOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class MaterialInventoryItemOut(BaseModel):
+    material_id: int
+    material_code: str
+    material_name: str
+    category: Optional[str] = None
+    spec: Optional[str] = None
+    unit: str
+    current_stock: float
+    safety_stock: float
+    stock_status: str  # NORMAL, LOW, EMPTY
+    cost_price: Optional[float] = 0.0
+    total_value: Optional[float] = 0.0
+
+
+class InventorySummaryStats(BaseModel):
+    total_categories: int
+    total_stock_count: float
+    low_stock_count: int
+    empty_stock_count: int
+
+
 class MaterialStockSummaryOut(BaseModel):
     material_id: int
     material_code: str

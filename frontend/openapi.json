@@ -16750,6 +16750,24 @@
             }
           },
           {
+            "name": "type_group",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "移动类型分组: IN 入库类, OUT 出库类",
+              "title": "Type Group"
+            },
+            "description": "移动类型分组: IN 入库类, OUT 出库类"
+          },
+          {
             "name": "source_doc_no",
             "in": "query",
             "required": false,
@@ -16780,6 +16798,124 @@
               ],
               "title": "Keyword"
             }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "当前页码",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "当前页码"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页条数",
+              "default": 20,
+              "title": "Size"
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stock-movements/inventory": {
+      "get": {
+        "tags": [
+          "ERP 库存收发存移动凭证 (Goods Movement)"
+        ],
+        "summary": "分页查询全厂物料实时库存台账与低库存预警",
+        "description": "全厂实时物料库存台账：\n基于物料主档及其当前生效版本 ItemRevision.stock_qty 计算实时结存与预警状态，\n同时统计全厂库存宏观 KPI（品类数、库存总量、预警物料数、缺料零库存数）。",
+        "operationId": "list_material_inventory_api_v1_stock_movements_inventory_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "物料编码/名称模糊检索",
+              "title": "Keyword"
+            },
+            "description": "物料编码/名称模糊检索"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "物料类别过滤 (CP/BJ/LJ/WG/BZ)",
+              "title": "Category"
+            },
+            "description": "物料类别过滤 (CP/BJ/LJ/WG/BZ)"
+          },
+          {
+            "name": "warning_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "预警状态过滤: ALL, LOW(低于安全库存), EMPTY(零库存)",
+              "title": "Warning Status"
+            },
+            "description": "预警状态过滤: ALL, LOW(低于安全库存), EMPTY(零库存)"
           },
           {
             "name": "page",

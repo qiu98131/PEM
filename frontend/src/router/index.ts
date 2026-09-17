@@ -318,6 +318,16 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'erp/stock',
+        alias: ['/erp/stock', 'stock', 'erp/stocks'],
+        name: 'StockManagement',
+        component: () => import('@/views/erp/StockView.vue'),
+        meta: {
+          title: '库存凭证与预警',
+          permissions: ['erp:stock:menu', 'erp:stock:view']
+        }
+      },
+      {
         path: 'work-orders',
         name: 'WorkOrders',
         component: () => import('@/views/WorkOrderView.vue'),

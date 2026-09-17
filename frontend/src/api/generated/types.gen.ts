@@ -16775,6 +16775,12 @@ export type ListStockMovementsApiV1StockMovementsGetData = {
          */
         movement_type?: string | null;
         /**
+         * Type Group
+         *
+         * 移动类型分组: IN 入库类, OUT 出库类
+         */
+        type_group?: string | null;
+        /**
          * Source Doc No
          */
         source_doc_no?: string | null;
@@ -16831,6 +16837,60 @@ export type CreateStockMovementApiV1StockMovementsPostErrors = {
 export type CreateStockMovementApiV1StockMovementsPostError = CreateStockMovementApiV1StockMovementsPostErrors[keyof CreateStockMovementApiV1StockMovementsPostErrors];
 
 export type CreateStockMovementApiV1StockMovementsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListMaterialInventoryApiV1StockMovementsInventoryGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         *
+         * 物料编码/名称模糊检索
+         */
+        keyword?: string | null;
+        /**
+         * Category
+         *
+         * 物料类别过滤 (CP/BJ/LJ/WG/BZ)
+         */
+        category?: string | null;
+        /**
+         * Warning Status
+         *
+         * 预警状态过滤: ALL, LOW(低于安全库存), EMPTY(零库存)
+         */
+        warning_status?: string | null;
+        /**
+         * Page
+         *
+         * 当前页码
+         */
+        page?: number;
+        /**
+         * Size
+         *
+         * 每页条数
+         */
+        size?: number;
+    };
+    url: '/api/v1/stock-movements/inventory';
+};
+
+export type ListMaterialInventoryApiV1StockMovementsInventoryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListMaterialInventoryApiV1StockMovementsInventoryGetError = ListMaterialInventoryApiV1StockMovementsInventoryGetErrors[keyof ListMaterialInventoryApiV1StockMovementsInventoryGetErrors];
+
+export type ListMaterialInventoryApiV1StockMovementsInventoryGetResponses = {
     /**
      * Successful Response
      */
