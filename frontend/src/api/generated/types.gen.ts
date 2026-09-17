@@ -16768,24 +16768,38 @@ export type ListStockMovementsApiV1StockMovementsGetData = {
     query?: {
         /**
          * Material Id
+         *
+         * 物料主档ID过滤
          */
         material_id?: number | null;
         /**
          * Movement Type
+         *
+         * 移动类型过滤
          */
         movement_type?: string | null;
         /**
          * Type Group
          *
-         * 移动类型分组: IN 入库类, OUT 出库类
+         * 出入库类型分组: IN(入库类), OUT(出库类)
          */
         type_group?: string | null;
         /**
+         * Source Doc Type
+         *
+         * 关联源单类型过滤
+         */
+        source_doc_type?: string | null;
+        /**
          * Source Doc No
+         *
+         * 关联源单单号过滤
          */
         source_doc_no?: string | null;
         /**
          * Keyword
+         *
+         * 凭证单号/源单号/经办人关键字模糊检索
          */
         keyword?: string | null;
         /**
@@ -16843,6 +16857,20 @@ export type CreateStockMovementApiV1StockMovementsPostResponses = {
     200: unknown;
 };
 
+export type BatchInitStockMethodBApiV1StockMovementsBatchInitMethodBPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/stock-movements/batch-init-method-b';
+};
+
+export type BatchInitStockMethodBApiV1StockMovementsBatchInitMethodBPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type ListMaterialInventoryApiV1StockMovementsInventoryGetData = {
     body?: never;
     path?: never;
@@ -16859,6 +16887,12 @@ export type ListMaterialInventoryApiV1StockMovementsInventoryGetData = {
          * 物料类别过滤 (CP/BJ/LJ/WG/BZ)
          */
         category?: string | null;
+        /**
+         * Warehouse
+         *
+         * 仓库过滤 (成品库/零件库/配套库)
+         */
+        warehouse?: string | null;
         /**
          * Warning Status
          *

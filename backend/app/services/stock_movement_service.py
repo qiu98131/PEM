@@ -13,9 +13,9 @@ from app.models.user import User
 class StockMovementService:
     @staticmethod
     def generate_movement_no() -> str:
-        """生成唯一库存移动凭证单号: MOV-YYYYMMDD-XXXX"""
+        """生成唯一库存移动凭证单号: MOV-YYYYMMDD-XXXXXXXX (8位16进制防碰撞)"""
         date_str = datetime.now().strftime("%Y%m%d")
-        rand_str = uuid.uuid4().hex[:4].upper()
+        rand_str = uuid.uuid4().hex[:8].upper()
         return f"MOV-{date_str}-{rand_str}"
 
     @staticmethod
@@ -89,6 +89,8 @@ class StockMovementService:
             after_stock=after_stock,
             source_doc_type=source_doc_type,
             source_doc_no=source_doc_no,
+            warehouse_id=warehouse_id,
+            storage_location_id=storage_location_id,
             warehouse_location=warehouse_location,
             batch_no=batch_no,
             operator_id=operator.id if operator else None,
@@ -111,6 +113,239 @@ class StockMovementService:
             db.flush()
 
         return movement
+
+    @staticmethod
+    def batch_initialize_stock_method_b(db: Session, operator: Optional[User] = None) -> Dict[str, Any]:
+        """
+        按方式B规则批量将系统主物料转入库存：
+        - 自制件 (LJ)、部件 (BJ)、外协件 (WX)：转入【零件库】(50件，库位 CW-A01-01)
+        - 外购件 (WG)、标准件 (BZ)：转入【配套库】(200件，库位 CW-PT01-01)
+        - 成品 (CP)：创建并转入【成品库】(10台，库位 CW-CP01-01)
+        - 自动补全 135 种缺失版本的历史物料为首版 Revision A
+        - 严格生成不可篡改 INITIAL_STOCK 凭证与物料结存更新
+        """
+        from sqlalchemy.orm import joinedload
+
+        from app.models.material import ItemRevision
+        from app.models.partner import StorageLocation, Warehouse
+
+        # 1. 确保三大仓库与储位就绪
+        # 1.1 成品库 (CP)
+        wh_cp = db.query(Warehouse).filter(Warehouse.warehouse_code == "CP", Warehouse.is_deleted == False).first()
+        if not wh_cp:
+            wh_cp = Warehouse(
+                warehouse_code="CP",
+                warehouse_name="成品库",
+                warehouse_type="FINISHED",
+                is_default=False,
+                manager_name="成品库管员",
+                location_desc="1号厂房成品出货区",
+                sort_code=1,
+                status=1,
+                notes="成台整机与成品包装存放区",
+                created_by=operator.name if operator else "system"
+            )
+            db.add(wh_cp)
+            db.flush()
+        loc_cp = db.query(StorageLocation).filter(StorageLocation.warehouse_id == wh_cp.id, StorageLocation.is_deleted == False).first()
+        if not loc_cp:
+            loc_cp = StorageLocation(
+                warehouse_id=wh_cp.id,
+                location_code="CW-CP01-01",
+                location_name="成品整机待发区A架",
+                is_default=True,
+                created_by=operator.name if operator else "system"
+            )
+            db.add(loc_cp)
+            db.flush()
+
+        # 1.2 零件库 (LJ)
+        wh_lj = db.query(Warehouse).filter(Warehouse.warehouse_code == "LJ", Warehouse.is_deleted == False).first()
+        if not wh_lj:
+            wh_lj = Warehouse(
+                warehouse_code="LJ",
+                warehouse_name="零件库",
+                warehouse_type="RAW_AND_FINISHED",
+                is_default=False,
+                manager_name="零件库管员",
+                location_desc="金工车间自制零件与部件库",
+                sort_code=2,
+                status=1,
+                notes="自制零件、部件与毛坯存放区",
+                created_by=operator.name if operator else "system"
+            )
+            db.add(wh_lj)
+            db.flush()
+        loc_lj = db.query(StorageLocation).filter(StorageLocation.warehouse_id == wh_lj.id, StorageLocation.is_deleted == False).first()
+        if not loc_lj:
+            loc_lj = StorageLocation(
+                warehouse_id=wh_lj.id,
+                location_code="CW-A01-01",
+                location_name="自制零件区A架",
+                is_default=True,
+                created_by=operator.name if operator else "system"
+            )
+            db.add(loc_lj)
+            db.flush()
+
+        # 1.3 配套库 (PT)
+        wh_pt = db.query(Warehouse).filter(Warehouse.warehouse_code == "PT", Warehouse.is_deleted == False).first()
+        if not wh_pt:
+            wh_pt = Warehouse(
+                warehouse_code="PT",
+                warehouse_name="配套库",
+                warehouse_type="RAW_AND_FINISHED",
+                is_default=False,
+                manager_name="配套库管员",
+                location_desc="标准件与外购配套件库",
+                sort_code=3,
+                status=1,
+                notes="外购件与五金标准件配套存放区",
+                created_by=operator.name if operator else "system"
+            )
+            db.add(wh_pt)
+            db.flush()
+        loc_pt = db.query(StorageLocation).filter(StorageLocation.warehouse_id == wh_pt.id, StorageLocation.is_deleted == False).first()
+        if not loc_pt:
+            loc_pt = StorageLocation(
+                warehouse_id=wh_pt.id,
+                location_code="CW-PT01-01",
+                location_name="配套标准件区A架",
+                is_default=True,
+                created_by=operator.name if operator else "system"
+            )
+            db.add(loc_pt)
+            db.flush()
+
+        # 2. 查询全部有效物料并预加载版本关系
+        materials = db.query(Material).options(
+            joinedload(Material.revisions)
+        ).filter(Material.is_deleted == False).order_by(Material.id.asc()).all()
+
+        total_initialized = 0
+        total_skipped = 0
+        by_warehouse = {
+            "成品库": 0,
+            "零件库": 0,
+            "配套库": 0
+        }
+        by_category: Dict[str, int] = {}
+        total_pieces = 0.0
+
+        batch_movements = []
+        now = datetime.utcnow()
+
+        for mat in materials:
+            # 自动检查并补齐缺失版本
+            rev = mat.current_revision
+            if not rev:
+                if mat.revisions:
+                    rev = mat.revisions[0]
+                    mat.current_revision_id = rev.id
+                else:
+                    rev = ItemRevision(
+                        item_id=mat.id,
+                        revision="A",
+                        lifecycle_state="RELEASED",
+                        spec="",
+                        notes="主物料转库存自动生成初始工程版本",
+                        is_current=True,
+                        stock_qty=0.0,
+                        cost_price=10.0,
+                        safety_stock=5.0,
+                        created_by=operator.name if operator else "system"
+                    )
+                    db.add(rev)
+                    db.flush()
+                    mat.current_revision_id = rev.id
+
+            current_stock = float(rev.stock_qty or 0.0)
+            # 仅对零库存或无库存物料建账，已有测试实绩库存的物料予以保留
+            if current_stock > 0:
+                total_skipped += 1
+                continue
+
+            # 方式B规则映射
+            cat = (mat.category or "WG").upper()
+            if cat == "CP":
+                target_wh = wh_cp
+                target_loc = loc_cp
+                qty = 10.0
+                if not rev.cost_price or rev.cost_price <= 0:
+                    rev.cost_price = 50000.0
+                if not rev.safety_stock or rev.safety_stock <= 0:
+                    rev.safety_stock = 2.0
+            elif cat in ["LJ", "BJ", "WX"]:
+                target_wh = wh_lj
+                target_loc = loc_lj
+                qty = 50.0
+                if not rev.cost_price or rev.cost_price <= 0:
+                    rev.cost_price = 100.0
+                if not rev.safety_stock or rev.safety_stock <= 0:
+                    rev.safety_stock = 10.0
+            else:
+                # WG (外购件), BZ (标准件) 及未分类配套件
+                target_wh = wh_pt
+                target_loc = loc_pt
+                qty = 200.0
+                if not rev.cost_price or rev.cost_price <= 0:
+                    rev.cost_price = 20.0
+                if not rev.safety_stock or rev.safety_stock <= 0:
+                    rev.safety_stock = 30.0
+
+            mov_no = StockMovementService.generate_movement_no()
+            movement = StockMovement(
+                movement_no=mov_no,
+                material_id=mat.id,
+                movement_type=StockMovementType.INITIAL_STOCK.value,
+                quantity=qty,
+                unit=mat.unit or "件",
+                before_stock=0.0,
+                after_stock=qty,
+                source_doc_type="INITIAL_STOCK",
+                source_doc_no="INIT-METHOD-B",
+                warehouse_id=target_wh.id,
+                storage_location_id=target_loc.id,
+                warehouse_location=f"{target_wh.warehouse_name}/{target_loc.location_code}",
+                batch_no=None,
+                operator_id=operator.id if operator else None,
+                operator_name=operator.name if operator else "系统初始化",
+                movement_time=now,
+                notes=f"主物料期初转入库存 (方式B: {mat.category or '未分类'}入{target_wh.warehouse_name})",
+                created_by=operator.name if operator else "system"
+            )
+            batch_movements.append(movement)
+
+            rev.stock_qty = qty
+            rev.updated_at = now
+            mat.updated_at = now
+
+            total_initialized += 1
+            total_pieces += qty
+            by_warehouse[target_wh.warehouse_name] += 1
+            by_category[cat] = by_category.get(cat, 0) + 1
+
+            # 每 500 条批量持久化一次
+            if len(batch_movements) >= 500:
+                db.add_all(batch_movements)
+                db.flush()
+                batch_movements.clear()
+
+        if batch_movements:
+            db.add_all(batch_movements)
+            db.flush()
+            batch_movements.clear()
+
+        db.commit()
+
+        return {
+            "total_materials": len(materials),
+            "total_initialized": total_initialized,
+            "total_skipped": total_skipped,
+            "total_pieces": round(total_pieces, 2),
+            "by_warehouse": by_warehouse,
+            "by_category": by_category,
+        }
 
     @staticmethod
     def get_material_stock_summary(db: Session, material_id: int) -> Dict[str, Any]:

@@ -97,6 +97,38 @@
               >
                 <el-icon><Minus /></el-icon> 快捷出库过账
               </el-button>
+              <el-button
+                type="warning"
+                plain
+                :loading="batchInitLoading"
+                @click="handleBatchInitMethodB"
+              >
+                <el-icon><MagicStick /></el-icon> 主物料转库存 (方式B)
+              </el-button>
+              <el-select
+                v-model="filterWarehouse"
+                placeholder="所属仓库"
+                clearable
+                style="width: 130px;"
+                @change="fetchInventory"
+              >
+                <el-option
+                  label="全部仓库"
+                  value=""
+                />
+                <el-option
+                  label="零件库"
+                  value="零件库"
+                />
+                <el-option
+                  label="配套库"
+                  value="配套库"
+                />
+                <el-option
+                  label="成品库"
+                  value="成品库"
+                />
+              </el-select>
               <el-select
                 v-model="filterCategory"
                 placeholder="物料类别"
@@ -219,6 +251,50 @@
                 >
                   {{ formatCategory(row.category) }}
                 </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column
+              prop="warehouse_name"
+              label="所属仓库"
+              width="110"
+              align="center"
+            >
+              <template #default="{ row }">
+                <el-tag
+                  v-if="row.warehouse_name === '成品库'"
+                  type="success"
+                  effect="light"
+                  size="small"
+                >
+                  {{ row.warehouse_name }}
+                </el-tag>
+                <el-tag
+                  v-else-if="row.warehouse_name === '零件库'"
+                  type="primary"
+                  effect="light"
+                  size="small"
+                >
+                  {{ row.warehouse_name }}
+                </el-tag>
+                <el-tag
+                  v-else
+                  type="warning"
+                  effect="light"
+                  size="small"
+                >
+                  {{ row.warehouse_name || '配套库' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column
+              prop="warehouse_location"
+              label="默认储位"
+              width="160"
+            >
+              <template #default="{ row }">
+                <span style="font-family: monospace; font-size: 13px;">{{ row.warehouse_location || '-' }}</span>
               </template>
             </el-table-column>
 
@@ -1108,8 +1184,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
-import { Plus, Minus, Search, Refresh } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { Plus, Minus, Search, Refresh, MagicStick } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import api from '@/api'
 
@@ -1129,10 +1205,12 @@ const inventoryList = ref<any[]>([])
 const inventoryTotal = ref(0)
 const inventoryPage = ref(1)
 const inventorySize = ref(20)
+const filterWarehouse = ref('')
 const filterCategory = ref('')
 const filterWarningStatus = ref('ALL')
 const searchKeyword = ref('')
 const allMaterialsOptions = ref<any[]>([])
+const batchInitLoading = ref(false)
 
 const quickFilterStatus = (status: string) => {
   activeTab.value = 'inventory'
@@ -1158,6 +1236,7 @@ const fetchInventory = async () => {
       params: {
         page: inventoryPage.value,
         size: inventorySize.value,
+        warehouse: filterWarehouse.value || undefined,
         category: filterCategory.value || undefined,
         warning_status: filterWarningStatus.value !== 'ALL' ? filterWarningStatus.value : undefined,
         keyword: searchKeyword.value || undefined,
@@ -1174,6 +1253,39 @@ const fetchInventory = async () => {
     ElMessage.error(e.response?.data?.msg || '加载实时库存台账失败')
   } finally {
     inventoryLoading.value = false
+  }
+}
+
+const handleBatchInitMethodB = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '系统将自动执行方式B主物料期初建账规则：\n' +
+      '1. 自制件/部件/外协件 (LJ/BJ/WX) ➔ 零件库 (50件，库位 CW-A01-01)\n' +
+      '2. 外购件/标准件 (WG/BZ) ➔ 配套库 (200件，库位 CW-PT01-01)\n' +
+      '3. 成品 (CP) ➔ 成品库 (10台，库位 CW-CP01-01)\n\n' +
+      '仅对当前零库存物料生效，自动补齐缺失工程版本并原子过账不可篡改期初凭证。确认执行吗？',
+      '主物料批量转入库存 (方式B)',
+      {
+        confirmButtonText: '立即执行建账',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+
+    batchInitLoading.value = true
+    const res = await api.post('/stock-movements/batch-init-method-b')
+    if (res.data?.code === 0) {
+      ElMessage.success(`主物料期初建账成功！共转入 ${res.data?.data?.total_initialized ?? 0} 种物料，累计入库 ${res.data?.data?.total_pieces ?? 0} 件`)
+      await fetchInventory()
+    } else {
+      ElMessage.error(res.data?.msg || '批量建账失败')
+    }
+  } catch (e: any) {
+    if (e !== 'cancel') {
+      ElMessage.error(e?.response?.data?.msg || e?.message || '批量建账失败')
+    }
+  } finally {
+    batchInitLoading.value = false
   }
 }
 

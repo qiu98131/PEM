@@ -16709,7 +16709,7 @@
         "tags": [
           "ERP 库存收发存移动凭证 (Goods Movement)"
         ],
-        "summary": "分页查询收发存出入库台账流水",
+        "summary": "分页查询收发存移动凭证流水",
         "operationId": "list_stock_movements_api_v1_stock_movements_get",
         "security": [
           {
@@ -16730,8 +16730,10 @@
                   "type": "null"
                 }
               ],
+              "description": "物料主档ID过滤",
               "title": "Material Id"
-            }
+            },
+            "description": "物料主档ID过滤"
           },
           {
             "name": "movement_type",
@@ -16746,8 +16748,10 @@
                   "type": "null"
                 }
               ],
+              "description": "移动类型过滤",
               "title": "Movement Type"
-            }
+            },
+            "description": "移动类型过滤"
           },
           {
             "name": "type_group",
@@ -16762,10 +16766,28 @@
                   "type": "null"
                 }
               ],
-              "description": "移动类型分组: IN 入库类, OUT 出库类",
+              "description": "出入库类型分组: IN(入库类), OUT(出库类)",
               "title": "Type Group"
             },
-            "description": "移动类型分组: IN 入库类, OUT 出库类"
+            "description": "出入库类型分组: IN(入库类), OUT(出库类)"
+          },
+          {
+            "name": "source_doc_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "关联源单类型过滤",
+              "title": "Source Doc Type"
+            },
+            "description": "关联源单类型过滤"
           },
           {
             "name": "source_doc_no",
@@ -16780,8 +16802,10 @@
                   "type": "null"
                 }
               ],
+              "description": "关联源单单号过滤",
               "title": "Source Doc No"
-            }
+            },
+            "description": "关联源单单号过滤"
           },
           {
             "name": "keyword",
@@ -16796,8 +16820,10 @@
                   "type": "null"
                 }
               ],
+              "description": "凭证单号/源单号/经办人关键字模糊检索",
               "title": "Keyword"
-            }
+            },
+            "description": "凭证单号/源单号/经办人关键字模糊检索"
           },
           {
             "name": "page",
@@ -16849,6 +16875,31 @@
         }
       }
     },
+    "/api/v1/stock-movements/batch-init-method-b": {
+      "post": {
+        "tags": [
+          "ERP 库存收发存移动凭证 (Goods Movement)"
+        ],
+        "summary": "按方式B执行主物料批量期初转入库存 (自制件入零件库/外购标准件入配套库/成品建成品库)",
+        "description": "按方式B规则批量将系统主物料转入库存：\n- 自制件 (LJ)、部件 (BJ)、外协件 (WX)：转入【零件库】(50件，库位 CW-A01-01)\n- 外购件 (WG)、标准件 (BZ)：转入【配套库】(200件，库位 CW-PT01-01)\n- 成品 (CP)：创建并转入【成品库】(10台，库位 CW-CP01-01)\n- 底层自动创建不可篡改 INITIAL_STOCK 移动凭证，并更新物料主档只读库存缓存",
+        "operationId": "batch_init_stock_method_b_api_v1_stock_movements_batch_init_method_b_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/stock-movements/inventory": {
       "get": {
         "tags": [
@@ -16898,6 +16949,24 @@
               "title": "Category"
             },
             "description": "物料类别过滤 (CP/BJ/LJ/WG/BZ)"
+          },
+          {
+            "name": "warehouse",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "仓库过滤 (成品库/零件库/配套库)",
+              "title": "Warehouse"
+            },
+            "description": "仓库过滤 (成品库/零件库/配套库)"
           },
           {
             "name": "warning_status",

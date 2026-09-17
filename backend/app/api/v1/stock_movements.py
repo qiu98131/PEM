@@ -1,7 +1,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.core.deps import require_permission
@@ -39,26 +39,35 @@ def create_stock_movement(
         batch_no=mov_in.batch_no,
         operator=current_user,
         notes=mov_in.notes,
-        custom_movement_no=mov_in.movement_no,
         commit=True,
     )
-
-    out = StockMovementOut.model_validate(movement)
-    mat = movement.material
-    if mat:
-        out.material_code = mat.code
-        out.material_name = mat.name
-
-    return success_response(data=out.model_dump(), msg=f"出入库凭证 [{movement.movement_no}] 过账成功，实时库存已更新！")
+    return success_response(data=StockMovementOut.model_validate(movement), msg="出入库凭证过账成功")
 
 
-@router.get("", summary="分页查询收发存出入库台账流水")
+@router.post("/batch-init-method-b", summary="按方式B执行主物料批量期初转入库存 (自制件入零件库/外购标准件入配套库/成品建成品库)")
+def batch_init_stock_method_b(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("erp:stock:operate")),
+):
+    """
+    按方式B规则批量将系统主物料转入库存：
+    - 自制件 (LJ)、部件 (BJ)、外协件 (WX)：转入【零件库】(50件，库位 CW-A01-01)
+    - 外购件 (WG)、标准件 (BZ)：转入【配套库】(200件，库位 CW-PT01-01)
+    - 成品 (CP)：创建并转入【成品库】(10台，库位 CW-CP01-01)
+    - 底层自动创建不可篡改 INITIAL_STOCK 移动凭证，并更新物料主档只读库存缓存
+    """
+    res = stock_movement_service.batch_initialize_stock_method_b(db=db, operator=current_user)
+    return success_response(data=res, msg="主物料已成功按方式B转入各对应仓库！")
+
+
+@router.get("", summary="分页查询收发存移动凭证流水")
 def list_stock_movements(
-    material_id: Optional[int] = None,
-    movement_type: Optional[str] = None,
-    type_group: Optional[str] = Query(None, description="移动类型分组: IN 入库类, OUT 出库类"),
-    source_doc_no: Optional[str] = None,
-    keyword: Optional[str] = None,
+    material_id: Optional[int] = Query(None, description="物料主档ID过滤"),
+    movement_type: Optional[str] = Query(None, description="移动类型过滤"),
+    type_group: Optional[str] = Query(None, description="出入库类型分组: IN(入库类), OUT(出库类)"),
+    source_doc_type: Optional[str] = Query(None, description="关联源单类型过滤"),
+    source_doc_no: Optional[str] = Query(None, description="关联源单单号过滤"),
+    keyword: Optional[str] = Query(None, description="凭证单号/源单号/经办人关键字模糊检索"),
     page: int = Query(1, ge=1, description="当前页码"),
     size: int = Query(20, ge=1, le=100, description="每页条数"),
     db: Session = Depends(get_db),
@@ -71,61 +80,85 @@ def list_stock_movements(
 
     if movement_type:
         query = query.filter(StockMovement.movement_type == movement_type)
-    elif type_group == "IN":
-        in_types = [
-            StockMovementType.IN_PURCHASE.value,
-            StockMovementType.IN_FINISH_GOODS.value,
-            StockMovementType.IN_RETURN.value,
-            StockMovementType.ADJUST_IN.value,
-            StockMovementType.INITIAL_STOCK.value,
-            StockMovementType.IN_SUBCONTRACT.value,
-        ]
-        query = query.filter(StockMovement.movement_type.in_(in_types))
-    elif type_group == "OUT":
-        out_types = [
-            StockMovementType.OUT_WORK_ORDER.value,
-            StockMovementType.OUT_SCRAP.value,
-            StockMovementType.ADJUST_OUT.value,
-            StockMovementType.OUT_SUBCONTRACT.value,
-        ]
-        query = query.filter(StockMovement.movement_type.in_(out_types))
+    elif type_group:
+        tg = type_group.upper()
+        if tg == "IN":
+            query = query.filter(
+                StockMovement.movement_type.in_(
+                    [
+                        StockMovementType.IN_PURCHASE.value,
+                        StockMovementType.IN_FINISH_GOODS.value,
+                        StockMovementType.IN_RETURN.value,
+                        StockMovementType.ADJUST_IN.value,
+                        StockMovementType.INITIAL_STOCK.value,
+                        StockMovementType.IN_SUBCONTRACT.value,
+                    ]
+                )
+            )
+        elif tg == "OUT":
+            query = query.filter(
+                StockMovement.movement_type.in_(
+                    [
+                        StockMovementType.OUT_WORK_ORDER.value,
+                        StockMovementType.OUT_SCRAP.value,
+                        StockMovementType.ADJUST_OUT.value,
+                        StockMovementType.OUT_SUBCONTRACT.value,
+                    ]
+                )
+            )
+
+    if source_doc_type:
+        query = query.filter(StockMovement.source_doc_type == source_doc_type)
 
     if source_doc_no:
         query = query.filter(StockMovement.source_doc_no.ilike(f"%{source_doc_no.strip()}%"))
 
     if keyword:
         kw = f"%{keyword.strip()}%"
-        query = query.join(Material, StockMovement.material_id == Material.id).filter(
+        query = query.filter(
             (StockMovement.movement_no.ilike(kw))
-            | (Material.code.ilike(kw))
-            | (Material.name.ilike(kw))
+            | (StockMovement.source_doc_no.ilike(kw))
             | (StockMovement.operator_name.ilike(kw))
+            | (StockMovement.notes.ilike(kw))
         )
 
     total = query.count()
-    items = query.order_by(StockMovement.id.desc()).offset((page - 1) * size).limit(size).all()
+    movements = (
+        query.order_by(StockMovement.id.desc())
+        .offset((page - 1) * size)
+        .limit(size)
+        .all()
+    )
 
-    result_list = []
-    for item in items:
-        out = StockMovementOut.model_validate(item)
-        mat = item.material
+    mat_ids = [m.material_id for m in movements]
+    materials_map = {
+        m.id: m for m in db.query(Material).filter(Material.id.in_(mat_ids)).all()
+    } if mat_ids else {}
+
+    items = []
+    for m in movements:
+        item = StockMovementOut.model_validate(m)
+        mat = materials_map.get(m.material_id)
         if mat:
-            out.material_code = mat.code
-            out.material_name = mat.name
-        result_list.append(out.model_dump())
+            item.material_code = mat.code
+            item.material_name = mat.name
+        items.append(item)
 
-    return success_response(data={
-        "items": result_list,
-        "total": total,
-        "page": page,
-        "size": size,
-    })
+    return success_response(
+        data={
+            "items": items,
+            "total": total,
+            "page": page,
+            "size": size,
+        }
+    )
 
 
 @router.get("/inventory", summary="分页查询全厂物料实时库存台账与低库存预警")
 def list_material_inventory(
     keyword: Optional[str] = Query(None, description="物料编码/名称模糊检索"),
     category: Optional[str] = Query(None, description="物料类别过滤 (CP/BJ/LJ/WG/BZ)"),
+    warehouse: Optional[str] = Query(None, description="仓库过滤 (成品库/零件库/配套库)"),
     warning_status: Optional[str] = Query(None, description="预警状态过滤: ALL, LOW(低于安全库存), EMPTY(零库存)"),
     page: int = Query(1, ge=1, description="当前页码"),
     size: int = Query(20, ge=1, le=100, description="每页条数"),
@@ -137,7 +170,7 @@ def list_material_inventory(
     基于物料主档及其当前生效版本 ItemRevision.stock_qty 计算实时结存与预警状态，
     同时统计全厂库存宏观 KPI（品类数、库存总量、预警物料数、缺料零库存数）。
     """
-    mat_query = db.query(Material).filter(Material.is_deleted == False)
+    mat_query = db.query(Material).options(joinedload(Material.current_revision)).filter(Material.is_deleted == False)
 
     if category:
         mat_query = mat_query.filter(Material.category == category)
@@ -159,6 +192,21 @@ def list_material_inventory(
         s_stock = float(rev.safety_stock or 0.0) if rev else 0.0
         c_price = float(rev.cost_price or 0.0) if rev else 0.0
         t_val = round(c_stock * c_price, 2)
+
+        # 方式B仓库映射
+        cat = (mat.category or "WG").upper()
+        if cat == "CP":
+            wh_name = "成品库"
+            wh_loc = "成品库/CW-CP01-01"
+        elif cat in ["LJ", "BJ", "WX"]:
+            wh_name = "零件库"
+            wh_loc = "零件库/CW-A01-01"
+        else:
+            wh_name = "配套库"
+            wh_loc = "配套库/CW-PT01-01"
+
+        if warehouse and warehouse != wh_name:
+            continue
 
         if c_stock <= 0:
             st = "EMPTY"
@@ -189,6 +237,8 @@ def list_material_inventory(
                 stock_status=st,
                 cost_price=c_price,
                 total_value=t_val,
+                warehouse_name=wh_name,
+                warehouse_location=wh_loc,
             ).model_dump()
         )
 

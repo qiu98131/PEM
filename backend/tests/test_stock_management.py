@@ -108,3 +108,50 @@ def test_stock_inventory_and_movements_api(client, admin_headers, db_session):
     assert s_data["total_in"] == 8.0
     assert s_data["total_out"] == 3.0
     assert len(s_data["recent_movements"]) >= 2
+
+
+def test_batch_init_method_b_api(client, admin_headers, db_session):
+    uid = uuid.uuid4().hex[:6].upper()
+
+    # 创建三种不同类别的零库存物料
+    mat_cp = Material(code=f"CP-TEST-{uid}", name=f"成品测试-{uid}", category="CP", unit="台")
+    mat_lj = Material(code=f"LJ-TEST-{uid}", name=f"零件测试-{uid}", category="LJ", unit="件")
+    mat_wg = Material(code=f"WG-TEST-{uid}", name=f"外购测试-{uid}", category="WG", unit="件")
+    db_session.add_all([mat_cp, mat_lj, mat_wg])
+    db_session.commit()
+
+    # 调用方式B批量建账接口
+    res_init = client.post("/api/v1/stock-movements/batch-init-method-b", headers=admin_headers)
+    assert res_init.status_code == 200
+    assert res_init.json()["code"] == 0
+    init_data = res_init.json()["data"]
+    assert init_data["total_materials"] >= 3
+    assert "成品库" in init_data["by_warehouse"]
+    assert "零件库" in init_data["by_warehouse"]
+    assert "配套库" in init_data["by_warehouse"]
+
+    # 验证成品物料已建账 10 台且在成品库
+    res_cp = client.get(f"/api/v1/stock-movements/inventory?keyword={mat_cp.code}", headers=admin_headers)
+    assert res_cp.status_code == 200
+    cp_item = next(it for it in res_cp.json()["data"]["items"] if it["material_id"] == mat_cp.id)
+    assert cp_item["current_stock"] == 10.0
+    assert cp_item["warehouse_name"] == "成品库"
+
+    # 验证零件物料已建账 50 件且在零件库
+    res_lj = client.get(f"/api/v1/stock-movements/inventory?keyword={mat_lj.code}", headers=admin_headers)
+    assert res_lj.status_code == 200
+    lj_item = next(it for it in res_lj.json()["data"]["items"] if it["material_id"] == mat_lj.id)
+    assert lj_item["current_stock"] == 50.0
+    assert lj_item["warehouse_name"] == "零件库"
+
+    # 验证外购件已建账 200 件且在配套库
+    res_wg = client.get(f"/api/v1/stock-movements/inventory?keyword={mat_wg.code}", headers=admin_headers)
+    assert res_wg.status_code == 200
+    wg_item = next(it for it in res_wg.json()["data"]["items"] if it["material_id"] == mat_wg.id)
+    assert wg_item["current_stock"] == 200.0
+    assert wg_item["warehouse_name"] == "配套库"
+
+    # 验证仓库过滤
+    res_wh_filter = client.get("/api/v1/stock-movements/inventory?warehouse=成品库", headers=admin_headers)
+    assert res_wh_filter.status_code == 200
+    assert all(it["warehouse_name"] == "成品库" for it in res_wh_filter.json()["data"]["items"])

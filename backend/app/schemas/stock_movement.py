@@ -60,6 +60,8 @@ class MaterialInventoryItemOut(BaseModel):
     stock_status: str  # NORMAL, LOW, EMPTY
     cost_price: Optional[float] = 0.0
     total_value: Optional[float] = 0.0
+    warehouse_name: Optional[str] = None
+    warehouse_location: Optional[str] = None
 
 
 class InventorySummaryStats(BaseModel):

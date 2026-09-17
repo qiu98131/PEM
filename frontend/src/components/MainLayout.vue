@@ -376,7 +376,8 @@ const defaultMenuTree = [
           { id: 'pur', name: '采购管理与价格库', type: 'MENU', path: '/erp/purchase', icon: 'Goods' },
           { id: 'rcpt', name: '收货质检与处置', type: 'MENU', path: '/erp/receipt', icon: 'Checked' },
           { id: 'sub', name: '工序外协与委外', type: 'MENU', path: '/erp/subcontract', icon: 'Share' },
-          { id: 'stock', name: '库存凭证与预警', type: 'MENU', path: '/erp/stock', icon: 'Box' },
+          { id: 'stock', name: '仓库与库存管理', type: 'MENU', path: '/erp/stock', icon: 'Box' },
+          { id: 'wh', name: '仓库与储位主档', type: 'MENU', path: '/partners?tab=warehouse', icon: 'OfficeBuilding' },
           { id: 'ship', name: '包装发运与交付', type: 'MENU', path: '/erp/shipping', icon: 'Van' }
         ]
       },
@@ -457,6 +458,8 @@ const currentRouteTitle = computed(() => {
     '/mobile-report': '移动扫码报工',
     '/pressure-test': 'PLC 打压曲线与测试',
     '/equipments': '出厂机台与一机一码追溯',
+    '/erp/stock': '仓库与库存管理',
+    '/partners': '业务伙伴与仓库储位主档',
     '/settings': '基础平台与钉钉设置'
   }
   return titles[route.path] || (route.meta?.title as string) || '业务页面'

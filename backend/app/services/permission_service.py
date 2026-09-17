@@ -595,8 +595,8 @@ class PermissionService:
         b_rcpt_qc = Permission(parent_id=m_rcpt.id, name="IQC质检与不合格处置", code="erp:receipt:qc", type="BUTTON", sort_order=3)
         db.add_all([b_rcpt_view, b_rcpt_create, b_rcpt_qc])
 
-        # 4.3.3 库存凭证与安全预警 (挂在采购与供应链下)
-        m_stock = Permission(parent_id=dir_scm.id, name="库存凭证与预警", code="erp:stock:menu", type="MENU", path="/erp/stock", component="StockBalanceView", icon="Box", sort_order=3)
+        # 4.3.3 仓库与库存管理 (挂在采购与供应链下)
+        m_stock = Permission(parent_id=dir_scm.id, name="仓库与库存管理", code="erp:stock:menu", type="MENU", path="/erp/stock", component="StockBalanceView", icon="Box", sort_order=3)
         db.add(m_stock)
         db.flush()
         b_stock_view = Permission(parent_id=m_stock.id, name="查看三级库存视图与日快照", code="erp:stock:view", type="BUTTON", sort_order=1)
@@ -608,6 +608,11 @@ class PermissionService:
         b_alert_view = Permission(parent_id=m_stock.id, name="查看安全库存预警台账", code="erp:alert:view", type="BUTTON", sort_order=7)
         b_alert_ack = Permission(parent_id=m_stock.id, name="确认与关闭预警", code="erp:alert:ack", type="BUTTON", sort_order=8)
         db.add_all([b_stock_view, b_stock_op, b_stock_post, b_take_view, b_take_create, b_take_appr, b_alert_view, b_alert_ack])
+
+        # 4.3.4 仓库与储位主档 (直达入口)
+        m_wh = Permission(parent_id=dir_scm.id, name="仓库与储位主档", code="erp:warehouse:menu", type="MENU", path="/partners?tab=warehouse", component="PartnerView", icon="OfficeBuilding", sort_order=4)
+        db.add(m_wh)
+        db.flush()
 
         # 4.3.4 工序外协与机加委外 (挂在采购与供应链下)
         m_sub = Permission(parent_id=dir_scm.id, name="工序外协与委外", code="erp:subcontract:menu", type="MENU", path="/erp/subcontract", component="SubcontractView", icon="Share", sort_order=4)

@@ -853,12 +853,26 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Plus } from '@element-plus/icons-vue'
 import api from '@/api'
 
-const activeTab = ref('customer')
+const route = useRoute()
+const getInitialTab = () => {
+  const t = route.query.tab as string
+  if (t === 'warehouse' || t === 'supplier' || t === 'customer') return t
+  return 'customer'
+}
+const activeTab = ref(getInitialTab())
+
+watch(() => route.query.tab, (t) => {
+  if (t === 'warehouse' || t === 'supplier' || t === 'customer') {
+    activeTab.value = t
+    handleTabChange(t)
+  }
+})
 
 // ================= 客户主数据 =================
 const customerList = ref<any[]>([])
@@ -1228,7 +1242,7 @@ const handleTabChange = (tab: string) => {
 }
 
 onMounted(() => {
-  fetchCustomers()
+  handleTabChange(activeTab.value)
 })
 </script>
 
