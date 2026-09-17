@@ -1232,10 +1232,9 @@ const quickFilterStatus = (status: string) => {
 
 const fetchAllMaterialOptions = async () => {
   try {
-    const res = await api.get('/materials', { params: { size: 200 } })
-    if (res.data?.code === 0) {
-      allMaterialsOptions.value = res.data.data?.items || []
-    }
+    const res: any = await api.get('/materials', { params: { size: 200 } })
+    const data = res?.items !== undefined ? res : (res?.data?.data || res?.data || {})
+    allMaterialsOptions.value = data.items || (Array.isArray(res) ? res : [])
   } catch (e) {
     console.warn('拉取物料选项失败:', e)
   }
@@ -1244,7 +1243,7 @@ const fetchAllMaterialOptions = async () => {
 const fetchInventory = async () => {
   inventoryLoading.value = true
   try {
-    const res = await api.get('/stock-movements/inventory', {
+    const res: any = await api.get('/stock-movements/inventory', {
       params: {
         page: inventoryPage.value,
         size: inventorySize.value,
@@ -1254,15 +1253,14 @@ const fetchInventory = async () => {
         keyword: searchKeyword.value || undefined,
       },
     })
-    if (res.data?.code === 0) {
-      inventoryList.value = res.data.data?.items || []
-      inventoryTotal.value = res.data.data?.total || 0
-      if (res.data.data?.summary) {
-        Object.assign(summaryMetrics, res.data.data.summary)
-      }
+    const data = res?.items !== undefined ? res : (res?.data?.data || res?.data || {})
+    inventoryList.value = data.items || []
+    inventoryTotal.value = data.total || 0
+    if (data.summary) {
+      Object.assign(summaryMetrics, data.summary)
     }
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || '加载实时库存台账失败')
+    ElMessage.error(e.response?.data?.msg || e?.message || '加载实时库存台账失败')
   } finally {
     inventoryLoading.value = false
   }
@@ -1285,13 +1283,10 @@ const handleBatchInitMethodB = async () => {
     )
 
     batchInitLoading.value = true
-    const res = await api.post('/stock-movements/batch-init-method-b')
-    if (res.data?.code === 0) {
-      ElMessage.success(`主物料期初建账成功！共转入 ${res.data?.data?.total_initialized ?? 0} 种物料，累计入库 ${res.data?.data?.total_pieces ?? 0} 件`)
-      await fetchInventory()
-    } else {
-      ElMessage.error(res.data?.msg || '批量建账失败')
-    }
+    const res: any = await api.post('/stock-movements/batch-init-method-b')
+    const data = res?.total_initialized !== undefined ? res : (res?.data?.data || res?.data || {})
+    ElMessage.success(`主物料期初建账成功！共转入 ${data.total_initialized ?? 0} 种物料，累计入库 ${data.total_pieces ?? 0} 件`)
+    await fetchInventory()
   } catch (e: any) {
     if (e !== 'cancel') {
       ElMessage.error(e?.response?.data?.msg || e?.message || '批量建账失败')
@@ -1325,7 +1320,7 @@ const fetchMovements = async () => {
       mType = outboundFilterType.value || undefined
     }
 
-    const res = await api.get('/stock-movements', {
+    const res: any = await api.get('/stock-movements', {
       params: {
         page: movementPage.value,
         size: movementSize.value,
@@ -1334,12 +1329,11 @@ const fetchMovements = async () => {
         keyword: movementKeyword.value || undefined,
       },
     })
-    if (res.data?.code === 0) {
-      movementList.value = res.data.data?.items || []
-      movementTotal.value = res.data.data?.total || 0
-    }
+    const data = res?.items !== undefined ? res : (res?.data?.data || res?.data || {})
+    movementList.value = data.items || []
+    movementTotal.value = data.total || 0
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || '加载出入库流水失败')
+    ElMessage.error(e.response?.data?.msg || e?.message || '加载出入库流水失败')
   } finally {
     movementLoading.value = false
   }
@@ -1361,13 +1355,12 @@ const selectedMaterialSummary = ref<any>(null)
 
 const openMaterialSummaryDrawer = async (row: any) => {
   try {
-    const res = await api.get(`/stock-movements/material/${row.material_id}/summary`)
-    if (res.data?.code === 0) {
-      selectedMaterialSummary.value = res.data.data
-      summaryDrawerVisible.value = true
-    }
+    const res: any = await api.get(`/stock-movements/material/${row.material_id}/summary`)
+    const data = res?.material !== undefined ? res : (res?.data?.data || res?.data || {})
+    selectedMaterialSummary.value = data
+    summaryDrawerVisible.value = true
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || '拉取物料收发存明细失败')
+    ElMessage.error(e.response?.data?.msg || e?.message || '拉取物料收发存明细失败')
   }
 }
 
@@ -1429,7 +1422,7 @@ const submitPostMovement = async () => {
     if (!valid) return
     posting.value = true
     try {
-      const res = await api.post('/stock-movements', {
+      const res: any = await api.post('/stock-movements', {
         material_id: postForm.material_id,
         movement_type: postForm.movement_type,
         quantity: postForm.quantity,
@@ -1440,16 +1433,14 @@ const submitPostMovement = async () => {
         source_doc_type: 'MANUAL',
         notes: postForm.notes || undefined,
       })
-      if (res.data?.code === 0) {
-        ElMessage.success(res.data.msg || '凭证过账成功！实时结存已更新。')
-        postDialogVisible.value = false
-        fetchInventory()
-        if (activeTab.value !== 'inventory') {
-          fetchMovements()
-        }
+      ElMessage.success('凭证过账成功！实时结存已更新。')
+      postDialogVisible.value = false
+      fetchInventory()
+      if (activeTab.value !== 'inventory') {
+        fetchMovements()
       }
     } catch (e: any) {
-      ElMessage.error(e.response?.data?.msg || '过账失败')
+      ElMessage.error(e.response?.data?.msg || e?.message || '过账失败')
     } finally {
       posting.value = false
     }
