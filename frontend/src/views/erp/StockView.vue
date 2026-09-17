@@ -1183,11 +1183,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { Plus, Minus, Search, Refresh, MagicStick } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormRules } from 'element-plus'
 import api from '@/api'
+
+const route = useRoute()
 
 // ==================== 1. Tab 控制与宏观 KPI ====================
 const activeTab = ref('inventory')
@@ -1205,12 +1208,21 @@ const inventoryList = ref<any[]>([])
 const inventoryTotal = ref(0)
 const inventoryPage = ref(1)
 const inventorySize = ref(20)
-const filterWarehouse = ref('')
+const filterWarehouse = ref((route.query.warehouse as string) || '')
 const filterCategory = ref('')
 const filterWarningStatus = ref('ALL')
 const searchKeyword = ref('')
 const allMaterialsOptions = ref<any[]>([])
 const batchInitLoading = ref(false)
+
+watch(
+  () => route.query.warehouse,
+  (w) => {
+    filterWarehouse.value = (w as string) || ''
+    inventoryPage.value = 1
+    fetchInventory()
+  }
+)
 
 const quickFilterStatus = (status: string) => {
   activeTab.value = 'inventory'

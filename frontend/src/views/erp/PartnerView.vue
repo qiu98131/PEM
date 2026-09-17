@@ -419,6 +419,39 @@
                 <div><span class="label">管理要求:</span> {{ wh.notes || '-' }}</div>
               </div>
 
+              <!-- 在库物资概况与直达按钮 -->
+              <div
+                class="wh-stock-bar"
+                style="margin-top: 10px; padding: 10px 12px; background: #f4f9f4; border: 1px solid #e1f3d8; border-radius: 6px; display: flex; align-items: center; justify-content: space-between;"
+              >
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="font-weight: bold; color: #67c23a; font-size: 13px; display: flex; align-items: center; gap: 4px;">
+                    <el-icon><Box /></el-icon> 在库物资:
+                  </span>
+                  <el-tag
+                    type="success"
+                    effect="dark"
+                    size="small"
+                  >
+                    {{ wh.material_count || 0 }} 种物料
+                  </el-tag>
+                  <el-tag
+                    type="primary"
+                    effect="plain"
+                    size="small"
+                  >
+                    总库存: {{ Number(wh.total_stock_qty || 0).toLocaleString() }}
+                  </el-tag>
+                </div>
+                <el-button
+                  type="success"
+                  size="small"
+                  @click="goToWarehouseStock(wh)"
+                >
+                  <el-icon><View /></el-icon> 查看在库物资清单
+                </el-button>
+              </div>
+
               <el-divider
                 content-position="left"
                 style="margin: 12px 0 8px 0;"
@@ -854,18 +887,26 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Search, Plus } from '@element-plus/icons-vue'
+import { Search, Plus, Box, View } from '@element-plus/icons-vue'
 import api from '@/api'
 
 const route = useRoute()
+const router = useRouter()
 const getInitialTab = () => {
   const t = route.query.tab as string
   if (t === 'warehouse' || t === 'supplier' || t === 'customer') return t
   return 'customer'
 }
 const activeTab = ref(getInitialTab())
+
+const goToWarehouseStock = (wh: any) => {
+  router.push({
+    path: '/erp/stock',
+    query: { warehouse: wh.warehouse_name }
+  })
+}
 
 watch(() => route.query.tab, (t) => {
   if (t === 'warehouse' || t === 'supplier' || t === 'customer') {

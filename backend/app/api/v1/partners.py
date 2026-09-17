@@ -324,12 +324,36 @@ def list_warehouses(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("erp:partner:view"))
 ):
-    warehouses = db.query(Warehouse).filter(Warehouse.is_deleted == False).order_by(Warehouse.id.asc()).all()
+    from sqlalchemy.orm import joinedload
+    from app.models.material import Material
+
+    warehouses = db.query(Warehouse).filter(Warehouse.is_deleted == False).order_by(Warehouse.sort_code.asc(), Warehouse.id.asc()).all()
     res = []
+    cat_map = {
+        "CP": ["CP"],
+        "LJ": ["LJ", "BJ", "WX"],
+        "PT": ["WG", "BZ"]
+    }
+
     for w in warehouses:
         w_out = WarehouseOut.model_validate(w)
-        locs = db.query(StorageLocation).filter(StorageLocation.warehouse_id == w.id, StorageLocation.is_deleted == False).all()
+        locs = db.query(StorageLocation).filter(StorageLocation.warehouse_id == w.id, StorageLocation.is_deleted == False).order_by(StorageLocation.sort_code.asc(), StorageLocation.id.asc()).all()
         w_out.storage_locations = [StorageLocationOut.model_validate(loc) for loc in locs]
+
+        cats = cat_map.get(w.warehouse_code, [])
+        if cats:
+            mats = (
+                db.query(Material)
+                .options(joinedload(Material.current_revision))
+                .filter(Material.category.in_(cats), Material.is_deleted == False)
+                .all()
+            )
+            w_out.material_count = len(mats)
+            w_out.total_stock_qty = sum(float(m.current_revision.stock_qty or 0.0) for m in mats if m.current_revision)
+        else:
+            w_out.material_count = 0
+            w_out.total_stock_qty = 0.0
+
         res.append(w_out.model_dump())
     return success_response(data=res)
 

@@ -139,6 +139,8 @@ class WarehouseUpdate(BaseModel):
 class WarehouseOut(WarehouseBase):
     id: int
     storage_locations: List[StorageLocationOut] = []
+    material_count: Optional[int] = 0
+    total_stock_qty: Optional[float] = 0.0
     created_at: datetime
     updated_at: datetime
 
