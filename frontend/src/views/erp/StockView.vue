@@ -1055,7 +1055,10 @@
           <el-select
             v-model="postForm.material_id"
             filterable
-            placeholder="搜索选择物料..."
+            remote
+            :remote-method="searchMaterialsRemote"
+            :loading="materialSearchLoading"
+            placeholder="输入物料编码或名称搜索..."
             style="width: 100%;"
             @change="handleSelectMaterial"
           >
@@ -1213,7 +1216,25 @@ const filterCategory = ref('')
 const filterWarningStatus = ref('ALL')
 const searchKeyword = ref('')
 const allMaterialsOptions = ref<any[]>([])
+const materialSearchLoading = ref(false)
 const batchInitLoading = ref(false)
+
+const searchMaterialsRemote = async (query: string) => {
+  if (!query || !query.trim()) {
+    fetchAllMaterialOptions()
+    return
+  }
+  materialSearchLoading.value = true
+  try {
+    const res: any = await api.get('/materials', { params: { keyword: query.trim(), size: 50 } })
+    const data = res?.items !== undefined ? res : (res?.data?.data || res?.data || {})
+    allMaterialsOptions.value = data.items || []
+  } catch (e) {
+    console.warn('远程搜索物料失败:', e)
+  } finally {
+    materialSearchLoading.value = false
+  }
+}
 
 watch(
   () => route.query.warehouse,
@@ -1403,9 +1424,22 @@ const quickPostForMaterial = (row: any, mode: 'IN' | 'OUT') => {
   postForm.unit = row.unit || '件'
   postForm.movement_type = mode === 'IN' ? 'IN_PURCHASE' : 'OUT_WORK_ORDER'
   postForm.quantity = 1
+  const cat = (row.category || '').toUpperCase()
+  postForm.warehouse_location =
+    row.warehouse_location ||
+    (cat === 'CP' ? 'CW-CP01-01' : ['LJ', 'BJ', 'WX'].includes(cat) ? 'CW-A01-01' : 'CW-PT01-01')
   postForm.batch_no = ''
   postForm.source_doc_no = ''
   postForm.notes = `快捷${mode === 'IN' ? '入库' : '出库'}`
+  if (!allMaterialsOptions.value.some((it) => it.id === row.material_id)) {
+    allMaterialsOptions.value.unshift({
+      id: row.material_id,
+      code: row.material_code,
+      name: row.material_name,
+      unit: row.unit,
+      category: row.category,
+    })
+  }
   postDialogVisible.value = true
 }
 
@@ -1413,6 +1447,14 @@ const handleSelectMaterial = (matId: number) => {
   const m = allMaterialsOptions.value.find((it) => it.id === matId)
   if (m) {
     postForm.unit = m.unit || '件'
+    const cat = (m.category || '').toUpperCase()
+    if (cat === 'CP') {
+      postForm.warehouse_location = 'CW-CP01-01'
+    } else if (['LJ', 'BJ', 'WX'].includes(cat)) {
+      postForm.warehouse_location = 'CW-A01-01'
+    } else {
+      postForm.warehouse_location = 'CW-PT01-01'
+    }
   }
 }
 

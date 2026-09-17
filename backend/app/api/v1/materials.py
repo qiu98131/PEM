@@ -13,6 +13,7 @@ from app.core.response import success_response
 from app.erp.errors import ERPBusinessError, ERPErrorCode
 from app.models.bom import BOMHeader, BOMItem
 from app.models.material import ItemRevision, Material, MaterialCategory
+from app.models.partner import StorageLocation, Warehouse
 from app.models.user import User
 from app.schemas.material import (
     ItemRevisionOut,
@@ -307,8 +308,26 @@ def create_material(
     mat.current_revision_id = rev.id
     db.flush()
 
-    # 如果录入了期初库存，通过统一服务过账初始库存移动凭证
+    # 如果录入了期初库存，按方式B规则精准映射到对应仓库并过账初始库存移动凭证
     if init_stock > 0:
+        cat = (mat.category or "WG").upper()
+        if cat == "CP":
+            wh_name = "成品库"
+            loc_code = "CW-CP01-01"
+        elif cat in ["LJ", "BJ", "WX"]:
+            wh_name = "零件库"
+            loc_code = "CW-A01-01"
+        else:
+            wh_name = "配套库"
+            loc_code = "CW-PT01-01"
+
+        wh_obj = db.query(Warehouse).filter(Warehouse.warehouse_name == wh_name, Warehouse.is_deleted == False).first()
+        loc_obj = (
+            db.query(StorageLocation).filter(StorageLocation.location_code == loc_code, StorageLocation.is_deleted == False).first()
+            if wh_obj
+            else None
+        )
+
         stock_movement_service.record_movement_transaction(
             db=db,
             material_id=mat.id,
@@ -317,7 +336,9 @@ def create_material(
             unit=mat.unit or "件",
             source_doc_type="INITIAL_STOCK",
             source_doc_no="INIT",
-            warehouse_location="A-01-01",
+            warehouse_location=f"{wh_name}/{loc_code}",
+            warehouse_id=wh_obj.id if wh_obj else None,
+            storage_location_id=loc_obj.id if loc_obj else None,
             operator=current_user,
             notes="创建物料时录入的期初建账库存",
             commit=False

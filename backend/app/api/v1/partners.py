@@ -325,6 +325,7 @@ def list_warehouses(
     current_user: User = Depends(require_permission("erp:partner:view"))
 ):
     from sqlalchemy.orm import joinedload
+
     from app.models.material import Material
 
     warehouses = db.query(Warehouse).filter(Warehouse.is_deleted == False).order_by(Warehouse.sort_code.asc(), Warehouse.id.asc()).all()
