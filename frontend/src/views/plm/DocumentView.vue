@@ -3838,7 +3838,7 @@ const openThreeDViewer = (row: any) => {
   threeDDocName.value = row.doc_name || ''
   threeDFileExt.value = row.file_ext || ''
   // 伴生 3D 模型优先，若主文件本身就是 GLB/GLTF/STL 也可以直接加载
-  const isDirectWeb3D = ['.glb', '.gltf', '.stl'].includes(row.file_ext)
+  const isDirectWeb3D = ['.glb', '.gltf', '.stl'].includes((row.file_ext || '').toLowerCase())
   threeDModelUrl.value = row.companion_3d_url || (isDirectWeb3D ? row.file_path : '')
   threeDDialogVisible.value = true
 }

@@ -684,6 +684,18 @@ async def upload_document_file(
     with open(dest_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
+    # 针对 3D 模型 (.glb, .stl) 进行物理完整性与非空校验
+    try:
+        if ext.lower() in (".glb", ".stl"):
+            DocumentService.validate_3d_model_file(dest_path, ext)
+    except Exception:
+        if os.path.exists(dest_path):
+            try:
+                os.remove(dest_path)
+            except OSError:
+                pass
+        raise
+
     # 针对 PDF 文件执行元数据脱敏 (清除 Windows 虚拟打印机/CAXA 自动注入的本地磁盘路径如 C:\Users\...)
     if ext == ".pdf":
         DocumentService.sanitize_pdf_local_paths(dest_path, original_name)
@@ -838,6 +850,16 @@ async def upload_companion_3d_model(
     dest_path = os.path.join(UPLOAD_DIR, unique_name)
     with open(dest_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
+
+    try:
+        DocumentService.validate_3d_model_file(dest_path, ext)
+    except Exception:
+        if os.path.exists(dest_path):
+            try:
+                os.remove(dest_path)
+            except OSError:
+                pass
+        raise
 
     file_size = os.path.getsize(dest_path)
     secure_url = f"/api/v1/documents/file/{unique_name}"

@@ -49,7 +49,12 @@ class StockMovementService:
 
         # 规范变动数量符号 (出库类/调减类强制为负数，入库类强制为正数)
         qty = quantity
-        outgoing_types = [StockMovementType.OUT_WORK_ORDER.value, StockMovementType.OUT_SCRAP.value, StockMovementType.ADJUST_OUT.value]
+        outgoing_types = [
+            StockMovementType.OUT_WORK_ORDER.value,
+            StockMovementType.OUT_SCRAP.value,
+            StockMovementType.ADJUST_OUT.value,
+            StockMovementType.OUT_SUBCONTRACT.value,
+        ]
         if movement_type in outgoing_types:
             qty = -abs(quantity)
         elif movement_type in [
@@ -57,7 +62,8 @@ class StockMovementService:
             StockMovementType.IN_FINISH_GOODS.value,
             StockMovementType.IN_RETURN.value,
             StockMovementType.ADJUST_IN.value,
-            StockMovementType.INITIAL_STOCK.value
+            StockMovementType.INITIAL_STOCK.value,
+            StockMovementType.IN_SUBCONTRACT.value,
         ]:
             qty = abs(quantity)
 

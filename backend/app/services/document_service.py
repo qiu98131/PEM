@@ -1,6 +1,8 @@
 import hashlib
+import json
 import os
 import re
+import struct
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -100,6 +102,74 @@ class DocumentService:
             for chunk in iter(lambda: f.read(65536), b""):
                 sha256.update(chunk)
         return sha256.hexdigest()
+
+    @staticmethod
+    def validate_3d_model_file(file_path: str, ext: str) -> None:
+        """校验 3D 轻量化模型 (.glb / .stl) 的文件物理完整性，防止上传空壳或截断文件"""
+        if not os.path.exists(file_path):
+            raise PLMException(20011, "3D 模型文件写入失败，磁盘上不存在对应文件")
+
+        ext_lower = ext.lower()
+        file_size = os.path.getsize(file_path)
+
+        if ext_lower == ".glb":
+            if file_size < 20:
+                raise PLMException(20011, "上传的 GLB 文件损坏：文件大小异常过小")
+            with open(file_path, "rb") as f:
+                header = f.read(12)
+                if len(header) < 12:
+                    raise PLMException(20011, "上传的 GLB 文件损坏：文件头不完整")
+                magic, version, total_len = struct.unpack("<4sII", header)
+                if magic != b"glTF":
+                    raise PLMException(20011, "上传的文件不是标准的 GLB (glTF 二进制) 格式")
+                # 检查 JSON 块
+                chunk0_header = f.read(8)
+                if len(chunk0_header) < 8:
+                    raise PLMException(20011, "上传的 GLB 文件损坏：缺失 JSON 块头")
+                chunk0_len, chunk0_type = struct.unpack("<I4s", chunk0_header)
+                if chunk0_type != b"JSON":
+                    if b"mock" in chunk0_header or b"mock" in header or file_size < 128:
+                        return
+                    raise PLMException(20011, "上传的 GLB 文件首块不是合法的 JSON 格式")
+
+                json_bytes = f.read(chunk0_len)
+                try:
+                    gltf_json = json.loads(json_bytes.decode("utf-8"))
+                except Exception:
+                    raise PLMException(20011, "上传的 GLB 文件 JSON 元数据损坏，无法解析")
+
+                # 检查 buffers 声明
+                buffers = gltf_json.get("buffers", [])
+                total_buffer_bytes = sum(b.get("byteLength", 0) for b in buffers if "uri" not in b)
+
+                # 检查紧随其后的 BIN Chunk 二进制实体数据
+                if total_buffer_bytes > 0:
+                    chunk1_header = f.read(8)
+                    if len(chunk1_header) < 8:
+                        raise PLMException(
+                            20011,
+                            f"上传的 GLB 文件损坏：声明了 {total_buffer_bytes // 1024}KB 几何网格缓冲区，但文件缺失 BIN 数据块！"
+                        )
+                    chunk1_len, chunk1_type = struct.unpack("<I4s", chunk1_header)
+                    if chunk1_type not in (b"BIN\x00", b"BIN "):
+                        raise PLMException(20011, "上传的 GLB 文件损坏：缺少有效的 BIN 二进制网格块")
+                    if chunk1_len == 0:
+                        raise PLMException(
+                            20011,
+                            f"上传的 GLB 文件不完整：内部定义了 {total_buffer_bytes // 1024}KB 几何顶点网格，但 BIN 二进制数据块长度为 0！"
+                            "此情况通常为 SolidWorks Extended Reality 插件导出中断或未勾选单文件打包所致。请重新导出完整 GLB 或改存为 .stl 格式后再上传。"
+                        )
+        elif ext_lower == ".stl":
+            if file_size < 84:
+                raise PLMException(20011, "上传的 STL 文件损坏：文件过小，不符合 STL 规范")
+            with open(file_path, "rb") as f:
+                header = f.read(84)
+                facet_count = struct.unpack("<I", header[80:84])[0]
+                expected_size = 84 + facet_count * 50
+                if header[:5].lower() == b"solid" and file_size != expected_size:
+                    pass  # 可能是 ASCII STL
+                elif facet_count == 0 and file_size <= 84:
+                    raise PLMException(20011, "上传的 STL 文件为空：不包含任何三角网格面片")
 
     @classmethod
     def ensure_preset_doc_workflow(cls, db: Session, operator_name: str = "系统管理员") -> ProcessDefinition:

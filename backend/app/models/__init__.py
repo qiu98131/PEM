@@ -8,6 +8,7 @@ from app.models.bom import (
 )
 from app.models.codegen import CodegenConfig
 from app.models.commissioning import CommissioningRecord
+from app.models.cost import CostRate, JobCostCard, JobCostItem
 from app.models.data_center import BaseDataType, DataServiceApi, Dataset, DataSource, StandardField, WidgetMapping
 from app.models.dictionary import DictionaryData, DictionaryType
 from app.models.doc_distribution import DocDistribution
@@ -40,12 +41,27 @@ from app.models.order import SalesOrder, SalesOrderLine, SalesOrderSchedule
 from app.models.organize import Organize, Position, Role, UserRole
 from app.models.partner import Customer, StorageLocation, Supplier, Warehouse
 from app.models.permission import Permission, RoleDept, RolePermission
+from app.models.plan import LlcSnapshot, MpsLine, MpsVersion, MrpRun, MrpSuggestion
 from app.models.pressure_test import PressureTestRecord
 from app.models.project import Job, Project
+from app.models.purchase import (
+    PurchaseInvoice,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseReceipt,
+    PurchaseReceiptLine,
+    PurchaseRequisition,
+    PurchaseRequisitionLine,
+)
 from app.models.routing import RoutingHeader, RoutingStep, RoutingStepMaterial
 from app.models.service_kit import EquipmentAsset, ServiceKit, ServiceKitItem
 from app.models.shipping import ShippingOrder
 from app.models.stock_movement import StockMovement, StockMovementType
+from app.models.subcontract import (
+    SubcontractComponent,
+    SubcontractLine,
+    SubcontractOrder,
+)
 from app.models.supplier_price import SupplierPrice
 from app.models.tech_notice import TechNotice, TechNoticeItem
 from app.models.user import User
@@ -132,4 +148,24 @@ __all__ = [
     "DocDistribution",
     "CommissioningRecord",
     "ShippingOrder",
+    "MpsVersion",
+    "MpsLine",
+    "MrpRun",
+    "MrpSuggestion",
+    "LlcSnapshot",
+    "PurchaseRequisition",
+    "PurchaseRequisitionLine",
+    "PurchaseOrder",
+    "PurchaseOrderLine",
+    "PurchaseReceipt",
+    "PurchaseReceiptLine",
+    "PurchaseInvoice",
+    "SubcontractOrder",
+    "SubcontractLine",
+    "SubcontractComponent",
+    "CostRate",
+    "JobCostCard",
+    "JobCostItem",
 ]
+
+

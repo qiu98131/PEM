@@ -576,7 +576,15 @@ class PermissionService:
         b_po_appr = Permission(parent_id=m_pur.id, name="审批采购订单与价格超限会签", code="erp:po:approve", type="BUTTON", sort_order=6)
         b_price_view = Permission(parent_id=m_pur.id, name="查看供应商报价库", code="erp:price:view", type="BUTTON", sort_order=7)
         b_price_edit = Permission(parent_id=m_pur.id, name="维护供应商报价", code="erp:price:edit", type="BUTTON", sort_order=8)
-        db.add_all([b_pr_view, b_pr_create, b_pr_submit, b_po_view, b_po_create, b_po_appr, b_price_view, b_price_edit])
+        b_pur_view = Permission(parent_id=m_pur.id, name="查看采购台账与单据", code="erp:purchase:view", type="BUTTON", sort_order=9)
+        b_pur_edit = Permission(parent_id=m_pur.id, name="编辑采购单据与发票", code="erp:purchase:edit", type="BUTTON", sort_order=10)
+        b_pur_appr = Permission(parent_id=m_pur.id, name="审批采购请购与采购订单", code="erp:purchase:approve", type="BUTTON", sort_order=11)
+        b_pur_qc = Permission(parent_id=m_pur.id, name="采购IQC质检与凭证入库", code="erp:purchase:qc", type="BUTTON", sort_order=12)
+        db.add_all([
+            b_pr_view, b_pr_create, b_pr_submit, b_po_view, b_po_create, b_po_appr,
+            b_price_view, b_price_edit, b_pur_view, b_pur_edit, b_pur_appr, b_pur_qc,
+        ])
+
 
         # 4.3.2 采购收货与质检处置 (挂在采购与供应链下)
         m_rcpt = Permission(parent_id=dir_scm.id, name="收货质检与处置", code="erp:receipt:menu", type="MENU", path="/erp/receipt", component="ReceiptView", icon="Checked", sort_order=2)
@@ -600,6 +608,17 @@ class PermissionService:
         b_alert_view = Permission(parent_id=m_stock.id, name="查看安全库存预警台账", code="erp:alert:view", type="BUTTON", sort_order=7)
         b_alert_ack = Permission(parent_id=m_stock.id, name="确认与关闭预警", code="erp:alert:ack", type="BUTTON", sort_order=8)
         db.add_all([b_stock_view, b_stock_op, b_stock_post, b_take_view, b_take_create, b_take_appr, b_alert_view, b_alert_ack])
+
+        # 4.3.4 工序外协与机加委外 (挂在采购与供应链下)
+        m_sub = Permission(parent_id=dir_scm.id, name="工序外协与委外", code="erp:subcontract:menu", type="MENU", path="/erp/subcontract", component="SubcontractView", icon="Share", sort_order=4)
+        db.add(m_sub)
+        db.flush()
+        b_sub_view = Permission(parent_id=m_sub.id, name="查看委外订单与对账台账", code="erp:subcontract:view", type="BUTTON", sort_order=1)
+        b_sub_edit = Permission(parent_id=m_sub.id, name="编辑委外订单与MRP转单", code="erp:subcontract:edit", type="BUTTON", sort_order=2)
+        b_sub_appr = Permission(parent_id=m_sub.id, name="审批外协委外订单", code="erp:subcontract:approve", type="BUTTON", sort_order=3)
+        b_sub_issue = Permission(parent_id=m_sub.id, name="委外毛坯发出调拨出库", code="erp:subcontract:issue", type="BUTTON", sort_order=4)
+        b_sub_insp = Permission(parent_id=m_sub.id, name="外协回厂质检与凭证入库", code="erp:subcontract:inspect", type="BUTTON", sort_order=5)
+        db.add_all([b_sub_view, b_sub_edit, b_sub_appr, b_sub_issue, b_sub_insp])
 
         # 4.3.4 包装发运与交付 (挂在采购与供应链下)
         m_shipping = Permission(parent_id=dir_scm.id, name="包装发运与交付", code="erp:shipping:menu", type="MENU", path="/erp/shipping", component="ShippingView", icon="Van", sort_order=4)
@@ -734,7 +753,9 @@ class PermissionService:
                         "plm:routing:view", "plm:routing:menu",
                         "mes:order:view", "mes:order:menu",
                         "erp:stock:view",
-                        "erp:shipping:view", "erp:shipping:confirm"
+                        "erp:shipping:view", "erp:shipping:confirm",
+                        "erp:purchase:view", "erp:purchase:qc",
+                        "erp:subcontract:view", "erp:subcontract:inspect",
                     )
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))

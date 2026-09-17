@@ -264,6 +264,60 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'erp/mps',
+        name: 'MpsBoard',
+        component: () => import('@/views/erp/MpsBoardView.vue'),
+        meta: {
+          title: '主生产计划 (MPS)',
+          permissions: ['erp:mps:menu', 'erp:mps:view']
+        }
+      },
+      {
+        path: 'erp/mrp',
+        name: 'MrpRun',
+        component: () => import('@/views/erp/MrpRunView.vue'),
+        meta: {
+          title: '物料需求计划 (MRP)',
+          permissions: ['erp:mrp:menu', 'erp:mrp:view']
+        }
+      },
+      {
+        path: 'erp/purchase',
+        name: 'PurchaseManagement',
+        component: () => import('@/views/erp/PurchaseView.vue'),
+        meta: {
+          title: '采购管理与价格库',
+          permissions: ['erp:purchase:menu', 'erp:purchase:view']
+        }
+      },
+      {
+        path: 'erp/receipt',
+        name: 'PurchaseReceipt',
+        component: () => import('@/views/erp/ReceiptView.vue'),
+        meta: {
+          title: '收货质检与处置',
+          permissions: ['erp:receipt:menu', 'erp:purchase:view']
+        }
+      },
+      {
+        path: 'erp/subcontract',
+        name: 'SubcontractManagement',
+        component: () => import('@/views/erp/SubcontractView.vue'),
+        meta: {
+          title: '工序外协与委外',
+          permissions: ['erp:subcontract:menu', 'erp:subcontract:view']
+        }
+      },
+      {
+        path: 'erp/cost',
+        name: 'CostManagement',
+        component: () => import('@/views/erp/CostView.vue'),
+        meta: {
+          title: '制造成本与作业损益',
+          permissions: ['erp:cost:menu', 'erp:cost:view']
+        }
+      },
+      {
         path: 'work-orders',
         name: 'WorkOrders',
         component: () => import('@/views/WorkOrderView.vue'),

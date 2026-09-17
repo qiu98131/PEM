@@ -110,6 +110,8 @@ class SalesOrderSchedule(BaseModel):
     promise_date = Column(Date, nullable=False, comment="本批承诺交期")
     shipped_qty = Column(Float, default=0.0, nullable=False, comment="已发货交付数量")
     status = Column(String(30), default="PENDING", nullable=False, comment="状态: PENDING(待排产), PLANNED(已纳入MPS), IN_PRODUCTION(生产中), SHIPPED(已发货)")
+    is_mps_planned = Column(Boolean, default=False, nullable=False, comment="是否已被MPS主生产计划排产纳入")
+    mps_line_id = Column(BigInteger, ForeignKey("mm_erp_mps_line.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联MPS明细行ID")
     notes = Column(Text, nullable=True, comment="分批发运说明")
 
     order = relationship("SalesOrder", back_populates="schedules")

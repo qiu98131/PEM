@@ -48,6 +48,10 @@ class Supplier(BaseModel):
     status = Column(Integer, default=1, nullable=False, comment="状态: 1有效 0停用")
     notes = Column(Text, nullable=True, comment="供货资质与质量评价备注")
 
+    @property
+    def name(self):
+        return self.supplier_name
+
 
 class Warehouse(BaseModel):
     """

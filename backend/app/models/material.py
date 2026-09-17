@@ -55,6 +55,10 @@ class Material(BaseModel):
 
     # 兼容性属性代理 (Delegation to Current Revision)
     @property
+    def item_code(self):
+        return self.code
+
+    @property
     def document_id(self):
         return self.current_revision.document_id if self.current_revision else None
 

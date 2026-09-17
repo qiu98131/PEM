@@ -16,6 +16,9 @@ class StockMovementType(str, enum.Enum):
     ADJUST_IN = "ADJUST_IN"              # 盘盈调增 (+)
     ADJUST_OUT = "ADJUST_OUT"            # 盘亏调减 (-)
     INITIAL_STOCK = "INITIAL_STOCK"      # 期初库存建账 (+)
+    OUT_SUBCONTRACT = "OUT_SUBCONTRACT"  # 委外毛坯发出出库 (-)
+    IN_SUBCONTRACT = "IN_SUBCONTRACT"    # 外协加工件回厂质检入库 (+)
+
 
 
 class StockMovement(BaseModel):

@@ -375,6 +375,7 @@ const defaultMenuTree = [
         children: [
           { id: 'pur', name: '采购管理与价格库', type: 'MENU', path: '/erp/purchase', icon: 'Goods' },
           { id: 'rcpt', name: '收货质检与处置', type: 'MENU', path: '/erp/receipt', icon: 'Checked' },
+          { id: 'sub', name: '工序外协与委外', type: 'MENU', path: '/erp/subcontract', icon: 'Share' },
           { id: 'stock', name: '库存凭证与预警', type: 'MENU', path: '/erp/stock', icon: 'Box' },
           { id: 'ship', name: '包装发运与交付', type: 'MENU', path: '/erp/shipping', icon: 'Van' }
         ]

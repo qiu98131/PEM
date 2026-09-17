@@ -610,10 +610,17 @@ const loadGLBModel = (url: string) => {
         loadingMessage.value = `正在加载 3D 模型数据 (${pct}%)...`
       }
     },
-    (err) => {
+    (err: any) => {
       console.error('GLB 加载失败:', err)
       loading.value = false
-      ElMessage.warning('实际 3D 模型加载失败，已切换至系统仿真样机演示')
+      const msg = err?.message || ''
+      if (msg.includes('Invalid typed array length') || msg.includes('DataView') || msg.includes('RangeError')) {
+        ElMessage.error('3D 模型加载失败：GLB 文件几何网格数据缺失或不完整（BIN 块为空），已切换至系统仿真样机演示')
+      } else if (msg.includes('401') || msg.includes('403')) {
+        ElMessage.error('3D 模型加载失败：暂无图文档查图权限或登录已超时')
+      } else {
+        ElMessage.warning(`实际 3D 模型解析失败: ${msg || '网络或数据格式异常'}，已切换至系统仿真样机演示`)
+      }
       loadProceduralDemoModel()
     }
   )

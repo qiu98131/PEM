@@ -36,6 +36,10 @@ class ERPErrorCode(IntEnum):
     OVER_RECEIPT_BLOCKED = 30301                  # 收货数量超过未收订单量且无超收审批（默认容差 0%）
     PRICE_OVER_LIMIT_NEEDS_APPROVAL = 30302       # 采购价格高于历史报价库基准 5% 以上，触发附加会签
     PURCHASE_ORDER_CLOSED = 30303                 # 采购订单已关闭或已作废
+    SUBCONTRACT_ORDER_NOT_FOUND = 30304           # 外协订单未找到
+    SUBCONTRACT_STATUS_INVALID = 30305            # 外协订单状态不允许当前操作
+    SUBCONTRACT_ISSUE_EXCEEDED = 30306            # 委外发料超出定额
+    SUBCONTRACT_INSPECT_EXCEEDED = 30307          # 外协回厂接收超额
 
     # 304xx: 库存与凭证
     DIRECT_STOCK_WRITE_FORBIDDEN = 30401          # 拦截直接更新库存数量，必须通过 stock_movement 凭证过账
@@ -47,6 +51,9 @@ class ERPErrorCode(IntEnum):
     COST_BASE_BOM_OR_RATE_MISSING = 30501         # 成本归集缺少有效 MBOM 或工时费率方案
     STD_COST_VERSION_IMMUTABLE = 30502            # 已发布标准成本版本禁止回改
     MONTH_END_CHECK_FAILED = 30503                # 月结前置校验未通过（存在未入账领退料或未结算工单）
+    JOB_CARD_NOT_FOUND = 30504                    # 成本卡片未找到
+    JOB_CARD_ALREADY_CLOSED = 30505               # 成本卡片已月结冻结，禁止修改与归集
+    JOB_CARD_ALREADY_EXISTS = 30506               # 该非标作业号已存在成本卡片
 
 
 class ERPBusinessError(ERPException):
@@ -74,6 +81,10 @@ class ERPBusinessError(ERPException):
             ERPErrorCode.OVER_RECEIPT_BLOCKED: "收货超订单未收量且无超收审批",
             ERPErrorCode.PRICE_OVER_LIMIT_NEEDS_APPROVAL: "采购价格超过历史基准，需附加会签审批",
             ERPErrorCode.PURCHASE_ORDER_CLOSED: "采购订单已关闭",
+            ERPErrorCode.SUBCONTRACT_ORDER_NOT_FOUND: "外协订单未找到或已删除",
+            ERPErrorCode.SUBCONTRACT_STATUS_INVALID: "外协订单状态不允许当前操作",
+            ERPErrorCode.SUBCONTRACT_ISSUE_EXCEEDED: "委外发料数量超出定额未发数量",
+            ERPErrorCode.SUBCONTRACT_INSPECT_EXCEEDED: "外协回厂质检数量超出计划未收数量",
             ERPErrorCode.DIRECT_STOCK_WRITE_FORBIDDEN: "禁止直接写库存可用量，所有变动必须经由库存凭证",
             ERPErrorCode.STOCKTAKE_DIFF_NOT_CLOSED: "上期盘点差异未处理完毕",
             ERPErrorCode.INITIAL_STOCK_REPEAT_IMPORT: "期初库存已经导入建账，禁止重复执行",
