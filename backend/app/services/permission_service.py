@@ -279,6 +279,11 @@ class PermissionService:
             ("mes:andon:view", "查看安灯看板与事件台账", "BUTTON", None, None, "mes:andon:menu"),
             ("mes:andon:create", "现场安灯异常呼叫", "BUTTON", None, None, "mes:andon:menu"),
             ("mes:andon:handle", "安灯响应/排除消警/闭环", "BUTTON", None, None, "mes:andon:menu"),
+            ("mes:genealogy:menu", "装配谱系与质量追溯", "MENU", "/mes/genealogy", "AsBuiltGenealogyView", "mes:dir"),
+            ("mes:genealogy:view", "查看装配谱系与全息履历", "BUTTON", None, None, "mes:genealogy:menu"),
+            ("mes:genealogy:assemble", "整机装配扫码上件", "BUTTON", None, None, "mes:genealogy:menu"),
+            ("mes:quality:view", "查看工序质检台账", "BUTTON", None, None, "mes:genealogy:menu"),
+            ("mes:quality:inspect", "质量门禁签署与判定", "BUTTON", None, None, "mes:genealogy:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         added = False
@@ -764,6 +769,16 @@ class PermissionService:
         b_andon_handle = Permission(parent_id=m_andon.id, name="安灯响应/排除消警/闭环", code="mes:andon:handle", type="BUTTON", sort_order=3)
         db.add_all([b_andon_view, b_andon_add, b_andon_handle])
 
+        # 5.8 装配谱系与质量追溯
+        m_genealogy = Permission(parent_id=dir_mes.id, name="装配谱系与质量追溯", code="mes:genealogy:menu", type="MENU", path="/mes/genealogy", component="AsBuiltGenealogyView", icon="Share", sort_order=59)
+        db.add(m_genealogy)
+        db.flush()
+        b_gen_view = Permission(parent_id=m_genealogy.id, name="查看装配谱系与全息履历", code="mes:genealogy:view", type="BUTTON", sort_order=1)
+        b_gen_assemble = Permission(parent_id=m_genealogy.id, name="整机装配扫码上件", code="mes:genealogy:assemble", type="BUTTON", sort_order=2)
+        b_qc_view = Permission(parent_id=m_genealogy.id, name="查看工序质检台账", code="mes:quality:view", type="BUTTON", sort_order=3)
+        b_qc_inspect = Permission(parent_id=m_genealogy.id, name="质量门禁签署与判定", code="mes:quality:inspect", type="BUTTON", sort_order=4)
+        db.add_all([b_gen_view, b_gen_assemble, b_qc_view, b_qc_inspect])
+
         db.commit()
 
         # 6. 为系统各内置业务角色精准授权 (100% 覆盖全部路由权限点)
@@ -780,7 +795,7 @@ class PermissionService:
             for p in all_perms:
                 db.add(RolePermission(role_id=a_role.id, permission_id=p.id))
 
-        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM + ERP项目/客商/库存查看 + MES联机调试与打压查看 + MES工作中心/流转卡/工位查图
+        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM + ERP项目/客商/库存查看 + MES联机调试与打压查看 + MES工作中心/流转卡/工位查图/谱系追溯
         if eng_role:
             for p in all_perms:
                 if (
@@ -798,11 +813,13 @@ class PermissionService:
                         "mes:dispatch:view", "mes:dispatch:menu",
                         "mes:station:view", "mes:station:menu",
                         "mes:andon:view", "mes:andon:menu",
+                        "mes:genealogy:view", "mes:genealogy:menu",
+                        "mes:quality:view",
                     )
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
 
-        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看 + 派工中心操作 + 工位机与现场安灯
+        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看 + 派工中心操作 + 工位机与现场安灯 + 谱系装配扫码
         if op_role:
             for p in all_perms:
                 if p.code in (
@@ -828,13 +845,16 @@ class PermissionService:
                     "mes:andon:create",
                     "mes:andon:handle",
                     "mes:andon:menu",
+                    "mes:genealogy:view",
+                    "mes:genealogy:assemble",
+                    "mes:genealogy:menu",
                     "plm:doc:view",
                     "plm:doc:menu",
                     "erp:stock:view"
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
-        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看 + 流转卡/工位机/安灯
+        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看 + 质量门禁与谱系追溯
         if qc_role:
             for p in all_perms:
                 if (
@@ -850,6 +870,8 @@ class PermissionService:
                         "mes:dispatch:view", "mes:dispatch:menu",
                         "mes:station:view", "mes:station:menu",
                         "mes:andon:view", "mes:andon:create", "mes:andon:handle", "mes:andon:menu",
+                        "mes:genealogy:view", "mes:genealogy:menu",
+                        "mes:quality:view", "mes:quality:inspect",
                         "erp:stock:view",
                         "erp:shipping:view", "erp:shipping:confirm",
                         "erp:purchase:view", "erp:purchase:qc",

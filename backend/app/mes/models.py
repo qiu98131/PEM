@@ -12,6 +12,12 @@ from app.models.mes_m2 import (
     AndonSeverity,
     AndonStatus,
 )
+from app.models.mes_m3 import (
+    AsBuiltGenealogy,
+    InspectionResult,
+    InspectionType,
+    QualityInspection,
+)
 from app.models.pressure_test import PressureTestRecord
 from app.models.work_order import (
     Operation,
@@ -34,4 +40,8 @@ __all__ = [
     "AndonEventType",
     "AndonSeverity",
     "AndonStatus",
+    "QualityInspection",
+    "InspectionType",
+    "InspectionResult",
+    "AsBuiltGenealogy",
 ]

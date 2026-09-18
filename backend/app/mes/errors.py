@@ -20,6 +20,11 @@ class MESErrorCode(IntEnum):
     ANDON_ALREADY_RESOLVED = 40013      # 安灯事件已排除恢复，不可重复消警
     STATION_NOT_FOUND = 40014           # 未找到指定的工作中心或工位机
     EWI_DOC_NOT_FOUND = 40015           # 未找到当前工序关联的电子作业指导书或受控图纸
+    QUALITY_GATE_INTERLOCKED = 40021    # 当前工序为质量检验卡控门禁工序，必须质检人员签署合格后方可完工过站
+    QUALITY_INSPECTION_NOT_FOUND = 40022 # 质量门禁检验单不存在
+    GENEALOGY_COMPONENT_MISMATCH = 40023 # 装配零部件与工单/工艺路线指定物料不匹配
+    GENEALOGY_SERIAL_DUPLICATED = 40024  # 关键件序列号已在其他成台整机中装配使用，防重装防混料
+    PRESSURE_TEST_NOT_FOUND = 40025     # 压力检测凭证记录不存在
 
 
 class MESBusinessError(AppException):

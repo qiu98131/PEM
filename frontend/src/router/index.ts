@@ -373,6 +373,15 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'mes/genealogy',
+        name: 'AsBuiltGenealogy',
+        component: () => import('@/views/mes/AsBuiltGenealogyView.vue'),
+        meta: {
+          title: '装配谱系与质量追溯',
+          permissions: ['mes:genealogy:menu', 'mes:genealogy:view']
+        }
+      },
+      {
         path: 'pressure-test',
         name: 'PressureTest',
         component: () => import('@/views/PressureTestView.vue'),

@@ -50,6 +50,12 @@ from app.models.mes_m2 import (
     AndonSeverity,
     AndonStatus,
 )
+from app.models.mes_m3 import (
+    AsBuiltGenealogy,
+    InspectionResult,
+    InspectionType,
+    QualityInspection,
+)
 from app.models.message import Message, MessageUser
 from app.models.order import SalesOrder, SalesOrderLine, SalesOrderSchedule
 from app.models.organize import Organize, Position, Role, UserRole
@@ -190,6 +196,10 @@ __all__ = [
     "AndonEventType",
     "AndonSeverity",
     "AndonStatus",
+    "QualityInspection",
+    "InspectionType",
+    "InspectionResult",
+    "AsBuiltGenealogy",
 ]
 
 

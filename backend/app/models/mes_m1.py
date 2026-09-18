@@ -126,6 +126,10 @@ class OperationExecution(BaseModel):
     # 无纸化电子作业指导书确认
     ewi_viewed = Column(Boolean, nullable=False, default=False, comment="是否已查阅并确认该工序电子图纸与EWI指导书")
     
+    # 质量门禁 (Quality Gate) 拦截控制
+    is_quality_gate = Column(Boolean, nullable=False, default=False, comment="是否质量检验卡控门禁工序 (必须质检签字放行)")
+    quality_inspected = Column(Boolean, nullable=False, default=False, comment="质量门禁是否已完成检验放行")
+
     status = Column(String(20), nullable=False, default=OperationExecutionStatus.PENDING.value, comment="工序过站状态")
     notes = Column(Text, nullable=True, comment="工序报工说明与现场记录")
 

@@ -350,6 +350,8 @@ class MESDispatchService:
                 planned_qty=traveler.planned_qty,
                 good_qty=0.0,
                 defect_qty=0.0,
+                is_quality_gate=bool(getattr(step, "is_quality_gate", False)),
+                quality_inspected=False,
                 status=OperationExecutionStatus.PENDING.value,
                 created_by=operator.name,
             )
@@ -452,6 +454,13 @@ class MESDispatchService:
         ).first()
         if not op_exec:
             raise MESBusinessError(MESErrorCode.OPERATION_EXEC_NOT_FOUND, f"工序执行记录 [ID: {execution_id}] 不存在")
+
+        # 质量门禁 (Quality Gate) 拦截校验：关键工序必须质检人员签署合格后方可放行过站
+        if op_exec.is_quality_gate and not op_exec.quality_inspected:
+            raise MESBusinessError(
+                MESErrorCode.QUALITY_GATE_INTERLOCKED,
+                f"工序 [{op_exec.operation_no} - {op_exec.operation_name}] 为关键质量门禁工序，必须质检人员签署检验合格后方可放行完工过站！"
+            )
 
         now = datetime.utcnow()
         op_exec.clock_out_time = now

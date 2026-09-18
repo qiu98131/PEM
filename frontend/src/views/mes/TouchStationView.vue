@@ -192,6 +192,15 @@
               >
                 <span class="seq">{{ op.sequence }}</span>
                 <span class="name">{{ op.operation_name }}</span>
+                <el-tag
+                  v-if="op.is_quality_gate"
+                  size="small"
+                  type="danger"
+                  effect="plain"
+                  class="gate-tag"
+                >
+                  门禁
+                </el-tag>
                 <el-icon v-if="op.status === 'COMPLETED'">
                   <Check />
                 </el-icon>
@@ -265,6 +274,31 @@
               </el-icon>
               <span class="btn-main-text">完工报工过站</span>
               <span class="btn-sub-text">录入良品/废品并推进下一道工序</span>
+            </button>
+
+            <!-- 4. 质量门禁检验签署 -->
+            <button
+              class="touch-action-btn btn-gate"
+              :class="{ 'gate-alert-active': currentOperation?.is_quality_gate && !currentOperation?.quality_inspected }"
+              @click="openGateInspectModal"
+            >
+              <el-icon class="touch-icon">
+                <DocumentChecked />
+              </el-icon>
+              <span class="btn-main-text">质量门禁签署</span>
+              <span class="btn-sub-text">{{ currentOperation?.quality_inspected ? '已检验放行' : (currentOperation?.is_quality_gate ? '关键工序需质检签署' : '常规质量抽检录入') }}</span>
+            </button>
+
+            <!-- 5. 整机装配扫码上件 -->
+            <button
+              class="touch-action-btn btn-assemble"
+              @click="openStationAssembleModal"
+            >
+              <el-icon class="touch-icon">
+                <Connection />
+              </el-icon>
+              <span class="btn-main-text">装配扫码上件</span>
+              <span class="btn-sub-text">扫关键件电机/阀芯序列号防重装</span>
             </button>
           </div>
 
@@ -629,6 +663,154 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- ==================== 现场工位质量门禁签署弹窗 ==================== -->
+    <el-dialog
+      v-model="gateDialogVisible"
+      title="工序质量门禁检验签署与合格放行"
+      width="580px"
+      top="10vh"
+      destroy-on-close
+    >
+      <el-alert
+        v-if="currentOperation?.is_quality_gate && !currentOperation?.quality_inspected"
+        type="error"
+        :closable="false"
+        show-icon
+        style="margin-bottom: 12px"
+      >
+        当前工序包含关键质量门禁 (Quality Gate)，必须检验合格签字后方可放行完工过站！
+      </el-alert>
+      <el-form
+        label-position="top"
+        class="touch-form"
+      >
+        <el-form-item label="检验阶段:">
+          <el-radio-group
+            v-model="gateForm.inspection_type"
+            size="large"
+          >
+            <el-radio-button label="FIRST_PIECE">
+              首件检验
+            </el-radio-button>
+            <el-radio-button label="IN_PROCESS">
+              过程巡检
+            </el-radio-button>
+            <el-radio-button label="FINAL">
+              门禁终检
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="检验判定结论:">
+          <el-radio-group
+            v-model="gateForm.check_result"
+            size="large"
+          >
+            <el-radio-button label="PASS">
+              合格放行
+            </el-radio-button>
+            <el-radio-button label="FAIL">
+              不合格拦截
+            </el-radio-button>
+            <el-radio-button label="CONCESSION">
+              特采让步
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="关键公差实测记录 (如 外径:45.012, 粗糙度:Ra0.4):">
+          <el-input
+            v-model="gateFormMeasuredRaw"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入实测公差键值对"
+          />
+        </el-form-item>
+        <el-form-item label="质检工程师签署说明:">
+          <el-input
+            v-model="gateForm.notes"
+            type="textarea"
+            :rows="2"
+            placeholder="如实测尺寸达标，同意放行过站"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button
+          size="large"
+          @click="gateDialogVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          size="large"
+          type="primary"
+          :loading="submittingGate"
+          @click="submitGateInspect"
+        >
+          确认签署放行
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- ==================== 现场整机装配扫码上件弹窗 ==================== -->
+    <el-dialog
+      v-model="stationAssembleDialogVisible"
+      title="工位整机装配扫码上件 (关键件谱系绑定)"
+      width="560px"
+      top="12vh"
+      destroy-on-close
+    >
+      <el-form
+        label-position="top"
+        class="touch-form"
+      >
+        <el-form-item label="零部件物料编码:">
+          <el-input
+            v-model="stationAssembleForm.component_code"
+            size="large"
+            placeholder="扫码枪扫描零部件物料码 (如 MTR-55KW-01)"
+          />
+        </el-form-item>
+        <el-form-item label="原材料/外购进厂批次号 (Lot No):">
+          <el-input
+            v-model="stationAssembleForm.lot_no"
+            size="large"
+            placeholder="扫描或输入生产批号 (选填)"
+          />
+        </el-form-item>
+        <el-form-item label="关键受压件唯一序列号 (SN，必防重装混料):">
+          <el-input
+            v-model="stationAssembleForm.component_serial_no"
+            size="large"
+            placeholder="扫描关键件机身唯一出厂条码"
+          />
+        </el-form-item>
+        <el-form-item label="装配说明备忘:">
+          <el-input
+            v-model="stationAssembleForm.notes"
+            type="textarea"
+            :rows="2"
+            placeholder="如预紧力矩、润滑油脂批号等"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button
+          size="large"
+          @click="stationAssembleDialogVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          size="large"
+          type="success"
+          :loading="submittingStationAssemble"
+          @click="submitStationAssemble"
+        >
+          确认扫码装配
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -637,7 +819,8 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Monitor, WarningFilled, Aim, Refresh, Document, Check,
-  VideoPlay, Reading, CircleCheck, Warning, Box
+  VideoPlay, Reading, CircleCheck, Warning, Box,
+  DocumentChecked, Connection
 } from '@element-plus/icons-vue'
 import api from '@/api/http'
 import ThreeDViewerDialog from '@/components/ThreeDViewerDialog.vue'
@@ -708,6 +891,101 @@ const resolveForm = ref({
   downtime_minutes: 0,
   solution: '',
 })
+
+// ==================== 质量门禁签署与整机装配 ====================
+const gateDialogVisible = ref(false)
+const submittingGate = ref(false)
+const gateFormMeasuredRaw = ref('bore_diameter: 45.012, roughness: Ra0.4')
+const gateForm = ref({
+  inspection_type: 'FINAL',
+  check_result: 'PASS',
+  notes: '尺寸与公差合格，同意过站',
+})
+
+const openGateInspectModal = () => {
+  if (!currentOperation.value) {
+    ElMessage.warning('当前工位暂无在制工步')
+    return
+  }
+  gateDialogVisible.value = true
+}
+
+const submitGateInspect = async () => {
+  if (!activeTraveler.value || !currentOperation.value) return
+  submittingGate.value = true
+  try {
+    const measuredData: Record<string, any> = {}
+    if (gateFormMeasuredRaw.value) {
+      gateFormMeasuredRaw.value.split(',').forEach(part => {
+        const [k, v] = part.split(':')
+        if (k && v) measuredData[k.trim()] = v.trim()
+      })
+    }
+    await api.post('/mes/quality/inspect', {
+      traveler_id: activeTraveler.value.id,
+      operation_execution_id: currentOperation.value.id,
+      inspection_type: gateForm.value.inspection_type,
+      check_result: gateForm.value.check_result,
+      measured_data: measuredData,
+      notes: gateForm.value.notes,
+    })
+    ElMessage.success('质量门禁签署成功！工序已放行')
+    gateDialogVisible.value = false
+    fetchStationContext()
+  } catch (err: any) {
+    ElMessage.error(err.message || '质量门禁签署失败')
+  } finally {
+    submittingGate.value = false
+  }
+}
+
+const stationAssembleDialogVisible = ref(false)
+const submittingStationAssemble = ref(false)
+const stationAssembleForm = ref({
+  component_code: '',
+  lot_no: '',
+  component_serial_no: '',
+  assembled_qty: 1.0,
+  notes: '',
+})
+
+const openStationAssembleModal = () => {
+  if (!activeTraveler.value) {
+    ElMessage.warning('当前工位暂无在制流转卡，请先扫描进站')
+    return
+  }
+  stationAssembleForm.value.component_code = ''
+  stationAssembleForm.value.lot_no = ''
+  stationAssembleForm.value.component_serial_no = ''
+  stationAssembleForm.value.notes = ''
+  stationAssembleDialogVisible.value = true
+}
+
+const submitStationAssemble = async () => {
+  if (!activeTraveler.value) return
+  if (!stationAssembleForm.value.component_code.trim()) {
+    ElMessage.warning('请输入或扫描零部件物料编码')
+    return
+  }
+  submittingStationAssemble.value = true
+  try {
+    await api.post('/mes/genealogy/assemble', {
+      traveler_id: activeTraveler.value.id,
+      operation_execution_id: currentOperation.value?.id || null,
+      component_code: stationAssembleForm.value.component_code.trim(),
+      lot_no: stationAssembleForm.value.lot_no.trim() || null,
+      component_serial_no: stationAssembleForm.value.component_serial_no.trim() || null,
+      assembled_qty: stationAssembleForm.value.assembled_qty,
+      notes: stationAssembleForm.value.notes,
+    })
+    ElMessage.success('零部件装配绑定成功！已加入出厂谱系档案')
+    stationAssembleDialogVisible.value = false
+  } catch (err: any) {
+    ElMessage.error(err.message || '装配绑定失败')
+  } finally {
+    submittingStationAssemble.value = false
+  }
+}
 
 // ==================== 业务方法 ====================
 const fetchStationList = async () => {
@@ -1310,13 +1588,13 @@ onUnmounted(() => {
 /* 工业大触控动作按钮 */
 .action-btn-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
   margin-bottom: 20px;
 }
 
 .touch-action-btn {
-  height: 120px;
+  height: 110px;
   border-radius: 10px;
   border: none;
   display: flex;
@@ -1344,13 +1622,15 @@ onUnmounted(() => {
   margin-bottom: 6px;
 }
 .btn-main-text {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
 }
 .btn-sub-text {
-  font-size: 12px;
+  font-size: 11px;
   opacity: 0.8;
   margin-top: 4px;
+  text-align: center;
+  padding: 0 4px;
 }
 
 .btn-clockin {
@@ -1364,6 +1644,27 @@ onUnmounted(() => {
 .btn-report {
   background: linear-gradient(135deg, #059669, #047857);
   box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+}
+.btn-gate {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.3);
+}
+.btn-gate.gate-alert-active {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  animation: gate-flash 1s infinite alternate;
+}
+@keyframes gate-flash {
+  from { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.5); }
+  to { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+}
+.btn-assemble {
+  background: linear-gradient(135deg, #7c3aed, #6d28d9);
+  box-shadow: 0 4px 12px rgba(124, 58, 237, 0.3);
+}
+
+.gate-tag {
+  font-weight: 700;
+  margin-left: 4px;
 }
 
 /* 活动安灯列表条 */
