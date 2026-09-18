@@ -1,4 +1,7 @@
-"""MES 业务领域业务逻辑服务聚合导出"""
+from app.services.mes_dispatch_service import (
+    MESDispatchService,
+    mes_dispatch_service,
+)
 from app.services.pressure_test_service import (
     PressureTestService,
     pressure_test_service,
@@ -13,4 +16,6 @@ __all__ = [
     "work_order_service",
     "PressureTestService",
     "pressure_test_service",
+    "MESDispatchService",
+    "mes_dispatch_service",
 ]

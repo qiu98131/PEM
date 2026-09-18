@@ -337,6 +337,24 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'mes/dispatch',
+        name: 'MesDispatchCenter',
+        component: () => import('@/views/mes/DispatchCenterView.vue'),
+        meta: {
+          title: '工单派工与齐套控制台',
+          permissions: ['mes:dispatch:menu', 'mes:dispatch:view']
+        }
+      },
+      {
+        path: 'mes/work-centers',
+        name: 'MesWorkCenters',
+        component: () => import('@/views/mes/WorkCenterView.vue'),
+        meta: {
+          title: '工作中心与工位建模',
+          permissions: ['mes:work_center:menu', 'mes:work_center:view']
+        }
+      },
+      {
         path: 'pressure-test',
         name: 'PressureTest',
         component: () => import('@/views/PressureTestView.vue'),

@@ -1,4 +1,11 @@
-"""MES 业务领域数据模型聚合导出"""
+from app.models.mes_m1 import (
+    OperationExecution,
+    OperationExecutionStatus,
+    Traveler,
+    TravelerStatus,
+    WorkCenter,
+    WorkCenterType,
+)
 from app.models.pressure_test import PressureTestRecord
 from app.models.work_order import (
     Operation,
@@ -11,4 +18,10 @@ __all__ = [
     "WorkReport",
     "Operation",
     "PressureTestRecord",
+    "WorkCenter",
+    "WorkCenterType",
+    "Traveler",
+    "TravelerStatus",
+    "OperationExecution",
+    "OperationExecutionStatus",
 ]

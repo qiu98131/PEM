@@ -36,6 +36,14 @@ from app.models.ecn import (
 from app.models.form_design import FormDataRecord, FormDesign
 from app.models.log import LoginLog, OperationLog
 from app.models.material import ItemRevision, Material, MaterialCategory
+from app.models.mes_m1 import (
+    OperationExecution,
+    OperationExecutionStatus,
+    Traveler,
+    TravelerStatus,
+    WorkCenter,
+    WorkCenterType,
+)
 from app.models.message import Message, MessageUser
 from app.models.order import SalesOrder, SalesOrderLine, SalesOrderSchedule
 from app.models.organize import Organize, Position, Role, UserRole
@@ -166,6 +174,12 @@ __all__ = [
     "CostRate",
     "JobCostCard",
     "JobCostItem",
+    "WorkCenter",
+    "WorkCenterType",
+    "Traveler",
+    "TravelerStatus",
+    "OperationExecution",
+    "OperationExecutionStatus",
 ]
 
 
