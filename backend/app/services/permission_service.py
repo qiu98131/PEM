@@ -284,8 +284,16 @@ class PermissionService:
             ("mes:genealogy:assemble", "整机装配扫码上件", "BUTTON", None, None, "mes:genealogy:menu"),
             ("mes:quality:view", "查看工序质检台账", "BUTTON", None, None, "mes:genealogy:menu"),
             ("mes:quality:inspect", "质量门禁签署与判定", "BUTTON", None, None, "mes:genealogy:menu"),
+            ("mes:cockpit:menu", "车间数字化驾驶舱", "MENU", "/mes/cockpit", "MesCockpitView", "mes:dir"),
+            ("mes:cockpit:view", "查看车间运营驾驶舱", "BUTTON", None, None, "mes:cockpit:menu"),
+            ("mes:analytics:view", "查看OEE与机台停机帕累托", "BUTTON", None, None, "mes:cockpit:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
+        eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
+        qc_role = db.query(Role).filter(Role.code == "QC").first()
+        sales_role = db.query(Role).filter(Role.code == "SALES").first()
+        op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
+
         added = False
         code_perm_map = {p.code: p for p in db.query(Permission).all()}
 
@@ -300,8 +308,21 @@ class PermissionService:
                 for a_role in admin_roles:
                     db.add(RolePermission(role_id=a_role.id, permission_id=p.id))
 
+                # 额外授权给业务角色
+                if code in ("mes:cockpit:menu", "mes:cockpit:view", "mes:analytics:view"):
+                    if eng_role:
+                        db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
+                    if qc_role:
+                        db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
+                    if sales_role:
+                        db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
+                if code in ("mes:cockpit:menu", "mes:cockpit:view"):
+                    if op_role:
+                        db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
+
         if added:
             db.commit()
+
 
     @staticmethod
     def init_system_permissions(db: Session, force_refresh: bool = False):
@@ -779,6 +800,14 @@ class PermissionService:
         b_qc_inspect = Permission(parent_id=m_genealogy.id, name="质量门禁签署与判定", code="mes:quality:inspect", type="BUTTON", sort_order=4)
         db.add_all([b_gen_view, b_gen_assemble, b_qc_view, b_qc_inspect])
 
+        # 5.10 车间数字化运营驾驶舱与 OEE 分析 (M4)
+        m_cockpit = Permission(parent_id=dir_mes.id, name="车间数字化驾驶舱", code="mes:cockpit:menu", type="MENU", path="/mes/cockpit", component="MesCockpitView", icon="DataAnalysis", sort_order=60)
+        db.add(m_cockpit)
+        db.flush()
+        b_cockpit_view = Permission(parent_id=m_cockpit.id, name="查看车间运营驾驶舱", code="mes:cockpit:view", type="BUTTON", sort_order=1)
+        b_analytics_view = Permission(parent_id=m_cockpit.id, name="查看OEE与机台停机帕累托", code="mes:analytics:view", type="BUTTON", sort_order=2)
+        db.add_all([b_cockpit_view, b_analytics_view])
+
         db.commit()
 
         # 6. 为系统各内置业务角色精准授权 (100% 覆盖全部路由权限点)
@@ -795,7 +824,7 @@ class PermissionService:
             for p in all_perms:
                 db.add(RolePermission(role_id=a_role.id, permission_id=p.id))
 
-        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM + ERP项目/客商/库存查看 + MES联机调试与打压查看 + MES工作中心/流转卡/工位查图/谱系追溯
+        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM + ERP项目/客商/库存查看 + MES联机调试与打压查看 + MES工作中心/流转卡/工位查图/谱系追溯 + 驾驶舱与OEE
         if eng_role:
             for p in all_perms:
                 if (
@@ -815,11 +844,13 @@ class PermissionService:
                         "mes:andon:view", "mes:andon:menu",
                         "mes:genealogy:view", "mes:genealogy:menu",
                         "mes:quality:view",
+                        "mes:cockpit:view", "mes:cockpit:menu",
+                        "mes:analytics:view",
                     )
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
 
-        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看 + 派工中心操作 + 工位机与现场安灯 + 谱系装配扫码
+        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看 + 派工中心操作 + 工位机与现场安灯 + 谱系装配扫码 + 车间驾驶舱
         if op_role:
             for p in all_perms:
                 if p.code in (
@@ -848,13 +879,15 @@ class PermissionService:
                     "mes:genealogy:view",
                     "mes:genealogy:assemble",
                     "mes:genealogy:menu",
+                    "mes:cockpit:view",
+                    "mes:cockpit:menu",
                     "plm:doc:view",
                     "plm:doc:menu",
                     "erp:stock:view"
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
-        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看 + 质量门禁与谱系追溯
+        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看 + 质量门禁与谱系追溯 + 驾驶舱与OEE
         if qc_role:
             for p in all_perms:
                 if (
@@ -872,6 +905,8 @@ class PermissionService:
                         "mes:andon:view", "mes:andon:create", "mes:andon:handle", "mes:andon:menu",
                         "mes:genealogy:view", "mes:genealogy:menu",
                         "mes:quality:view", "mes:quality:inspect",
+                        "mes:cockpit:view", "mes:cockpit:menu",
+                        "mes:analytics:view",
                         "erp:stock:view",
                         "erp:shipping:view", "erp:shipping:confirm",
                         "erp:purchase:view", "erp:purchase:qc",
@@ -900,4 +935,75 @@ class PermissionService:
         db.commit()
         print("系统标准权限点树与四大业务角色精确授权全部完成！")
 
+    @staticmethod
+    def seed_mes_m4_permissions(db: Session):
+        """增量播种 M4 车间数字化驾驶舱与 OEE 稼动率分析权限点并分配给角色"""
+        dir_mes = db.query(Permission).filter(Permission.code == "mes:dir").first()
+        if not dir_mes:
+            return
+
+        m_cockpit = db.query(Permission).filter(Permission.code == "mes:cockpit:menu").first()
+        if not m_cockpit:
+            m_cockpit = Permission(
+                parent_id=dir_mes.id,
+                name="车间数字化驾驶舱",
+                code="mes:cockpit:menu",
+                type="MENU",
+                path="/mes/cockpit",
+                component="MesCockpitView",
+                icon="DataAnalysis",
+                sort_order=60
+            )
+            db.add(m_cockpit)
+            db.flush()
+
+        b_cockpit_view = db.query(Permission).filter(Permission.code == "mes:cockpit:view").first()
+        if not b_cockpit_view:
+            b_cockpit_view = Permission(
+                parent_id=m_cockpit.id,
+                name="查看车间运营驾驶舱",
+                code="mes:cockpit:view",
+                type="BUTTON",
+                sort_order=1
+            )
+            db.add(b_cockpit_view)
+
+        b_analytics_view = db.query(Permission).filter(Permission.code == "mes:analytics:view").first()
+        if not b_analytics_view:
+            b_analytics_view = Permission(
+                parent_id=m_cockpit.id,
+                name="查看OEE与机台停机帕累托",
+                code="mes:analytics:view",
+                type="BUTTON",
+                sort_order=2
+            )
+            db.add(b_analytics_view)
+
+        db.flush()
+
+        # 分配角色权限
+        roles_to_grant = {
+            "ADMIN": [m_cockpit.id, b_cockpit_view.id, b_analytics_view.id],
+            "SuperADMIN": [m_cockpit.id, b_cockpit_view.id, b_analytics_view.id],
+            "ENGINEER": [m_cockpit.id, b_cockpit_view.id, b_analytics_view.id],
+            "QC": [m_cockpit.id, b_cockpit_view.id, b_analytics_view.id],
+            "SALES": [m_cockpit.id, b_cockpit_view.id, b_analytics_view.id],
+            "OPERATOR": [m_cockpit.id, b_cockpit_view.id],
+        }
+
+        for r_code, p_ids in roles_to_grant.items():
+            role = db.query(Role).filter(Role.code == r_code).first()
+            if role:
+                for pid in p_ids:
+                    has_rp = db.query(RolePermission).filter(
+                        RolePermission.role_id == role.id,
+                        RolePermission.permission_id == pid
+                    ).first()
+                    if not has_rp:
+                        db.add(RolePermission(role_id=role.id, permission_id=pid))
+
+        db.commit()
+        print("MES M4 数字化运营驾驶舱与 OEE 分析权限增量播种完成！")
+
 permission_service = PermissionService()
+

@@ -382,8 +382,18 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'mes/cockpit',
+        name: 'MesCockpit',
+        component: () => import('@/views/mes/MesCockpitView.vue'),
+        meta: {
+          title: '车间数字化运营驾驶舱',
+          permissions: ['mes:cockpit:menu', 'mes:cockpit:view']
+        }
+      },
+      {
         path: 'pressure-test',
         name: 'PressureTest',
+
         component: () => import('@/views/PressureTestView.vue'),
         meta: {
           title: 'PLC 打压曲线与测试',

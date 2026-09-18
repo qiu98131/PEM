@@ -400,6 +400,7 @@ const defaultMenuTree = [
     path: 'mes',
     icon: 'TrendCharts',
     children: [
+      { id: 'mes-cockpit', name: '车间数字化运营驾驶舱', type: 'MENU', path: '/mes/cockpit', icon: 'DataAnalysis' },
       { id: 'mes-dispatch', name: '工单派工与齐套控制台', type: 'MENU', path: '/mes/dispatch', icon: 'SetUp' },
       { id: 'mes-work-center', name: '工作中心与工位建模', type: 'MENU', path: '/mes/work-centers', icon: 'OfficeBuilding' },
       { id: 'mes-station', name: '工位触屏作业终端', type: 'MENU', path: '/mes/station', icon: 'Monitor' },
@@ -411,6 +412,7 @@ const defaultMenuTree = [
     ]
   }
 ]
+
 
 const displayMenus = computed(() => {
   if (authStore.menus && authStore.menus.length > 0) {
@@ -461,14 +463,19 @@ const currentRouteTitle = computed(() => {
     '/materials': '主物料与图号字典',
     '/bom-designer': '多级 BOM 树设计器',
     '/work-orders': '生产工单管理',
+    '/mes/cockpit': '车间数字化运营驾驶舱',
     '/mes/dispatch': '工单派工与齐套控制台',
     '/mes/work-centers': '工作中心与工位建模',
+    '/mes/station': '工位触屏作业终端',
+    '/mes/andon': '现场安灯监控看板',
+    '/mes/genealogy': '装配谱系与质量追溯',
     '/mobile-report': '移动扫码报工',
     '/pressure-test': 'PLC 打压曲线与测试',
     '/equipments': '出厂机台与一机一码追溯',
     '/erp/stock': '仓库与库存管理',
     '/partners': '业务伙伴与仓库储位主档',
     '/settings': '基础平台与钉钉设置'
+
   }
   return titles[route.path] || (route.meta?.title as string) || '业务页面'
 })

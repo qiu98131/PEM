@@ -3,6 +3,7 @@ from fastapi import APIRouter
 
 from app.api.v1 import (
     commissioning,
+    mes_analytics,
     mes_dispatch,
     mes_quality,
     mes_station,
@@ -18,5 +19,7 @@ router.include_router(commissioning.router)
 router.include_router(mes_dispatch.router)
 router.include_router(mes_station.router)
 router.include_router(mes_quality.router)
+router.include_router(mes_analytics.router)
+
 
 

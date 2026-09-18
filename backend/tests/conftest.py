@@ -8,10 +8,20 @@ from app.models.user import User
 from main import app
 
 
+@pytest.fixture(scope="session", autouse=True)
+def ensure_permissions_seeded():
+    """确保测试会话启动时全量标准权限点与增量权限点已完全就绪"""
+    db = SessionLocal()
+    from app.services.permission_service import permission_service
+    permission_service.init_system_permissions(db, force_refresh=False)
+    db.close()
+
+
 @pytest.fixture(scope="session")
 def client():
     with TestClient(app) as c:
         yield c
+
 
 
 @pytest.fixture(scope="session")

@@ -1,3 +1,7 @@
+from app.services.mes_analytics_service import (
+    MesAnalyticsService,
+    mes_analytics_service,
+)
 from app.services.mes_dispatch_service import (
     MESDispatchService,
     mes_dispatch_service,
@@ -30,4 +34,7 @@ __all__ = [
     "mes_station_service",
     "MesQualityGenealogyService",
     "mes_quality_service",
+    "MesAnalyticsService",
+    "mes_analytics_service",
 ]
+
