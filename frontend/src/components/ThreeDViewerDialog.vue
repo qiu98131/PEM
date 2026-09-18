@@ -278,6 +278,7 @@ import { ElMessage } from 'element-plus'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js'
 import { useAuthStore } from '@/stores/auth'
 
@@ -353,6 +354,7 @@ let modelRootGroup: THREE.Group | null = null
 let animationFrameId: number | null = null
 let clippingPlane: THREE.Plane | null = null
 let resizeObserver: ResizeObserver | null = null
+let activeDracoLoader: InstanceType<typeof DRACOLoader> | null = null
 
 // 监听弹窗开启与关闭
 watch(
@@ -540,6 +542,13 @@ const loadGLBModel = (url: string) => {
   modelSource.value = url
 
   const loader = new GLTFLoader()
+  
+  // 注入 Draco 离散网格解码器 (完美兼容 SolidWorks XR 导出的 KHR_draco_mesh_compression 模型)
+  const dracoLoader = new DRACOLoader()
+  dracoLoader.setDecoderPath('/draco/gltf/')
+  loader.setDRACOLoader(dracoLoader)
+  activeDracoLoader = dracoLoader
+
   const token = authStore.token || localStorage.getItem('token')
   if (token) {
     loader.setRequestHeader({
@@ -1064,6 +1073,14 @@ const cleanupThreeScene = () => {
   if (renderer) {
     renderer.dispose()
     renderer = null
+  }
+  if (activeDracoLoader) {
+    try {
+      activeDracoLoader.dispose()
+    } catch {
+      // ignore
+    }
+    activeDracoLoader = null
   }
   scene = null
   camera = null
