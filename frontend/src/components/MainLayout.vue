@@ -402,6 +402,8 @@ const defaultMenuTree = [
     children: [
       { id: 'mes-dispatch', name: '工单派工与齐套控制台', type: 'MENU', path: '/mes/dispatch', icon: 'SetUp' },
       { id: 'mes-work-center', name: '工作中心与工位建模', type: 'MENU', path: '/mes/work-centers', icon: 'OfficeBuilding' },
+      { id: 'mes-station', name: '工位触屏作业终端', type: 'MENU', path: '/mes/station', icon: 'Monitor' },
+      { id: 'mes-andon', name: '现场安灯监控看板', type: 'MENU', path: '/mes/andon', icon: 'Warning' },
       { id: 'wo-list', name: '生产工单管理', type: 'MENU', path: '/work-orders', icon: 'Tickets' },
       { id: 'scan', name: '工位移动扫码报工', type: 'MENU', path: '/mobile-report', icon: 'Cellphone' },
       { id: 'ptest', name: 'PLC 打压曲线与测试', type: 'MENU', path: '/pressure-test', icon: 'Compass' }

@@ -355,6 +355,24 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'mes/station',
+        name: 'TouchStation',
+        component: () => import('@/views/mes/TouchStationView.vue'),
+        meta: {
+          title: '工位触屏作业终端',
+          permissions: ['mes:station:menu', 'mes:station:view']
+        }
+      },
+      {
+        path: 'mes/andon',
+        name: 'AndonBoard',
+        component: () => import('@/views/mes/AndonBoardView.vue'),
+        meta: {
+          title: '现场安灯监控看板',
+          permissions: ['mes:andon:menu', 'mes:andon:view']
+        }
+      },
+      {
         path: 'pressure-test',
         name: 'PressureTest',
         component: () => import('@/views/PressureTestView.vue'),

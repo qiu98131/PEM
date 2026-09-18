@@ -44,6 +44,12 @@ from app.models.mes_m1 import (
     WorkCenter,
     WorkCenterType,
 )
+from app.models.mes_m2 import (
+    AndonEvent,
+    AndonEventType,
+    AndonSeverity,
+    AndonStatus,
+)
 from app.models.message import Message, MessageUser
 from app.models.order import SalesOrder, SalesOrderLine, SalesOrderSchedule
 from app.models.organize import Organize, Position, Role, UserRole
@@ -180,6 +186,10 @@ __all__ = [
     "TravelerStatus",
     "OperationExecution",
     "OperationExecutionStatus",
+    "AndonEvent",
+    "AndonEventType",
+    "AndonSeverity",
+    "AndonStatus",
 ]
 
 

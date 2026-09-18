@@ -272,6 +272,13 @@ class PermissionService:
             ("mes:dispatch:menu", "派工中心与流转卡", "MENU", "/mes/dispatch", "DispatchCenterView", "mes:dir"),
             ("mes:dispatch:view", "查看派工池与流转卡", "BUTTON", None, None, "mes:dispatch:menu"),
             ("mes:dispatch:operate", "齐套派工下达与工序报工", "BUTTON", None, None, "mes:dispatch:menu"),
+            ("mes:station:menu", "工位触屏操作终端", "MENU", "/mes/station", "TouchStationView", "mes:dir"),
+            ("mes:station:view", "查看工位机与EWI作业指导", "BUTTON", None, None, "mes:station:menu"),
+            ("mes:station:operate", "工位机扫码与过站打卡", "BUTTON", None, None, "mes:station:menu"),
+            ("mes:andon:menu", "现场安灯监控与处置", "MENU", "/mes/andon", "AndonBoardView", "mes:dir"),
+            ("mes:andon:view", "查看安灯看板与事件台账", "BUTTON", None, None, "mes:andon:menu"),
+            ("mes:andon:create", "现场安灯异常呼叫", "BUTTON", None, None, "mes:andon:menu"),
+            ("mes:andon:handle", "安灯响应/排除消警/闭环", "BUTTON", None, None, "mes:andon:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         added = False
@@ -740,6 +747,23 @@ class PermissionService:
         b_disp_op = Permission(parent_id=m_dispatch.id, name="齐套派工下达与工序报工", code="mes:dispatch:operate", type="BUTTON", sort_order=2)
         db.add_all([b_disp_view, b_disp_op])
 
+        # 5.7 工位触屏操作终端 (M2)
+        m_station = Permission(parent_id=dir_mes.id, name="工位触屏操作终端", code="mes:station:menu", type="MENU", path="/mes/station", component="TouchStationView", icon="Monitor", sort_order=57)
+        db.add(m_station)
+        db.flush()
+        b_station_view = Permission(parent_id=m_station.id, name="查看工位机与EWI作业指导", code="mes:station:view", type="BUTTON", sort_order=1)
+        b_station_op = Permission(parent_id=m_station.id, name="工位机扫码与过站打卡", code="mes:station:operate", type="BUTTON", sort_order=2)
+        db.add_all([b_station_view, b_station_op])
+
+        # 5.8 现场安灯监控与处置 (M2)
+        m_andon = Permission(parent_id=dir_mes.id, name="现场安灯监控与处置", code="mes:andon:menu", type="MENU", path="/mes/andon", component="AndonBoardView", icon="Warning", sort_order=58)
+        db.add(m_andon)
+        db.flush()
+        b_andon_view = Permission(parent_id=m_andon.id, name="查看安灯看板与事件台账", code="mes:andon:view", type="BUTTON", sort_order=1)
+        b_andon_add = Permission(parent_id=m_andon.id, name="现场安灯异常呼叫", code="mes:andon:create", type="BUTTON", sort_order=2)
+        b_andon_handle = Permission(parent_id=m_andon.id, name="安灯响应/排除消警/闭环", code="mes:andon:handle", type="BUTTON", sort_order=3)
+        db.add_all([b_andon_view, b_andon_add, b_andon_handle])
+
         db.commit()
 
         # 6. 为系统各内置业务角色精准授权 (100% 覆盖全部路由权限点)
@@ -756,7 +780,7 @@ class PermissionService:
             for p in all_perms:
                 db.add(RolePermission(role_id=a_role.id, permission_id=p.id))
 
-        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM (物料/图文档/BOM/ECN/技术通知单) + ERP项目/客商/库存查看 + MES联机调试与打压查看 + MES工作中心/流转卡查看
+        # 2) 研发工程师 (ENGINEER)：工作台 + 全部 PLM + ERP项目/客商/库存查看 + MES联机调试与打压查看 + MES工作中心/流转卡/工位查图
         if eng_role:
             for p in all_perms:
                 if (
@@ -772,11 +796,13 @@ class PermissionService:
                         "mes:pressure:view", "mes:pressure:menu",
                         "mes:work_center:view", "mes:work_center:menu",
                         "mes:dispatch:view", "mes:dispatch:menu",
+                        "mes:station:view", "mes:station:menu",
+                        "mes:andon:view", "mes:andon:menu",
                     )
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
 
-        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看 + 派工中心操作
+        # 3) 车间操作工 (OPERATOR)：工作台 + MES工单/扫码报工/打压录入 + 图文档查看 + 库存查看 + 联调查看 + 派工中心操作 + 工位机与现场安灯
         if op_role:
             for p in all_perms:
                 if p.code in (
@@ -795,13 +821,20 @@ class PermissionService:
                     "mes:dispatch:view",
                     "mes:dispatch:menu",
                     "mes:dispatch:operate",
+                    "mes:station:view",
+                    "mes:station:operate",
+                    "mes:station:menu",
+                    "mes:andon:view",
+                    "mes:andon:create",
+                    "mes:andon:handle",
+                    "mes:andon:menu",
                     "plm:doc:view",
                     "plm:doc:menu",
                     "erp:stock:view"
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
-        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看 + 流转卡查看
+        # 4) 质检员 (QC)：工作台 + MES打压特检全权 + 图文档/物料/ECN查看 + MES工单查看 + 库存查看 + 发货放行确认与联调双签查看 + 流转卡/工位机/安灯
         if qc_role:
             for p in all_perms:
                 if (
@@ -815,6 +848,8 @@ class PermissionService:
                         "plm:routing:view", "plm:routing:menu",
                         "mes:order:view", "mes:order:menu",
                         "mes:dispatch:view", "mes:dispatch:menu",
+                        "mes:station:view", "mes:station:menu",
+                        "mes:andon:view", "mes:andon:create", "mes:andon:handle", "mes:andon:menu",
                         "erp:stock:view",
                         "erp:shipping:view", "erp:shipping:confirm",
                         "erp:purchase:view", "erp:purchase:qc",
@@ -823,14 +858,12 @@ class PermissionService:
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
 
-        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP (项目/客商/库存台账与发货单) + MES工单(CRUD) + MES派工与工位全权 + PLM物料/BOM/图文档/ECN/工艺查看
+        # 5) 生产计划与销售主管 (SALES)：工作台 + 全部 ERP + MES全模块全权 + PLM物料/BOM/图文档/ECN/工艺查看
         if sales_role:
             for p in all_perms:
                 if (
                     p.code.startswith("erp:") or
-                    p.code.startswith("mes:order") or
-                    p.code.startswith("mes:work_center") or
-                    p.code.startswith("mes:dispatch") or
+                    p.code.startswith("mes:") or
                     p.code in (
                         "dashboard:view",
                         "plm:item:view", "plm:item:menu",
@@ -838,7 +871,6 @@ class PermissionService:
                         "plm:doc:view", "plm:doc:menu",
                         "plm:ecn:view", "plm:ecn:menu",
                         "plm:routing:view", "plm:routing:menu",
-                        "mes:commissioning:view"
                     )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))

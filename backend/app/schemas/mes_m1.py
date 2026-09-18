@@ -92,6 +92,7 @@ class OperationExecutionOut(BaseModel):
     operation_no: str
     operation_name: str
     work_center_id: Optional[int] = None
+    work_center_name: Optional[str] = None
     operator_id: Optional[int] = None
     operator_name: Optional[str] = None
     equipment_id: Optional[int] = None
@@ -116,6 +117,13 @@ class TravelerOut(BaseModel):
     work_order_id: int
     job_no: str
     material_id: int
+    material_code: Optional[str] = None
+    material_name: Optional[str] = None
+    material_spec: Optional[str] = None
+    drawing_no: Optional[str] = None
+    drawing_url: Optional[str] = None
+    work_order_no: Optional[str] = None
+    current_work_center_name: Optional[str] = None
     serial_no: Optional[str] = None
     planned_qty: float
     completed_qty: float
@@ -130,13 +138,6 @@ class TravelerOut(BaseModel):
 
 
 class TravelerDetailOut(TravelerOut):
-    material_code: Optional[str] = None
-    material_name: Optional[str] = None
-    material_spec: Optional[str] = None
-    drawing_no: Optional[str] = None
-    drawing_url: Optional[str] = None
-    work_order_no: Optional[str] = None
-    current_work_center_name: Optional[str] = None
     kitting_details: Optional[Dict[str, Any]] = None
     frozen_routing_snapshot: Optional[List[Dict[str, Any]]] = None
     executions: List[OperationExecutionOut] = Field(default_factory=list)
