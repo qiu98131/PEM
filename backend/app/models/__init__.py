@@ -74,6 +74,12 @@ from app.models.purchase import (
     PurchaseRequisitionLine,
 )
 from app.models.routing import RoutingHeader, RoutingStep, RoutingStepMaterial
+from app.models.sales_proposal import (
+    ProposalReview,
+    Quotation,
+    SolutionProposal,
+    TechnicalAgreement,
+)
 from app.models.service_kit import EquipmentAsset, ServiceKit, ServiceKitItem
 from app.models.shipping import ShippingOrder
 from app.models.stock_movement import StockMovement, StockMovementType
@@ -85,6 +91,7 @@ from app.models.subcontract import (
 from app.models.supplier_price import SupplierPrice
 from app.models.tech_notice import TechNotice, TechNoticeItem
 from app.models.user import User
+from app.models.vehicle import Vehicle, VehicleApply
 from app.models.work_order import Operation, WorkOrder, WorkReport
 from app.models.workflow import ProcessDefinition, ProcessInstance, ProcessTask
 
@@ -200,6 +207,12 @@ __all__ = [
     "InspectionType",
     "InspectionResult",
     "AsBuiltGenealogy",
+    "SolutionProposal",
+    "ProposalReview",
+    "Quotation",
+    "TechnicalAgreement",
+    "Vehicle",
+    "VehicleApply",
 ]
 
 

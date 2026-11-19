@@ -894,6 +894,211 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- ==================== 新建请购单抽屉 ==================== -->
+    <el-drawer
+      v-model="createPrDrawerVisible"
+      title="新建采购请购单 (PR)"
+      size="760px"
+      :destroy-on-close="true"
+    >
+      <el-form
+        :model="newPrForm"
+        label-width="110px"
+        label-position="right"
+      >
+        <el-alert
+          title="可在请购单池手工登记外购需求（如车间辅料、紧急备件），也可直接由 MRP 批量建议自动生成"
+          type="info"
+          show-icon
+          :closable="false"
+          style="margin-bottom: 18px;"
+        />
+        <el-form-item label="请购单号">
+          <el-input
+            :model-value="nextPrNo || '系统自动生成单号'"
+            disabled
+          />
+        </el-form-item>
+        <el-form-item
+          label="请购主题"
+          required
+        >
+          <el-input
+            v-model="newPrForm.title"
+            placeholder="如：车间常规易损件采购、9月外购标准件请购"
+            clearable
+          />
+        </el-form-item>
+        <el-form-item label="请购原因/说明">
+          <el-input
+            v-model="newPrForm.notes"
+            type="textarea"
+            :rows="2"
+            placeholder="填写本次请购原因、用途说明等"
+          />
+        </el-form-item>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin: 16px 0 10px;">
+          <span style="font-weight: 600; font-size: 14px; color: #1e293b;">请购明细清单 (共 {{ newPrForm.lines.length }} 项)</span>
+          <el-button
+            type="primary"
+            size="small"
+            plain
+            @click="handleAddPrLine"
+          >
+            <el-icon><Plus /></el-icon> 添加物料行
+          </el-button>
+        </div>
+
+        <el-table
+          :data="newPrForm.lines"
+          border
+          size="small"
+          style="width: 100%; margin-bottom: 16px;"
+        >
+          <el-table-column
+            label="#"
+            type="index"
+            width="45"
+            align="center"
+          />
+          <el-table-column
+            label="物料名称/编码"
+            min-width="200"
+          >
+            <template #default="{ row }">
+              <el-select
+                v-model="row.material_id"
+                filterable
+                remote
+                reserve-keyword
+                placeholder="搜索物料编码/名称"
+                :remote-method="searchMaterials"
+                :loading="materialLoading"
+                style="width: 100%;"
+                @change="(id: number) => handleMaterialChange(row, id)"
+              >
+                <el-option
+                  v-for="item in candidateMaterials"
+                  :key="item.id"
+                  :label="`${item.name} (${item.code})`"
+                  :value="item.id"
+                />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="非标作业号"
+            width="120"
+          >
+            <template #default="{ row }">
+              <el-input
+                v-model="row.job_no"
+                placeholder="如 T26012"
+                size="small"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="请购数量"
+            width="110"
+          >
+            <template #default="{ row }">
+              <el-input-number
+                v-model="row.qty"
+                :min="1"
+                :precision="0"
+                size="small"
+                style="width: 100%;"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="预估单价(元)"
+            width="110"
+          >
+            <template #default="{ row }">
+              <el-input-number
+                v-model="row.estimated_price"
+                :min="0"
+                :precision="2"
+                size="small"
+                style="width: 100%;"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="期望到货日"
+            width="135"
+          >
+            <template #default="{ row }">
+              <el-date-picker
+                v-model="row.need_date"
+                type="date"
+                value-format="YYYY-MM-DD"
+                placeholder="选择日期"
+                size="small"
+                style="width: 100%;"
+              />
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="建议供应商"
+            width="150"
+          >
+            <template #default="{ row }">
+              <el-select
+                v-model="row.suggested_supplier_id"
+                placeholder="可选建议供应商"
+                clearable
+                filterable
+                size="small"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="sup in candidateSuppliers"
+                  :key="sup.id"
+                  :label="sup.name"
+                  :value="sup.id"
+                />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="操作"
+            width="60"
+            align="center"
+          >
+            <template #default="{ $index }">
+              <el-button
+                type="danger"
+                link
+                @click="newPrForm.lines.splice($index, 1)"
+              >
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div style="text-align: right; font-size: 13px; color: #64748b; margin-bottom: 20px;">
+          预计总金额：<span style="font-size: 16px; font-weight: 700; color: #e11d48;">¥{{ calculateEstimatedTotal() }}</span>
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="createPrDrawerVisible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="submittingPr"
+          @click="submitCreatePr"
+        >
+          立即提交请购单
+        </el-button>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
@@ -1166,8 +1371,164 @@ const handleTabChange = (t: any) => {
   else if (t === 'invoice') fetchInvoices()
 }
 
+// ==================== 新建请购单抽屉逻辑 ====================
+const createPrDrawerVisible = ref(false)
+const submittingPr = ref(false)
+const nextPrNo = ref('')
+const candidateMaterials = ref<any[]>([])
+const candidateSuppliers = ref<any[]>([])
+const materialLoading = ref(false)
+
+const newPrForm = reactive({
+  title: '',
+  notes: '',
+  lines: [] as Array<{
+    material_id: number | null
+    material_code: string
+    material_name: string
+    job_no: string
+    qty: number
+    unit: string
+    estimated_price: number
+    need_date: string
+    suggested_supplier_id: number | null
+    notes: string
+  }>
+})
+
+const getDefaultNeedDate = () => {
+  const d = new Date()
+  d.setDate(d.getDate() + 7)
+  return d.toISOString().split('T')[0]
+}
+
+const handleAddPrLine = () => {
+  newPrForm.lines.push({
+    material_id: null,
+    material_code: '',
+    material_name: '',
+    job_no: '',
+    qty: 1,
+    unit: '件',
+    estimated_price: 0,
+    need_date: getDefaultNeedDate(),
+    suggested_supplier_id: null,
+    notes: ''
+  })
+}
+
+const searchMaterials = async (query: string = '') => {
+  materialLoading.value = true
+  try {
+    const res: any = await api.get('/materials', {
+      params: { keyword: query.trim(), size: 50 }
+    })
+    candidateMaterials.value = res.items || res || []
+  } catch (e) {
+    candidateMaterials.value = []
+  } finally {
+    materialLoading.value = false
+  }
+}
+
+const fetchSuppliers = async () => {
+  try {
+    const res: any = await api.get('/partners/suppliers')
+    candidateSuppliers.value = res.items || res || []
+  } catch (e) {
+    candidateSuppliers.value = []
+  }
+}
+
+const handleMaterialChange = (row: any, matId: number) => {
+  const target = candidateMaterials.value.find(m => m.id === matId)
+  if (target) {
+    row.material_code = target.code
+    row.material_name = target.name
+    row.unit = target.unit || '件'
+    row.estimated_price = target.price || 0
+  }
+}
+
+const calculateEstimatedTotal = () => {
+  const total = newPrForm.lines.reduce((sum, line) => {
+    return sum + (Number(line.qty) || 0) * (Number(line.estimated_price) || 0)
+  }, 0)
+  return total.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+const openCreatePrDrawer = async () => {
+  try {
+    const res: any = await api.get('/purchase/requisitions/next-no')
+    nextPrNo.value = res.next_pr_no || ''
+  } catch (e) {
+    nextPrNo.value = ''
+  }
+
+  newPrForm.title = ''
+  newPrForm.notes = ''
+  newPrForm.lines = []
+  handleAddPrLine()
+
+  await searchMaterials()
+  await fetchSuppliers()
+  createPrDrawerVisible.value = true
+}
+
+const submitCreatePr = async () => {
+  if (!newPrForm.title.trim()) {
+    ElMessage.warning('请输入请购主题')
+    return
+  }
+  if (newPrForm.lines.length === 0) {
+    ElMessage.warning('请至少添加一行请购明细物料')
+    return
+  }
+  for (let i = 0; i < newPrForm.lines.length; i++) {
+    const l = newPrForm.lines[i]
+    if (!l.material_id) {
+      ElMessage.warning(`第 ${i + 1} 行请选择物料`)
+      return
+    }
+    if (!l.qty || l.qty <= 0) {
+      ElMessage.warning(`第 ${i + 1} 行请填写有效的请购数量`)
+      return
+    }
+    if (!l.need_date) {
+      ElMessage.warning(`第 ${i + 1} 行请选择期望到货日期`)
+      return
+    }
+  }
+
+  submittingPr.value = true
+  try {
+    const payload = {
+      title: newPrForm.title.trim(),
+      source_type: 'MANUAL',
+      notes: newPrForm.notes ? newPrForm.notes.trim() : null,
+      lines: newPrForm.lines.map(l => ({
+        material_id: l.material_id,
+        job_no: l.job_no ? l.job_no.trim() : null,
+        qty: Number(l.qty),
+        unit: l.unit || '件',
+        estimated_price: Number(l.estimated_price) || 0.0,
+        need_date: l.need_date,
+        suggested_supplier_id: l.suggested_supplier_id || null,
+        notes: l.notes ? l.notes.trim() : null
+      }))
+    }
+    await api.post('/purchase/requisitions', payload)
+    ElMessage.success('采购请购单创建成功！')
+    createPrDrawerVisible.value = false
+    fetchRequisitions()
+  } catch (err: any) {
+    ElMessage.error(err.response?.data?.detail || err.message || '创建请购单失败')
+  } finally {
+    submittingPr.value = false
+  }
+}
+
 // 占位功能提示
-const openCreatePrDrawer = () => ElMessage.info('可在请购单池手工登记外购需求，或直接由 MRP 批量建议自动生成')
 const openCreatePoDrawer = () => ElMessage.info('采购订单支持从请购单自动归集生成，亦支持线下紧急合同手动录入')
 const openCreatePriceDialog = () => ElMessage.info('价格库会在每次采购订单批准成交后自动回填维护，也可手动设定基准价')
 const openCreateInvoiceDialog = () => ElMessage.info('收到供应商纸质/电子发票后，可输入发票号与税额登记进台账')

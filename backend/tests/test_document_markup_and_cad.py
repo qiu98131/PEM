@@ -20,12 +20,13 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
     unique_suffix = uuid.uuid4().hex[:8]
 
     try:
-        # 1. 创建图纸主档
+        # 1. 创建图纸主档 (兼容 drawing_stage="REGULAR" 自动归一化为 "STANDARD")
         doc_code = f"DWG-TEST-{unique_suffix}"
         res_create = client.post("/api/v1/documents", json={
             "doc_code": doc_code,
             "doc_name": "超高压调压阀体图样",
             "doc_type": "2D_CAD",
+            "drawing_stage": "REGULAR",
             "security_level": "INTERNAL",
             "cad_software": "CAXA",
             "file_name": "Valve_Body.dwg",
@@ -34,6 +35,7 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
         }, headers=admin_headers)
         assert res_create.status_code == 200, res_create.text
         doc_data = res_create.json()["data"]
+        assert doc_data["drawing_stage"] == "STANDARD"
         doc_id = doc_data["id"]
         rev_a_id = doc_data["current_revision_id"]
 
@@ -168,6 +170,38 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
             "content": "试图在已发布归档的图纸上修改批注"
         }, headers=admin_headers)
         assert res_illegal_anno.status_code != 200 or res_illegal_anno.json().get("code") != 0
+
+        # 7.1 将当前生效版本 Rev B 也设为 RELEASED，验证 CAD 检出与原地检入冻结保护
+        rev_b = db.query(DocumentRevision).filter(DocumentRevision.id == rev_b_id).first()
+        rev_b.lifecycle_state = "RELEASED"
+        db.commit()
+
+        # 已发布版本禁止直接检出
+        res_illegal_checkout = client.post("/api/v1/documents/cad/check-out", json={
+            "doc_code": doc_code,
+            "notes": "试图检出已发布的版本"
+        }, headers=admin_headers)
+        assert res_illegal_checkout.status_code != 200 or res_illegal_checkout.json().get("code") == 20005
+
+        # 已发布版本未指定 new_revision 时禁止原地检入覆盖
+        res_illegal_checkin = client.post("/api/v1/documents/cad/check-in", json={
+            "doc_code": doc_code,
+            "file_name": "Valve_Body_Overwrite.sldprt",
+            "file_path": f"/uploads/documents/{unique_suffix}_ow.sldprt"
+        }, headers=admin_headers)
+        assert res_illegal_checkin.status_code != 200 or res_illegal_checkin.json().get("code") == 20005
+
+        # 已发布版本指定 new_revision="C" 时自动升版派生 Rev C 草稿
+        res_auto_revise_checkin = client.post("/api/v1/documents/cad/check-in", json={
+            "doc_code": doc_code,
+            "new_revision": "C",
+            "file_name": "Valve_Body_RevC.sldprt",
+            "file_path": f"/uploads/documents/{unique_suffix}_revc.sldprt",
+            "notes": "CAD 客户端指定新版本号自动升版检入"
+        }, headers=admin_headers)
+        assert res_auto_revise_checkin.status_code == 200, res_auto_revise_checkin.text
+        assert res_auto_revise_checkin.json()["data"]["revision"] == "C"
+        assert res_auto_revise_checkin.json()["data"]["lifecycle_state"] == "DRAFT"
 
         # 8. 测试 CAD 装配清单逆向提取 BOM (cad/bom-extract)
         # 准备一个存量物料

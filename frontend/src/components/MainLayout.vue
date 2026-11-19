@@ -1,8 +1,9 @@
 <template>
   <div class="jnpf-layout">
     <el-container class="layout-container">
-      <!-- 1. 左侧经典工业导航侧边栏 -->
+      <!-- 1. 左侧经典工业导航侧边栏 (PC端常驻，移动端转为抽屉菜单) -->
       <el-aside
+        v-if="!isMobile"
         :width="isCollapse ? '64px' : '230px'"
         class="layout-aside"
       >
@@ -119,13 +120,14 @@
             <el-button
               link
               class="collapse-btn"
-              @click="toggleCollapse"
+              @click="isMobile ? (mobileMenuVisible = !mobileMenuVisible) : toggleCollapse()"
             >
-              <el-icon :size="18">
-                <component :is="isCollapse ? 'Expand' : 'Fold'" />
+              <el-icon :size="20">
+                <component :is="isMobile ? 'Menu' : (isCollapse ? 'Expand' : 'Fold')" />
               </el-icon>
             </el-button>
             <el-breadcrumb
+              v-if="!isMobile"
               separator="/"
               class="header-breadcrumb"
             >
@@ -134,11 +136,16 @@
               </el-breadcrumb-item>
               <el-breadcrumb-item>{{ currentRouteTitle }}</el-breadcrumb-item>
             </el-breadcrumb>
+            <span
+              v-else
+              class="mobile-page-title"
+            >{{ currentRouteTitle }}</span>
           </div>
 
           <div class="header-right">
             <!-- 钉钉状态徽章 -->
             <el-tag
+              v-if="!isMobile"
               :type="authStore.isDingTalk ? 'success' : 'info'"
               effect="light"
               class="dingtalk-badge"
@@ -172,6 +179,7 @@
 
             <!-- 数据库标识 -->
             <el-tag
+              v-if="!isMobile"
               type="warning"
               effect="plain"
               class="db-badge"
@@ -192,7 +200,10 @@
                 >
                   {{ authStore.user?.name ? authStore.user.name.charAt(0) : 'U' }}
                 </el-avatar>
-                <div class="user-meta">
+                <div
+                  v-if="!isMobile"
+                  class="user-meta"
+                >
                   <span class="user-name">{{ authStore.user?.name || '工程师' }}</span>
                   <span class="user-dept">{{ authStore.user?.department || '技术研发中心' }}</span>
                 </div>
@@ -233,8 +244,11 @@
           </div>
         </el-header>
 
-        <!-- 3. JNPF 多标签导航栏 (TabsView) -->
-        <div class="tags-view-container">
+        <!-- 3. JNPF 多标签导航栏 (仅 PC 端显示) -->
+        <div
+          v-if="!isMobile"
+          class="tags-view-container"
+        >
           <el-scrollbar class="tags-scrollbar">
             <div class="tags-wrapper">
               <el-tag
@@ -254,7 +268,10 @@
         </div>
 
         <!-- 4. 主内容视口 Main Content -->
-        <el-main class="layout-main">
+        <el-main
+          class="layout-main"
+          :class="{ 'is-mobile-main': isMobile }"
+        >
           <router-view v-slot="{ Component }">
             <transition
               name="fade-transform"
@@ -266,6 +283,124 @@
         </el-main>
       </el-container>
     </el-container>
+
+    <!-- 5. 手机端抽屉式左侧导航栏 -->
+    <el-drawer
+      v-if="isMobile"
+      v-model="mobileMenuVisible"
+      direction="ltr"
+      size="260px"
+      :with-header="false"
+      class="mobile-nav-drawer"
+    >
+      <div class="mobile-drawer-wrap">
+        <div class="brand-logo">
+          <div class="logo-icon">
+            <el-icon><Operation /></el-icon>
+          </div>
+          <span class="logo-text">制造管理系统</span>
+        </div>
+        <el-scrollbar class="menu-scrollbar">
+          <el-menu
+            :default-active="activeMenu"
+            router
+            class="jnpf-menu"
+            background-color="#001529"
+            text-color="#c0c4cc"
+            active-text-color="#409eff"
+            @select="mobileMenuVisible = false"
+          >
+            <template
+              v-for="item in displayMenus"
+              :key="'m-' + (item.path || item.id)"
+            >
+              <el-sub-menu
+                v-if="item.children && item.children.length > 0"
+                :index="item.path || String(item.id)"
+              >
+                <template #title>
+                  <el-icon><component :is="resolveIcon(item.icon)" /></el-icon>
+                  <span>{{ item.name }}</span>
+                </template>
+                <template
+                  v-for="sub in item.children"
+                  :key="'ms-' + (sub.path || sub.id)"
+                >
+                  <el-sub-menu
+                    v-if="sub.children && sub.children.length > 0"
+                    :index="sub.path || String(sub.id)"
+                  >
+                    <template #title>
+                      <el-icon><component :is="resolveIcon(sub.icon)" /></el-icon>
+                      <span>{{ sub.name }}</span>
+                    </template>
+                    <el-menu-item
+                      v-for="grand in sub.children"
+                      :key="'mg-' + (grand.path || grand.id)"
+                      :index="grand.path"
+                    >
+                      <el-icon><component :is="resolveIcon(grand.icon)" /></el-icon>
+                      <template #title>
+                        {{ grand.name }}
+                      </template>
+                    </el-menu-item>
+                  </el-sub-menu>
+                  <el-menu-item
+                    v-else
+                    :index="sub.path"
+                  >
+                    <el-icon><component :is="resolveIcon(sub.icon)" /></el-icon>
+                    <template #title>
+                      {{ sub.name }}
+                    </template>
+                  </el-menu-item>
+                </template>
+              </el-sub-menu>
+              <el-menu-item
+                v-else
+                :index="item.path || '/'"
+              >
+                <el-icon><component :is="resolveIcon(item.icon)" /></el-icon>
+                <template #title>
+                  {{ item.name }}
+                </template>
+              </el-menu-item>
+            </template>
+          </el-menu>
+        </el-scrollbar>
+      </div>
+    </el-drawer>
+
+    <!-- 6. 手机端底部固定导航栏 (对标钉钉氚云移动端 TabBar) -->
+    <nav
+      v-if="isMobile"
+      class="mobile-tabbar"
+    >
+      <div
+        v-for="tab in mobileTabItems"
+        :key="tab.path"
+        class="tabbar-item"
+        :class="{ active: isTabActive(tab.path) }"
+        @click="router.push(tab.path)"
+      >
+        <el-badge
+          v-if="tab.path === '/messages' && unreadMsgCount > 0"
+          :value="unreadMsgCount"
+          :max="99"
+        >
+          <el-icon :size="20">
+            <component :is="tab.icon" />
+          </el-icon>
+        </el-badge>
+        <el-icon
+          v-else
+          :size="20"
+        >
+          <component :is="tab.icon" />
+        </el-icon>
+        <span class="tabbar-label">{{ tab.label }}</span>
+      </div>
+    </nav>
   </div>
 </template>
 
@@ -274,12 +409,28 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
+import { useMobile } from '@/composables/useMobile'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const { isMobile } = useMobile()
+const mobileMenuVisible = ref(false)
+
+const mobileTabItems = [
+  { label: '工作台', path: '/', icon: 'DataBoard' },
+  { label: '待办审批', path: '/workflow/tasks', icon: 'List' },
+  { label: '车辆管理', path: '/erp/vehicles', icon: 'Van' },
+  { label: '扫码报工', path: '/mobile-report', icon: 'Cellphone' },
+  { label: '消息', path: '/messages', icon: 'Bell' }
+]
+
+const isTabActive = (path: string) => {
+  if (path === '/') return route.path === '/' || route.path === '/dashboard'
+  return route.path.startsWith(path)
+}
 
 const resolveIcon = (iconName?: string) => {
   if (iconName && (ElementPlusIconsVue as any)[iconName]) {
@@ -378,7 +529,8 @@ const defaultMenuTree = [
           { id: 'sub', name: '工序外协与委外', type: 'MENU', path: '/erp/subcontract', icon: 'Share' },
           { id: 'stock', name: '仓库与库存管理', type: 'MENU', path: '/erp/stock', icon: 'Box' },
           { id: 'wh', name: '仓库与储位主档', type: 'MENU', path: '/partners?tab=warehouse', icon: 'OfficeBuilding' },
-          { id: 'ship', name: '包装发运与交付', type: 'MENU', path: '/erp/shipping', icon: 'Van' }
+          { id: 'ship', name: '包装发运与交付', type: 'MENU', path: '/erp/shipping', icon: 'Van' },
+          { id: 'veh', name: '车辆与派车管理', type: 'MENU', path: '/erp/vehicles', icon: 'Van' }
         ]
       },
       {
@@ -473,6 +625,7 @@ const currentRouteTitle = computed(() => {
     '/pressure-test': 'PLC 打压曲线与测试',
     '/equipments': '出厂机台与一机一码追溯',
     '/erp/stock': '仓库与库存管理',
+    '/erp/vehicles': '车辆与派车管理',
     '/partners': '业务伙伴与仓库储位主档',
     '/settings': '基础平台与钉钉设置'
 
@@ -484,6 +637,7 @@ const currentRouteTitle = computed(() => {
 watch(
   () => route.path,
   () => {
+    mobileMenuVisible.value = false
     const title = currentRouteTitle.value
     if (!visitedViews.value.some(v => v.path === route.path)) {
       visitedViews.value.push({ title, path: route.path })
@@ -738,6 +892,71 @@ const handleUserCommand = (command: string) => {
   padding: 16px;
   overflow-y: auto;
   background: #f0f2f5;
+}
+
+.layout-main.is-mobile-main {
+  padding: 10px 10px 72px 10px;
+}
+
+.mobile-page-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1e293b;
+  max-width: 56vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-drawer-wrap {
+  height: 100%;
+  background: #001529;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.mobile-nav-drawer .el-drawer__body) {
+  padding: 0;
+  background: #001529;
+}
+
+.mobile-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 900;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.tabbar-item {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: #64748b;
+  font-size: 11px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tabbar-item.active {
+  color: #1890ff;
+  font-weight: 600;
+}
+
+.tabbar-label {
+  line-height: 1.2;
 }
 
 .fade-transform-enter-active,

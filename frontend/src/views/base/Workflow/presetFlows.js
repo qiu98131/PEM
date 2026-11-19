@@ -402,5 +402,152 @@ export const PRESET_FLOW_TEMPLATES = [
         { id: 'l_doc_3', from: 'node_approve_lead', fromPort: 'right', to: 'node_end', toPort: 'left', label: '准予发布' }
       ]
     }
+  },
+  {
+    process_code: 'FLOW_ERP_VEHICLE_APPLY',
+    process_name: 'ERP 公司车辆调配与门卫核签审批流',
+    category: 'ERP',
+    form_code: 'FORM_ERP_VEHICLE_APPLY',
+    form_name: 'ERP 公司车辆用车申请单 (对标钉钉氚云)',
+    description: '1:1 复刻钉钉氚云《用车申请》流程：部门主管审批 ➔ 小车经党政办(汪胜) / 货车直转物保部(唐波)派车并抄送副总与司机 ➔ 单独用车经门卫核签 ➔ 无外出/返回(除理想-ONE)转特殊情况闭环',
+    version: 'V1.0',
+    icon: 'Van',
+    status: 'PUBLISHED',
+    flow_schema: {
+      type: 'GRAPH',
+      nodes: [
+        { id: 'node_start', name: '发起用车申请', type: 'START', x: 80, y: 260, properties: { initiatorType: 'ALL' } },
+        {
+          id: 'node_dept_mgr',
+          name: '申请部门主管',
+          type: 'APPROVER',
+          x: 280,
+          y: 260,
+          properties: { approverType: 'LEADER', approvalMode: 'ALL', enableComment: true, commentRequired: true }
+        },
+        {
+          id: 'node_dec_car',
+          name: '车型分支判定',
+          type: 'DECISION',
+          x: 480,
+          y: 260,
+          properties: { decisionType: 'FIELD_CONDITION' }
+        },
+        {
+          id: 'node_party_office',
+          name: '党政办-小车 (汪胜)',
+          type: 'APPROVER',
+          x: 680,
+          y: 160,
+          properties: { approverType: 'ROLE', roleCode: 'ADMIN', approvalMode: 'ANY', enableComment: true, commentRequired: true }
+        },
+        {
+          id: 'node_logistics',
+          name: '物保部派车 (唐波)',
+          type: 'APPROVER',
+          x: 880,
+          y: 260,
+          properties: { approverType: 'ROLE', roleCode: 'ADMIN', approvalMode: 'ANY', enableComment: true, commentRequired: true }
+        },
+        {
+          id: 'node_cc_dispatch',
+          name: '抄送 驾驶员+谭洪明+缪铭',
+          type: 'NOTIFIER',
+          x: 1080,
+          y: 150,
+          properties: { approverType: 'ROLE', roleCode: 'SALES' }
+        },
+        {
+          id: 'node_dec_dispatch',
+          name: '调配方式分支',
+          type: 'DECISION',
+          x: 1080,
+          y: 300,
+          properties: { decisionType: 'FIELD_CONDITION' }
+        },
+        {
+          id: 'node_guard_check',
+          name: '门卫核签 (保卫人员)',
+          type: 'APPROVER',
+          x: 1280,
+          y: 360,
+          properties: { approverType: 'ROLE', roleCode: 'OPERATOR', approvalMode: 'ANY' }
+        },
+        {
+          id: 'node_special_explain',
+          name: '特殊情况说明 (唐波)',
+          type: 'APPROVER',
+          x: 1480,
+          y: 440,
+          properties: { approverType: 'ROLE', roleCode: 'ADMIN', approvalMode: 'ANY' }
+        },
+        { id: 'node_end', name: '流程结束 (已生效)', type: 'END', x: 1660, y: 260, properties: {} }
+      ],
+      lines: [
+        { id: 'lv1', from: 'node_start', fromPort: 'right', to: 'node_dept_mgr', toPort: 'left', label: '提交' },
+        { id: 'lv2', from: 'node_dept_mgr', fromPort: 'right', to: 'node_dec_car', toPort: 'left', label: '核准并定级' },
+        {
+          id: 'lv3',
+          from: 'node_dec_car',
+          fromPort: 'top',
+          to: 'node_party_office',
+          toPort: 'left',
+          label: '拟申请车型 == 小车',
+          conditions: [{ field: 'requested_car_type', operator: '==', value: '小车' }]
+        },
+        {
+          id: 'lv4',
+          from: 'node_dec_car',
+          fromPort: 'bottom',
+          to: 'node_logistics',
+          toPort: 'left',
+          label: '货车/微货直转',
+          isDefault: true,
+          conditions: []
+        },
+        { id: 'lv5', from: 'node_party_office', fromPort: 'right', to: 'node_logistics', toPort: 'left', label: '党政办同意' },
+        { id: 'lv6', from: 'node_logistics', fromPort: 'top', to: 'node_cc_dispatch', toPort: 'left', label: '无条件抄送' },
+        { id: 'lv7', from: 'node_logistics', fromPort: 'right', to: 'node_dec_dispatch', toPort: 'left', label: '已派车' },
+        {
+          id: 'lv8',
+          from: 'node_dec_dispatch',
+          fromPort: 'top',
+          to: 'node_end',
+          toPort: 'left',
+          label: '合并用车 (免门卫核签)',
+          conditions: [{ field: 'dispatch_mode', operator: '==', value: '合并用车' }]
+        },
+        {
+          id: 'lv9',
+          from: 'node_dec_dispatch',
+          fromPort: 'bottom',
+          to: 'node_guard_check',
+          toPort: 'left',
+          label: '单独用车',
+          isDefault: true,
+          conditions: []
+        },
+        {
+          id: 'lv10',
+          from: 'node_guard_check',
+          fromPort: 'bottom',
+          to: 'node_special_explain',
+          toPort: 'left',
+          label: '无外出/无返回(理想-ONE除外)',
+          conditions: [{ field: 'no_return_record', operator: '==', value: '当日未返回公司' }]
+        },
+        {
+          id: 'lv11',
+          from: 'node_guard_check',
+          fromPort: 'right',
+          to: 'node_end',
+          toPort: 'left',
+          label: '正常返厂核签',
+          isDefault: true,
+          conditions: []
+        },
+        { id: 'lv12', from: 'node_special_explain', fromPort: 'right', to: 'node_end', toPort: 'left', label: '闭环归档' }
+      ]
+    }
   }
 ]

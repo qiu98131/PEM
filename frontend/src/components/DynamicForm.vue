@@ -4,7 +4,7 @@
       ref="formRef"
       :model="formData"
       :rules="formRules"
-      :label-position="schema?.formConfig?.labelPosition || 'right'"
+      :label-position="isMobile ? 'top' : (schema?.formConfig?.labelPosition || 'right')"
       :label-width="labelWidthStr"
       :size="schema?.formConfig?.size || 'default'"
       :disabled="disabled || schema?.formConfig?.disabled"
@@ -151,7 +151,7 @@
           <el-col
             v-else
             :key="field.id || field.field"
-            :span="field.span || 12"
+            :span="isMobile ? 24 : (field.span || 12)"
             class="field-col-item"
           >
             <el-form-item
@@ -490,6 +490,9 @@ import { ref, computed, watch, onMounted } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import api from '@/api'
 import UserSelectDialog from '@/components/UserSelectDialog.vue'
+import { useMobile } from '@/composables/useMobile'
+
+const { isMobile } = useMobile()
 
 const props = defineProps({
   schema: {
@@ -517,6 +520,7 @@ const formData = ref<Record<string, any>>({})
 
 // 标签宽度计算
 const labelWidthStr = computed(() => {
+  if (isMobile.value) return 'auto'
   const width = props.schema?.formConfig?.labelWidth
   if (!width) return '120px'
   return typeof width === 'number' ? `${width}px` : width

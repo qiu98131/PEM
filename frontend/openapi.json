@@ -53,7 +53,7 @@
           "认证与免登"
         ],
         "summary": "Dingtalk Login",
-        "description": "钉钉免登接口：前端传入本人 authCode 与 auth_type 换取当前钉钉用户信息并颁发 JWT（仅限本人免登）",
+        "description": "钉钉免登接口：前端传入本人 authCode 与 auth_type 换取当前钉钉用户信息并颁发 JWT（仅限企业通讯录在册员工实名免登，严禁匿名登录）",
         "operationId": "dingtalk_login_api_v1_auth_dingtalk_login_post",
         "requestBody": {
           "content": {
@@ -8441,84 +8441,6 @@
         }
       }
     },
-    "/api/v1/documents/{doc_id}/revisions/{rev_id}/approve-flow": {
-      "post": {
-        "tags": [
-          "PLM 图文档一等公民管理"
-        ],
-        "summary": "流转图文档审批节点通过或驳回 (终审自动发布生效)",
-        "operationId": "approve_document_flow_api_v1_documents__doc_id__revisions__rev_id__approve_flow_post",
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "doc_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Doc Id"
-            }
-          },
-          {
-            "name": "rev_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "title": "Rev Id"
-            }
-          },
-          {
-            "name": "action",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "PASS(同意) 或 REJECT(驳回)",
-              "default": "PASS",
-              "title": "Action"
-            },
-            "description": "PASS(同意) 或 REJECT(驳回)"
-          },
-          {
-            "name": "comment",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "description": "审批意见",
-              "default": "会签合格，同意发布",
-              "title": "Comment"
-            },
-            "description": "审批意见"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/documents/upload": {
       "post": {
         "tags": [
@@ -8814,6 +8736,91 @@
               "type": "integer",
               "title": "Rev Id"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/revisions/{rev_id}/approve-flow": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "流转图文档审批节点通过或驳回 (终审自动发布生效)",
+        "operationId": "approve_document_flow_api_v1_documents__doc_id__revisions__rev_id__approve_flow_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "rev_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev Id"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "PASS(同意) 或 REJECT(驳回)",
+              "default": "PASS",
+              "title": "Action"
+            },
+            "description": "PASS(同意) 或 REJECT(驳回)"
+          },
+          {
+            "name": "comment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "审批意见",
+              "default": "会签合格，同意发布",
+              "title": "Comment"
+            },
+            "description": "审批意见"
           }
         ],
         "responses": {
@@ -14339,6 +14346,1224 @@
         }
       }
     },
+    "/api/v1/erp/proposals/upload-attachment": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "上传方案或技术协议相关附件/图纸",
+        "operationId": "upload_proposal_attachment_api_v1_erp_proposals_upload_attachment_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "附件类型: proposal(方案书), agreement(技术协议), quotation(报价清单)",
+              "default": "proposal",
+              "title": "Category"
+            },
+            "description": "附件类型: proposal(方案书), agreement(技术协议), quotation(报价清单)"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_proposal_attachment_api_v1_erp_proposals_upload_attachment_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/proposals": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "创建售前方案",
+        "operationId": "create_proposal_api_v1_erp_proposals_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolutionProposalCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "分页查询方案列表",
+        "operationId": "list_proposals_api_v1_erp_proposals_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "搜索方案号/主题/客户/装备类型",
+              "title": "Keyword"
+            },
+            "description": "搜索方案号/主题/客户/装备类型"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "状态",
+              "title": "Status"
+            },
+            "description": "状态"
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "客户ID",
+              "title": "Customer Id"
+            },
+            "description": "客户ID"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/proposals/{proposal_id}": {
+      "get": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "获取方案详情及评审记录",
+        "operationId": "get_proposal_detail_api_v1_erp_proposals__proposal_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "修改方案",
+        "operationId": "update_proposal_api_v1_erp_proposals__proposal_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolutionProposalUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "删除方案",
+        "operationId": "delete_proposal_api_v1_erp_proposals__proposal_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/proposals/{proposal_id}/submit-review": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "提交方案进入多部门评审",
+        "operationId": "submit_proposal_review_api_v1_erp_proposals__proposal_id__submit_review_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/proposals/{proposal_id}/clone-version": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "方案升版派生 (克隆新版本)",
+        "operationId": "clone_proposal_version_api_v1_erp_proposals__proposal_id__clone_version_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/proposals/{proposal_id}/reviews": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "提交方案部门评审意见",
+        "operationId": "add_proposal_review_api_v1_erp_proposals__proposal_id__reviews_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalReviewCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/quotations": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "编制方案报价单",
+        "operationId": "create_quotation_api_v1_erp_quotations_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotationCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "分页查询报价单列表",
+        "operationId": "list_quotations_api_v1_erp_quotations_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "搜索报价单号/主题/客户/方案号",
+              "title": "Keyword"
+            },
+            "description": "搜索报价单号/主题/客户/方案号"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "状态",
+              "title": "Status"
+            },
+            "description": "状态"
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "客户ID",
+              "title": "Customer Id"
+            },
+            "description": "客户ID"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/quotations/{quotation_id}": {
+      "get": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "获取报价单详情",
+        "operationId": "get_quotation_detail_api_v1_erp_quotations__quotation_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "quotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Quotation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "修改报价单",
+        "operationId": "update_quotation_api_v1_erp_quotations__quotation_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "quotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Quotation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotationUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/quotations/{quotation_id}/send": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "发送报价给客户",
+        "operationId": "send_quotation_api_v1_erp_quotations__quotation_id__send_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "quotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Quotation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/quotations/{quotation_id}/feedback": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "录入客户满意反馈 (满意接受/驳回)",
+        "operationId": "record_customer_feedback_api_v1_erp_quotations__quotation_id__feedback_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "quotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Quotation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuotationFeedbackRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/quotations/{quotation_id}/convert-to-agreement": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "用户满意后转化为技术协议",
+        "operationId": "convert_quotation_to_agreement_api_v1_erp_quotations__quotation_id__convert_to_agreement_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "quotation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Quotation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/agreements": {
+      "get": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "分页查询技术协议列表",
+        "operationId": "list_agreements_api_v1_erp_agreements_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "搜索协议号/名称/客户/报价单号/方案号",
+              "title": "Keyword"
+            },
+            "description": "搜索协议号/名称/客户/报价单号/方案号"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "协议状态",
+              "title": "Status"
+            },
+            "description": "协议状态"
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "客户ID",
+              "title": "Customer Id"
+            },
+            "description": "客户ID"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/agreements/{agreement_id}": {
+      "get": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "获取技术协议详情",
+        "operationId": "get_agreement_detail_api_v1_erp_agreements__agreement_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Agreement Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "更新技术协议条款",
+        "operationId": "update_agreement_api_v1_erp_agreements__agreement_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Agreement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechnicalAgreementUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/agreements/{agreement_id}/sign": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "签署并生效技术协议",
+        "operationId": "sign_agreement_api_v1_erp_agreements__agreement_id__sign_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Agreement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TechnicalAgreementSignRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/agreements/{agreement_id}/convert-to-order": {
+      "post": {
+        "tags": [
+          "ERP 售前方案制作、评审、报价与技术协议"
+        ],
+        "summary": "技术协议一键转化/创建销售订单",
+        "operationId": "convert_agreement_to_sales_order_api_v1_erp_agreements__agreement_id__convert_to_order_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Agreement Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementConvertToOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/erp/orders/upload-attachment": {
       "post": {
         "tags": [
@@ -17341,6 +18566,1139 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ShippingConfirm"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/summary": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "获取 6 辆车实时状态总览与统计看板",
+        "operationId": "get_vehicle_summary_api_v1_erp_vehicles_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/vehicles/fleet": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "获取公司全部车辆档案与实时占车态势",
+        "operationId": "list_fleet_vehicles_api_v1_erp_vehicles_fleet_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "新增车辆档案",
+        "operationId": "create_fleet_vehicle_api_v1_erp_vehicles_fleet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/vehicles/fleet/{vehicle_id}": {
+      "put": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "更新车辆档案（补充车牌号/司机/状态/保险年检）",
+        "operationId": "update_fleet_vehicle_api_v1_erp_vehicles_fleet__vehicle_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Vehicle Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/next-no": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "获取下一个建议申请单号 (自 CG202611845 起步)",
+        "operationId": "get_next_apply_no_api_v1_erp_vehicles_applies_next_no_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/vehicles/applies/conflicts": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "校验时段车辆/司机冲突及推荐可合并用车单据",
+        "operationId": "check_dispatch_conflicts_api_v1_erp_vehicles_applies_conflicts_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planned_start_time",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "计划用车时间",
+              "title": "Planned Start Time"
+            },
+            "description": "计划用车时间"
+          },
+          {
+            "name": "planned_return_time",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "计划返回时间",
+              "title": "Planned Return Time"
+            },
+            "description": "计划返回时间"
+          },
+          {
+            "name": "exclude_apply_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "排除的当前申请单ID",
+              "title": "Exclude Apply Id"
+            },
+            "description": "排除的当前申请单ID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/export/csv": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "导出用车申请台账 CSV",
+        "operationId": "export_applies_csv_api_v1_erp_vehicles_applies_export_csv_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按单据状态筛选",
+              "title": "Status"
+            },
+            "description": "按单据状态筛选"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/import-template/csv": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "下载氚云兼容 CSV 导入模板",
+        "operationId": "download_import_template_api_v1_erp_vehicles_applies_import_template_csv_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/vehicles/applies": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "分页多维查询用车申请列表",
+        "operationId": "list_vehicle_applies_api_v1_erp_vehicles_applies_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "单号/标题/用车人/地址/司机/作业号模糊搜索",
+              "title": "Keyword"
+            },
+            "description": "单号/标题/用车人/地址/司机/作业号模糊搜索"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "单据状态: DRAFT, IN_PROGRESS, EFFECTIVE, CANCELLED, REJECTED",
+              "title": "Status"
+            },
+            "description": "单据状态: DRAFT, IN_PROGRESS, EFFECTIVE, CANCELLED, REJECTED"
+          },
+          {
+            "name": "current_node",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "流程节点过滤",
+              "title": "Current Node"
+            },
+            "description": "流程节点过滤"
+          },
+          {
+            "name": "requested_car_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "拟申请车型过滤",
+              "title": "Requested Car Type"
+            },
+            "description": "拟申请车型过滤"
+          },
+          {
+            "name": "apply_reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "用车事由过滤",
+              "title": "Apply Reason"
+            },
+            "description": "用车事由过滤"
+          },
+          {
+            "name": "vehicle_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "指派车辆过滤",
+              "title": "Vehicle Name"
+            },
+            "description": "指派车辆过滤"
+          },
+          {
+            "name": "driver_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "驾驶员过滤",
+              "title": "Driver Name"
+            },
+            "description": "驾驶员过滤"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "提交或暂存用车申请单",
+        "operationId": "create_vehicle_apply_api_v1_erp_vehicles_applies_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleApplyCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/import": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "批量 JSON 导入钉钉氚云历史用车记录",
+        "operationId": "import_vehicle_applies_json_api_v1_erp_vehicles_applies_import_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleApplyImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/erp/vehicles/applies/import-file": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "上传氚云导出的 CSV 或 XLSX 文件导入历史记录",
+        "operationId": "import_vehicle_applies_file_api_v1_erp_vehicles_applies_import_file_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "skip_duplicates",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "是否按申请单号/标题跳过重复项",
+              "default": true,
+              "title": "Skip Duplicates"
+            },
+            "description": "是否按申请单号/标题跳过重复项"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_vehicle_applies_file_api_v1_erp_vehicles_applies_import_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}": {
+      "get": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "获取用车申请单详情",
+        "operationId": "get_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "修改草稿或退回状态用车申请",
+        "operationId": "update_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleApplyUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/submit": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "提交草稿或重提已驳回申请",
+        "operationId": "submit_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__submit_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/dept-approve": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "节点2：申请部门主管审批（意见+用车等级）",
+        "operationId": "dept_approve_apply_api_v1_erp_vehicles_applies__apply_id__dept_approve_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeptApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/party-approve": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "节点3：党政办-小车审批（汪胜）",
+        "operationId": "party_approve_apply_api_v1_erp_vehicles_applies__apply_id__party_approve_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PartyOfficeApproveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/logistics-dispatch": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "节点4：物保部派车审批（唐波：指派司机/车辆/调配并抄送）",
+        "operationId": "logistics_dispatch_apply_api_v1_erp_vehicles_applies__apply_id__logistics_dispatch_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogisticsDispatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/guard-check": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "节点5：门卫核签登记（外出/返回/无外出/无返回/临时情况）",
+        "operationId": "guard_check_apply_api_v1_erp_vehicles_applies__apply_id__guard_check_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuardCheckRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/special-explain": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "节点6：特殊情况说明（理想-ONE除外，唐波）",
+        "operationId": "special_explain_apply_api_v1_erp_vehicles_applies__apply_id__special_explain_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SpecialExplainRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/erp/vehicles/applies/{apply_id}/cancel": {
+      "post": {
+        "tags": [
+          "ERP 车辆与派车管理"
+        ],
+        "summary": "取消用车申请",
+        "operationId": "cancel_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__cancel_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "apply_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Apply Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_cancel_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__cancel_post"
               }
             }
           }
@@ -22154,6 +24512,1534 @@
         }
       }
     },
+    "/api/v1/mes/work-centers": {
+      "post": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "创建车间工作中心/工位 (ISA-95 Work Center)",
+        "operationId": "create_work_center_api_v1_mes_work_centers_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCenterCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "查询车间工作中心列表",
+        "operationId": "list_work_centers_api_v1_mes_work_centers_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workshop",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "所属车间过滤",
+              "title": "Workshop"
+            },
+            "description": "所属车间过滤"
+          },
+          {
+            "name": "center_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "工作中心类型过滤",
+              "title": "Center Type"
+            },
+            "description": "工作中心类型过滤"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "编码或名称模糊检索",
+              "title": "Keyword"
+            },
+            "description": "编码或名称模糊检索"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "状态过滤",
+              "title": "Status"
+            },
+            "description": "状态过滤"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/work-centers/{wc_id}": {
+      "put": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "修改车间工作中心",
+        "operationId": "update_work_center_api_v1_mes_work_centers__wc_id__put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Wc Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCenterUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "删除车间工作中心 (软删除)",
+        "operationId": "delete_work_center_api_v1_mes_work_centers__wc_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "wc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Wc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/kitting/check/{work_order_id}": {
+      "get": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "工单派工前齐套性硬件级预检 (图纸/外购件/毛坯/工艺)",
+        "operationId": "check_work_order_kitting_api_v1_mes_kitting_check__work_order_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "work_order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Work Order Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/travelers/dispatch": {
+      "post": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "从工单派发电子流转卡 (Traveler 生成并冻结工艺快照)",
+        "operationId": "dispatch_work_order_traveler_api_v1_mes_travelers_dispatch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TravelerCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mes/travelers": {
+      "get": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "分页查询车间电子工单流转卡",
+        "operationId": "list_travelers_api_v1_mes_travelers_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_no",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "非标作业号过滤",
+              "title": "Job No"
+            },
+            "description": "非标作业号过滤"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "流转状态过滤",
+              "title": "Status"
+            },
+            "description": "流转状态过滤"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "卡号/序列号模糊检索",
+              "title": "Keyword"
+            },
+            "description": "卡号/序列号模糊检索"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "页码",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "页码"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "description": "每页条数",
+              "default": 20,
+              "title": "Size"
+            },
+            "description": "每页条数"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/travelers/{traveler_id}": {
+      "get": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "查询单张流转卡全息明细 (含EWI图纸与工序过站状态)",
+        "operationId": "get_traveler_detail_api_v1_mes_travelers__traveler_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "traveler_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Traveler Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/operations/{execution_id}/clock-in": {
+      "post": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "工人工位扫码开工打卡",
+        "operationId": "clock_in_operation_api_v1_mes_operations__execution_id__clock_in_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "execution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Execution Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationClockInRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/operations/{execution_id}/report": {
+      "post": {
+        "tags": [
+          "MES 调度派工与电子流转卡 (Traveler & Kitting)"
+        ],
+        "summary": "工序完工交验报工过站",
+        "operationId": "report_operation_completion_api_v1_mes_operations__execution_id__report_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "execution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Execution Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OperationReportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/stations/{station_id}/context": {
+      "get": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "获取工位当前在制作业上下文与安灯警报",
+        "operationId": "get_station_context_api_v1_mes_stations__station_id__context_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Station Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/stations/ewi/{execution_id}": {
+      "get": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "获取工序 EWI 电子作业指导与伴生 3D/PDF 图纸",
+        "operationId": "get_ewi_detail_api_v1_mes_stations_ewi__execution_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "execution_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Execution Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/andon/trigger": {
+      "post": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "工位现场发起安灯呼叫 (缺料/设备故障/图纸疑问)",
+        "operationId": "trigger_andon_api_v1_mes_andon_trigger_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AndonTriggerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mes/andon/{event_id}/respond": {
+      "post": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "现场安灯接单响应",
+        "operationId": "respond_andon_api_v1_mes_andon__event_id__respond_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AndonRespondRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/andon/{event_id}/resolve": {
+      "post": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "现场安灯排除消警恢复运行",
+        "operationId": "resolve_andon_api_v1_mes_andon__event_id__resolve_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AndonResolveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/andon/{event_id}/close": {
+      "post": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "安灯事件闭环归档",
+        "operationId": "close_andon_api_v1_mes_andon__event_id__close_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Event Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/andon/events": {
+      "get": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "查询车间安灯事件台账看板",
+        "operationId": "list_andon_events_api_v1_mes_andon_events_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "work_center_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "工作中心ID",
+              "title": "Work Center Id"
+            },
+            "description": "工作中心ID"
+          },
+          {
+            "name": "event_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "异常类别",
+              "title": "Event Type"
+            },
+            "description": "异常类别"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "状态",
+              "title": "Status"
+            },
+            "description": "状态"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "紧急等级",
+              "title": "Severity"
+            },
+            "description": "紧急等级"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "单号/标题/描述/上报人",
+              "title": "Keyword"
+            },
+            "description": "单号/标题/描述/上报人"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/andon/check-escalation": {
+      "post": {
+        "tags": [
+          "MES-工位作业终端与安灯协同"
+        ],
+        "summary": "安灯超时升级阶梯巡检",
+        "operationId": "check_andon_escalation_api_v1_mes_andon_check_escalation_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mes/quality/inspect": {
+      "post": {
+        "tags": [
+          "MES-工序质量门禁与装配谱系追溯"
+        ],
+        "summary": "录入工序质量检验与门禁放行判定",
+        "operationId": "create_quality_inspection_api_v1_mes_quality_inspect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QualityInspectionCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mes/quality/inspections": {
+      "get": {
+        "tags": [
+          "MES-工序质量门禁与装配谱系追溯"
+        ],
+        "summary": "查询车间质量检验台账列表",
+        "operationId": "list_quality_inspections_api_v1_mes_quality_inspections_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "traveler_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "流转卡ID",
+              "title": "Traveler Id"
+            },
+            "description": "流转卡ID"
+          },
+          {
+            "name": "operation_execution_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "工步执行ID",
+              "title": "Operation Execution Id"
+            },
+            "description": "工步执行ID"
+          },
+          {
+            "name": "inspection_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "检验类型: FIRST_PIECE, IN_PROCESS, FINAL",
+              "title": "Inspection Type"
+            },
+            "description": "检验类型: FIRST_PIECE, IN_PROCESS, FINAL"
+          },
+          {
+            "name": "check_result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "结论: PASS, FAIL, CONCESSION",
+              "title": "Check Result"
+            },
+            "description": "结论: PASS, FAIL, CONCESSION"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/genealogy/assemble": {
+      "post": {
+        "tags": [
+          "MES-工序质量门禁与装配谱系追溯"
+        ],
+        "summary": "整机装配扫码上件录入 (防重装防混料)",
+        "operationId": "record_component_assembly_api_v1_mes_genealogy_assemble_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AsBuiltAssembleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/mes/genealogy/{traveler_id}": {
+      "get": {
+        "tags": [
+          "MES-工序质量门禁与装配谱系追溯"
+        ],
+        "summary": "查询流转卡当前实际装配零部件谱系清单",
+        "operationId": "get_traveler_genealogy_api_v1_mes_genealogy__traveler_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "traveler_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Traveler Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/genealogy/trace/query": {
+      "get": {
+        "tags": [
+          "MES-工序质量门禁与装配谱系追溯"
+        ],
+        "summary": "全息正反向质量履历追溯 (按机台SN/流转卡/零件SN/批次号)",
+        "operationId": "trace_product_history_api_v1_mes_genealogy_trace_query_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "query_code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "description": "成台序列号/流转卡号/工单号/零件序列号/批次号",
+              "title": "Query Code"
+            },
+            "description": "成台序列号/流转卡号/工单号/零件序列号/批次号"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/analytics/oee": {
+      "get": {
+        "tags": [
+          "MES-车间运营驾驶舱与OEE分析"
+        ],
+        "summary": "获取车间及各工位 OEE 综合设备稼动率",
+        "description": "计算并获取车间整体及各工位的 OEE 三要素 (时间可用率 * 性能表现率 * 质量合格率)",
+        "operationId": "get_oee_metrics_api_v1_mes_analytics_oee_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "work_center_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "工作中心ID (可选)",
+              "title": "Work Center Id"
+            },
+            "description": "工作中心ID (可选)"
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "description": "统计时间跨度 (天)",
+              "default": 7,
+              "title": "Days"
+            },
+            "description": "统计时间跨度 (天)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/analytics/downtime-pareto": {
+      "get": {
+        "tags": [
+          "MES-车间运营驾驶舱与OEE分析"
+        ],
+        "summary": "获取机台停机根因帕累托 80/20 分析",
+        "description": "基于安灯异常停机数据，按故障类型聚合分析停机分钟数并生成帕累托 80/20 累计分布",
+        "operationId": "get_downtime_pareto_api_v1_mes_analytics_downtime_pareto_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 365,
+              "minimum": 1,
+              "description": "统计时间跨度 (天)",
+              "default": 30,
+              "title": "Days"
+            },
+            "description": "统计时间跨度 (天)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/mes/analytics/cockpit": {
+      "get": {
+        "tags": [
+          "MES-车间运营驾驶舱与OEE分析"
+        ],
+        "summary": "获取车间数字化运营驾驶舱全息大屏数据",
+        "description": "聚合输出车间核心 KPI、实时 OEE、停机帕累托、产出趋势、班组工时排行榜与非标作业号在制监控",
+        "operationId": "get_cockpit_summary_api_v1_mes_analytics_cockpit_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/": {
       "get": {
         "summary": "Root",
@@ -22190,6 +26076,239 @@
           "reply_comment"
         ],
         "title": "AdoptOpinionRequest"
+      },
+      "AgreementConvertToOrderRequest": {
+        "properties": {
+          "order_type": {
+            "type": "string",
+            "title": "Order Type",
+            "description": "订单类型: T(非标整机), P(非标配件)",
+            "default": "T"
+          },
+          "promise_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promise Date",
+            "description": "整体承诺交期"
+          },
+          "salesperson_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salesperson Name",
+            "description": "销售员姓名"
+          }
+        },
+        "type": "object",
+        "title": "AgreementConvertToOrderRequest"
+      },
+      "AndonResolveRequest": {
+        "properties": {
+          "solution": {
+            "type": "string",
+            "minLength": 2,
+            "title": "Solution",
+            "description": "根本原因分析与纠正处置措施"
+          },
+          "downtime_minutes": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Downtime Minutes",
+            "description": "累计影响工位停机时长 (分钟)",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "solution"
+        ],
+        "title": "AndonResolveRequest",
+        "description": "异常排除恢复消警请求"
+      },
+      "AndonRespondRequest": {
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "响应签到排查备注"
+          }
+        },
+        "type": "object",
+        "title": "AndonRespondRequest",
+        "description": "责任人现场接单响应请求"
+      },
+      "AndonTriggerRequest": {
+        "properties": {
+          "work_center_id": {
+            "type": "integer",
+            "title": "Work Center Id",
+            "description": "呼叫发生的工位/工作中心ID"
+          },
+          "traveler_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Traveler Id",
+            "description": "当前在制流转卡ID (可空)"
+          },
+          "operation_execution_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Execution Id",
+            "description": "当前工序执行记录ID (可空)"
+          },
+          "event_type": {
+            "type": "string",
+            "title": "Event Type",
+            "description": "异常类别: MATERIAL, EQUIPMENT, QUALITY, TECHNICAL, SAFETY",
+            "default": "EQUIPMENT"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity",
+            "description": "严重程度: NORMAL, URGENT, CRITICAL",
+            "default": "URGENT"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Title",
+            "description": "异常简要标题"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "详细故障/缺料/图纸疑问描述"
+          }
+        },
+        "type": "object",
+        "required": [
+          "work_center_id",
+          "title"
+        ],
+        "title": "AndonTriggerRequest",
+        "description": "车间工位发起安灯异常呼叫请求"
+      },
+      "AsBuiltAssembleRequest": {
+        "properties": {
+          "traveler_id": {
+            "type": "integer",
+            "title": "Traveler Id",
+            "description": "装配流转卡ID"
+          },
+          "operation_execution_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Execution Id",
+            "description": "装配工步执行ID"
+          },
+          "component_code": {
+            "type": "string",
+            "title": "Component Code",
+            "description": "零部件物料编码"
+          },
+          "lot_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lot No",
+            "description": "投入原材料/外购批次号"
+          },
+          "component_serial_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Component Serial No",
+            "description": "关键件唯一序列号SN (如高压电机SN、阀体SN)"
+          },
+          "assembled_qty": {
+            "type": "number",
+            "minimum": 0.01,
+            "title": "Assembled Qty",
+            "description": "装配消耗数量",
+            "default": 1.0
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "装配特征记录 (如预紧力矩、润滑油脂批号)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "traveler_id",
+          "component_code"
+        ],
+        "title": "AsBuiltAssembleRequest",
+        "description": "整机装配扫码上件录入请求"
       },
       "AttachmentItem": {
         "properties": {
@@ -23528,6 +27647,31 @@
         ],
         "title": "Body_batch_delete_operations_api_v1_logs_operations_batch_delete_post"
       },
+      "Body_cancel_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__cancel_post": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "default": "取消用车"
+          }
+        },
+        "type": "object",
+        "title": "Body_cancel_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__cancel_post"
+      },
+      "Body_import_vehicle_applies_file_api_v1_erp_vehicles_applies_import_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_vehicle_applies_file_api_v1_erp_vehicles_applies_import_file_post"
+      },
       "Body_reset_user_password_api_v1_users__user_id__reset_password_post": {
         "properties": {
           "new_password": {
@@ -23604,6 +27748,20 @@
           "file"
         ],
         "title": "Body_upload_order_attachment_api_v1_erp_orders_upload_attachment_post"
+      },
+      "Body_upload_proposal_attachment_api_v1_erp_proposals_upload_attachment_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_proposal_attachment_api_v1_erp_proposals_upload_attachment_post"
       },
       "Body_upload_tech_notice_attachment_api_v1_plm_tech_notices_upload_attachment_post": {
         "properties": {
@@ -25463,6 +29621,32 @@
         },
         "type": "object",
         "title": "DatasetUpdate"
+      },
+      "DeptApproveRequest": {
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "description": "True 同意流转, False 退回/驳回",
+            "default": true
+          },
+          "dept_opinion": {
+            "type": "string",
+            "title": "Dept Opinion",
+            "description": "用车部门意见"
+          },
+          "urgency_level": {
+            "type": "string",
+            "title": "Urgency Level",
+            "description": "用车等级: 常规用车（预约固定，按时发车）/ 紧急用车（及时响应，优先安排）/ 弹性用车（可拼可改，灵活调配）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dept_opinion",
+          "urgency_level"
+        ],
+        "title": "DeptApproveRequest"
       },
       "DictionaryDataCreate": {
         "properties": {
@@ -28892,6 +33076,86 @@
         ],
         "title": "GenerateWorkOrdersRequest"
       },
+      "GuardCheckRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "动作: OUT(登记外出) / RETURN(登记返回并核签) / NO_OUT(无外出记录) / NO_RETURN(无返回记录) / TEMP_CANCEL(当日未按计划出行) / COMPLETE(核签完成)",
+            "default": "RECORD"
+          },
+          "actual_out_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Out Time",
+            "description": "车辆外出时间"
+          },
+          "no_out_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Out Record",
+            "description": "无外出记录 (如 当日未从公司出发)"
+          },
+          "actual_return_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Return Time",
+            "description": "车辆返回时间"
+          },
+          "no_return_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Return Record",
+            "description": "无返回记录 (如 当日未返回公司)"
+          },
+          "temp_situation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Situation",
+            "description": "临时情况 (如 当日未按计划出行)"
+          },
+          "finalize": {
+            "type": "boolean",
+            "title": "Finalize",
+            "description": "是否立即完成门卫核签流转",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "GuardCheckRequest"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -29081,6 +33345,137 @@
           "password"
         ],
         "title": "LoginRequest"
+      },
+      "LogisticsDispatchRequest": {
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "description": "True 同意并派车, False 退回/驳回",
+            "default": true
+          },
+          "logistics_opinion": {
+            "type": "string",
+            "title": "Logistics Opinion",
+            "description": "物保部意见"
+          },
+          "driver_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Id",
+            "description": "指派驾驶员ID"
+          },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name",
+            "description": "指派驾驶员姓名 (同意时必填)"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id",
+            "description": "指派车辆ID"
+          },
+          "vehicle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Name",
+            "description": "指派车辆名称 (同意时必填，6选1)"
+          },
+          "dispatch_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatch Mode",
+            "description": "车辆调配: 单独用车 / 合并用车 (同意时必填)"
+          },
+          "passenger_count": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passenger Count",
+            "description": "物保部可微调: 用车人数"
+          },
+          "companions": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companions",
+            "description": "物保部可微调: 随车人员"
+          },
+          "planned_start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Start Time",
+            "description": "物保部可微调: 计划用车时间"
+          },
+          "planned_return_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Return Time",
+            "description": "物保部可微调: 计划返回时间"
+          }
+        },
+        "type": "object",
+        "required": [
+          "logistics_opinion"
+        ],
+        "title": "LogisticsDispatchRequest"
       },
       "MaterialCodeValidateRequest": {
         "properties": {
@@ -30348,6 +34743,60 @@
         ],
         "title": "MrpSubConvertToOrderRequest"
       },
+      "OperationClockInRequest": {
+        "properties": {
+          "operator_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Id",
+            "description": "操作工人ID"
+          },
+          "operator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator Name",
+            "description": "操作工人姓名"
+          },
+          "work_center_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Center Id",
+            "description": "工作中心ID"
+          },
+          "equipment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipment Id",
+            "description": "加工设备ID"
+          }
+        },
+        "type": "object",
+        "title": "OperationClockInRequest"
+      },
       "OperationCreate": {
         "properties": {
           "op_code": {
@@ -30436,6 +34885,67 @@
           "op_name"
         ],
         "title": "OperationCreate"
+      },
+      "OperationReportRequest": {
+        "properties": {
+          "good_qty": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Good Qty",
+            "description": "合格完工数量"
+          },
+          "defect_qty": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Defect Qty",
+            "description": "次品报废数量",
+            "default": 0.0
+          },
+          "actual_runtime_mins": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Runtime Mins",
+            "description": "实际加工工时分钟(若不填则按打卡自动计算)"
+          },
+          "setup_time_mins": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Setup Time Mins",
+            "description": "准备调试工时分钟",
+            "default": 0.0
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "报工说明"
+          }
+        },
+        "type": "object",
+        "required": [
+          "good_qty"
+        ],
+        "title": "OperationReportRequest"
       },
       "OperationUpdate": {
         "properties": {
@@ -31023,6 +35533,26 @@
           "item_name"
         ],
         "title": "PackingItem"
+      },
+      "PartyOfficeApproveRequest": {
+        "properties": {
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "description": "True 同意流转至物保部, False 退回/驳回",
+            "default": true
+          },
+          "party_office_opinion": {
+            "type": "string",
+            "title": "Party Office Opinion",
+            "description": "党政办意见 (小车专属)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "party_office_opinion"
+        ],
+        "title": "PartyOfficeApproveRequest"
       },
       "PermissionTreeNode": {
         "properties": {
@@ -32062,6 +36592,83 @@
         "type": "object",
         "title": "ProjectUpdate"
       },
+      "ProposalReviewCreate": {
+        "properties": {
+          "dept_name": {
+            "type": "string",
+            "title": "Dept Name",
+            "description": "评审部门 (技术部/生产部/物保部/质保部/销售部)"
+          },
+          "review_result": {
+            "type": "string",
+            "title": "Review Result",
+            "description": "结论: APPROVED, REJECTED, REVISE",
+            "default": "APPROVED"
+          },
+          "feasibility_score": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Feasibility Score",
+            "description": "综合可行性评分 (0-100)",
+            "default": 90
+          },
+          "delivery_assessment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Assessment",
+            "description": "交期可行性评估",
+            "default": "FEASIBLE"
+          },
+          "tech_risks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tech Risks",
+            "description": "技术工艺难点与风险"
+          },
+          "cost_risks": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Risks",
+            "description": "采购成本难点与风险"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment",
+            "description": "综合评审意见"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dept_name"
+        ],
+        "title": "ProposalReviewCreate"
+      },
       "PurchaseInvoiceCreate": {
         "properties": {
           "invoice_no": {
@@ -32648,6 +37255,553 @@
           "need_date"
         ],
         "title": "PurchaseReqLineCreate"
+      },
+      "QualityInspectionCreateRequest": {
+        "properties": {
+          "traveler_id": {
+            "type": "integer",
+            "title": "Traveler Id",
+            "description": "流转卡ID"
+          },
+          "operation_execution_id": {
+            "type": "integer",
+            "title": "Operation Execution Id",
+            "description": "工步执行记录ID"
+          },
+          "inspection_type": {
+            "type": "string",
+            "title": "Inspection Type",
+            "description": "检验类型: FIRST_PIECE首检, IN_PROCESS过程巡检, FINAL终检门禁",
+            "default": "FINAL"
+          },
+          "check_result": {
+            "type": "string",
+            "title": "Check Result",
+            "description": "检验结论: PASS合格, FAIL不合格, CONCESSION特采让步",
+            "default": "PASS"
+          },
+          "measured_data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measured Data",
+            "description": "关键受压尺寸实测公差键值对 (如外径、粗糙度、同轴度)"
+          },
+          "sample_qty": {
+            "type": "number",
+            "minimum": 0.1,
+            "title": "Sample Qty",
+            "description": "抽样数量",
+            "default": 1.0
+          },
+          "good_qty": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Good Qty",
+            "description": "合格数量",
+            "default": 1.0
+          },
+          "defect_qty": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Defect Qty",
+            "description": "不良品数量",
+            "default": 0.0
+          },
+          "defect_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Defect Reason",
+            "description": "不良根因说明"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disposition",
+            "description": "处置结论 (返工/报废/让步放行)"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "检验补充备忘"
+          }
+        },
+        "type": "object",
+        "required": [
+          "traveler_id",
+          "operation_execution_id"
+        ],
+        "title": "QualityInspectionCreateRequest",
+        "description": "录入工序质量门禁检验结果请求"
+      },
+      "QuotationCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "报价单主题"
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id",
+            "description": "关联方案ID"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id",
+            "description": "客户ID"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name",
+            "description": "客户名称"
+          },
+          "salesperson_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salesperson Name",
+            "description": "销售负责人"
+          },
+          "validity_days": {
+            "type": "integer",
+            "title": "Validity Days",
+            "description": "报价有效期(天)",
+            "default": 30
+          },
+          "delivery_cycle_days": {
+            "type": "integer",
+            "title": "Delivery Cycle Days",
+            "description": "承诺交付周期(天)",
+            "default": 45
+          },
+          "material_cost": {
+            "type": "number",
+            "title": "Material Cost",
+            "description": "材料及外购件成本",
+            "default": 0.0
+          },
+          "manufacturing_cost": {
+            "type": "number",
+            "title": "Manufacturing Cost",
+            "description": "机加制造费用",
+            "default": 0.0
+          },
+          "outsource_cost": {
+            "type": "number",
+            "title": "Outsource Cost",
+            "description": "工序外协费用",
+            "default": 0.0
+          },
+          "assembly_test_cost": {
+            "type": "number",
+            "title": "Assembly Test Cost",
+            "description": "装配调试试验费",
+            "default": 0.0
+          },
+          "dev_design_cost": {
+            "type": "number",
+            "title": "Dev Design Cost",
+            "description": "研发设计费",
+            "default": 0.0
+          },
+          "shipping_cost": {
+            "type": "number",
+            "title": "Shipping Cost",
+            "description": "包装运输费",
+            "default": 0.0
+          },
+          "profit_rate": {
+            "type": "number",
+            "title": "Profit Rate",
+            "description": "目标毛利率",
+            "default": 0.25
+          },
+          "tax_rate": {
+            "type": "number",
+            "title": "Tax Rate",
+            "description": "增值税税率",
+            "default": 0.13
+          },
+          "discount_amount": {
+            "type": "number",
+            "title": "Discount Amount",
+            "description": "优惠折扣金额",
+            "default": 0.0
+          },
+          "total_quote_price": {
+            "type": "number",
+            "title": "Total Quote Price",
+            "description": "最终含税总报价",
+            "default": 0.0
+          },
+          "payment_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Terms",
+            "description": "付款约定条款"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items",
+            "description": "报价明细清单"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments",
+            "description": "报价附件"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "备注说明"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "customer_name"
+        ],
+        "title": "QuotationCreate"
+      },
+      "QuotationFeedbackRequest": {
+        "properties": {
+          "is_accepted": {
+            "type": "boolean",
+            "title": "Is Accepted",
+            "description": "客户是否满意接受: True满意通过, False驳回/调价"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback",
+            "description": "客户反馈与谈判意见"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_accepted"
+        ],
+        "title": "QuotationFeedbackRequest"
+      },
+      "QuotationUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "salesperson_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Salesperson Name"
+          },
+          "validity_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validity Days"
+          },
+          "delivery_cycle_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Cycle Days"
+          },
+          "material_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Material Cost"
+          },
+          "manufacturing_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manufacturing Cost"
+          },
+          "outsource_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outsource Cost"
+          },
+          "assembly_test_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assembly Test Cost"
+          },
+          "dev_design_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dev Design Cost"
+          },
+          "shipping_cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipping Cost"
+          },
+          "profit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Rate"
+          },
+          "tax_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Rate"
+          },
+          "discount_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Amount"
+          },
+          "total_quote_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Quote Price"
+          },
+          "payment_terms": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Terms"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "QuotationUpdate"
       },
       "RoleAuthorizeRequest": {
         "properties": {
@@ -34792,6 +39946,425 @@
         "type": "object",
         "title": "ShippingUpdate"
       },
+      "SolutionProposalCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "方案主题/项目名称"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id",
+            "description": "客户ID"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name",
+            "description": "客户名称"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Days",
+            "description": "预估交期(天)",
+            "default": 45
+          },
+          "budget_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Amount",
+            "description": "客户预算(元)",
+            "default": 0.0
+          },
+          "target_device_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Device Type",
+            "description": "目标装备类别"
+          },
+          "pressure_rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressure Rating",
+            "description": "额定压力(如 140MPa)"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium",
+            "description": "测试介质"
+          },
+          "flow_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow Rate",
+            "description": "流量规格"
+          },
+          "temperature_range": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Range",
+            "description": "工作温度"
+          },
+          "drive_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drive Mode",
+            "description": "驱动方式"
+          },
+          "control_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control System",
+            "description": "控制系统"
+          },
+          "explosion_proof": {
+            "type": "boolean",
+            "title": "Explosion Proof",
+            "description": "是否防爆",
+            "default": false
+          },
+          "technical_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical Summary",
+            "description": "方案概述与技术路线"
+          },
+          "configurations": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configurations",
+            "description": "拟选核心配置清单"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments",
+            "description": "方案附件列表"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "备注说明"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "customer_name"
+        ],
+        "title": "SolutionProposalCreate"
+      },
+      "SolutionProposalUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "lead_time_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lead Time Days"
+          },
+          "budget_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Amount"
+          },
+          "target_device_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Device Type"
+          },
+          "pressure_rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pressure Rating"
+          },
+          "medium": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Medium"
+          },
+          "flow_rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow Rate"
+          },
+          "temperature_range": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature Range"
+          },
+          "drive_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drive Mode"
+          },
+          "control_system": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Control System"
+          },
+          "explosion_proof": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explosion Proof"
+          },
+          "technical_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical Summary"
+          },
+          "configurations": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configurations"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "SolutionProposalUpdate"
+      },
+      "SpecialExplainRequest": {
+        "properties": {
+          "special_explanation": {
+            "type": "string",
+            "title": "Special Explanation",
+            "description": "特殊情况说明（理想-ONE除外）"
+          }
+        },
+        "type": "object",
+        "required": [
+          "special_explanation"
+        ],
+        "title": "SpecialExplainRequest"
+      },
       "StandardCodeFormatRequest": {
         "properties": {
           "standard_no": {
@@ -36791,6 +42364,182 @@
         "type": "object",
         "title": "TechNoticeUpdate"
       },
+      "TechnicalAgreementSignRequest": {
+        "properties": {
+          "sign_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sign Date",
+            "description": "签署日期"
+          },
+          "effective_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Date",
+            "description": "生效日期"
+          },
+          "our_signatory": {
+            "type": "string",
+            "title": "Our Signatory",
+            "description": "我方签署代表"
+          },
+          "customer_signatory": {
+            "type": "string",
+            "title": "Customer Signatory",
+            "description": "客户签署代表"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments",
+            "description": "盖章文本扫描件附件"
+          }
+        },
+        "type": "object",
+        "required": [
+          "our_signatory",
+          "customer_signatory"
+        ],
+        "title": "TechnicalAgreementSignRequest"
+      },
+      "TechnicalAgreementUpdate": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "technical_params": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Technical Params"
+          },
+          "acceptance_criteria": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance Criteria"
+          },
+          "scope_of_supply": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scope Of Supply"
+          },
+          "doc_deliverables": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doc Deliverables"
+          },
+          "warranty_period_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warranty Period Months"
+          },
+          "service_commitment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Commitment"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "attachments": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments"
+          }
+        },
+        "type": "object",
+        "title": "TechnicalAgreementUpdate"
+      },
       "Token": {
         "properties": {
           "access_token": {
@@ -36818,6 +42567,50 @@
           "access_token"
         ],
         "title": "Token"
+      },
+      "TravelerCreateRequest": {
+        "properties": {
+          "work_order_id": {
+            "type": "integer",
+            "title": "Work Order Id",
+            "description": "关联生产工单ID"
+          },
+          "serial_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial No",
+            "description": "自定义单件序列号(不填则系统自动按规范派生)"
+          },
+          "force_release": {
+            "type": "boolean",
+            "title": "Force Release",
+            "description": "是否在缺料预警下强制放行(需主管权限)",
+            "default": false
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "派工批注"
+          }
+        },
+        "type": "object",
+        "required": [
+          "work_order_id"
+        ],
+        "title": "TravelerCreateRequest"
       },
       "UserCreate": {
         "properties": {
@@ -37802,6 +43595,1002 @@
         "type": "object",
         "title": "VariantOptionUpdate"
       },
+      "VehicleApplyCreate": {
+        "properties": {
+          "applicant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applicant Id",
+            "description": "用车人ID (留空则默认为当前登录人)"
+          },
+          "applicant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applicant Name",
+            "description": "用车人姓名"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id",
+            "description": "用车部门ID"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name",
+            "description": "用车部门名称"
+          },
+          "passenger_count": {
+            "type": "string",
+            "title": "Passenger Count",
+            "description": "用车人数: 1人/2人/3人/4人/5人/5人以上/仅驾驶员",
+            "default": "1人"
+          },
+          "companions": {
+            "items": {},
+            "type": "array",
+            "title": "Companions",
+            "description": "随车人员名单"
+          },
+          "apply_reason": {
+            "type": "string",
+            "title": "Apply Reason",
+            "description": "用车事由: 行政公差/采购外协/会议学习/人员接送/维修调试/产品配送/其它"
+          },
+          "other_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Reason",
+            "description": "其它事由说明"
+          },
+          "trip_type": {
+            "type": "string",
+            "title": "Trip Type",
+            "description": "行程类型: 单程 / 往返",
+            "default": "往返"
+          },
+          "requested_car_type": {
+            "type": "string",
+            "title": "Requested Car Type",
+            "description": "拟申请车型: 小车 / 微货 / 货车(5吨) / 货车(10吨)"
+          },
+          "planned_start_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Planned Start Time",
+            "description": "计划用车时间"
+          },
+          "planned_return_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Return Time",
+            "description": "计划返回时间 (单程可留空)"
+          },
+          "destination_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Region",
+            "description": "目的地 (省-市-县/区)"
+          },
+          "detailed_address": {
+            "type": "string",
+            "title": "Detailed Address",
+            "description": "详细地址"
+          },
+          "job_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job No",
+            "description": "关联非标作业号 (选填)"
+          },
+          "related_doc_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Doc No",
+            "description": "关联发货单或外协单号 (选填)"
+          },
+          "urgency_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency Level",
+            "description": "用车等级 (可在发起或主管节点选择)"
+          },
+          "save_as_draft": {
+            "type": "boolean",
+            "title": "Save As Draft",
+            "description": "是否存为草稿 (False 则立即提交至申请部门主管)",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "apply_reason",
+          "requested_car_type",
+          "planned_start_time",
+          "detailed_address"
+        ],
+        "title": "VehicleApplyCreate"
+      },
+      "VehicleApplyImportItem": {
+        "properties": {
+          "apply_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply No"
+          },
+          "data_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Title"
+          },
+          "applicant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applicant Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          },
+          "passenger_count": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passenger Count",
+            "default": "1人"
+          },
+          "companions": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companions"
+          },
+          "apply_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply Reason",
+            "default": "行政公差"
+          },
+          "other_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Reason"
+          },
+          "trip_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Type",
+            "default": "往返"
+          },
+          "requested_car_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Car Type"
+          },
+          "planned_start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Start Time"
+          },
+          "planned_return_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Return Time"
+          },
+          "destination_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Region"
+          },
+          "detailed_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detailed Address"
+          },
+          "dept_opinion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dept Opinion"
+          },
+          "urgency_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency Level"
+          },
+          "party_office_opinion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Party Office Opinion"
+          },
+          "logistics_opinion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logistics Opinion"
+          },
+          "driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Driver Name"
+          },
+          "vehicle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Name"
+          },
+          "dispatch_mode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dispatch Mode",
+            "default": "单独用车"
+          },
+          "actual_out_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Out Time"
+          },
+          "no_out_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Out Record"
+          },
+          "actual_return_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual Return Time"
+          },
+          "no_return_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Return Record"
+          },
+          "temp_situation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp Situation"
+          },
+          "special_explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Special Explanation"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "default": "已生效"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "title": "VehicleApplyImportItem"
+      },
+      "VehicleApplyImportRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleApplyImportItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "skip_duplicates": {
+            "type": "boolean",
+            "title": "Skip Duplicates",
+            "description": "按申请单号/标题去重跳过",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "VehicleApplyImportRequest"
+      },
+      "VehicleApplyUpdate": {
+        "properties": {
+          "applicant_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applicant Id"
+          },
+          "applicant_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applicant Name"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Id"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          },
+          "passenger_count": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passenger Count"
+          },
+          "companions": {
+            "anyOf": [
+              {
+                "items": {},
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Companions"
+          },
+          "apply_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apply Reason"
+          },
+          "other_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Other Reason"
+          },
+          "trip_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trip Type"
+          },
+          "requested_car_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Car Type"
+          },
+          "planned_start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Start Time"
+          },
+          "planned_return_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Return Time"
+          },
+          "destination_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Region"
+          },
+          "detailed_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detailed Address"
+          },
+          "job_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job No"
+          },
+          "related_doc_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Related Doc No"
+          },
+          "urgency_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Urgency Level"
+          }
+        },
+        "type": "object",
+        "title": "VehicleApplyUpdate"
+      },
+      "VehicleCreate": {
+        "properties": {
+          "vehicle_code": {
+            "type": "string",
+            "title": "Vehicle Code",
+            "description": "车辆编码 (如 VEH-TRUCK-01)"
+          },
+          "vehicle_name": {
+            "type": "string",
+            "title": "Vehicle Name",
+            "description": "车辆名称 (如 货车(5吨)、比亚迪-秦)"
+          },
+          "plate_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate No",
+            "description": "车牌号码 (预留可随时补充)"
+          },
+          "vehicle_category": {
+            "type": "string",
+            "title": "Vehicle Category",
+            "description": "车辆大类: TRUCK(货车) / CAR(小车)",
+            "default": "CAR"
+          },
+          "vehicle_type_label": {
+            "type": "string",
+            "title": "Vehicle Type Label",
+            "description": "拟申请车型分类: 小车 / 微货 / 货车(5吨) / 货车(10吨)",
+            "default": "小车"
+          },
+          "capacity_spec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Spec",
+            "description": "核定载重/座位数"
+          },
+          "default_driver_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Driver Id",
+            "description": "默认驾驶员ID"
+          },
+          "default_driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Driver Name",
+            "description": "默认驾驶员姓名"
+          },
+          "exempt_guard_explain": {
+            "type": "boolean",
+            "title": "Exempt Guard Explain",
+            "description": "是否免填未归特殊说明 (理想-ONE 为 True)",
+            "default": false
+          },
+          "insurance_expire_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Expire Date",
+            "description": "保险到期日"
+          },
+          "inspection_expire_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Expire Date",
+            "description": "年检到期日"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "备注"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vehicle_code",
+          "vehicle_name"
+        ],
+        "title": "VehicleCreate"
+      },
+      "VehicleUpdate": {
+        "properties": {
+          "vehicle_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Name"
+          },
+          "plate_no": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate No"
+          },
+          "vehicle_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Category"
+          },
+          "vehicle_type_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Type Label"
+          },
+          "capacity_spec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Spec"
+          },
+          "default_driver_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Driver Id"
+          },
+          "default_driver_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Driver Name"
+          },
+          "current_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Status"
+          },
+          "exempt_guard_explain": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exempt Guard Explain"
+          },
+          "insurance_expire_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Expire Date"
+          },
+          "inspection_expire_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspection Expire Date"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "VehicleUpdate"
+      },
       "WarehouseCreate": {
         "properties": {
           "warehouse_code": {
@@ -38092,6 +44881,251 @@
         },
         "type": "object",
         "title": "WidgetMappingUpdate"
+      },
+      "WorkCenterCreate": {
+        "properties": {
+          "center_code": {
+            "type": "string",
+            "title": "Center Code",
+            "description": "工作中心/工位编码，如 WC-MACH-01"
+          },
+          "center_name": {
+            "type": "string",
+            "title": "Center Name",
+            "description": "工作中心名称"
+          },
+          "workshop": {
+            "type": "string",
+            "title": "Workshop",
+            "description": "所属车间",
+            "default": "机加车间"
+          },
+          "work_center_type": {
+            "type": "string",
+            "title": "Work Center Type",
+            "description": "类型: MACHINING, ASSEMBLY, WELDING, ELECTRICAL, TESTING",
+            "default": "MACHINING"
+          },
+          "capacity_hours_per_day": {
+            "type": "number",
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Capacity Hours Per Day",
+            "description": "额定单日产能工时",
+            "default": 16.0
+          },
+          "default_operator_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Operator Id",
+            "description": "责任工位长用户ID"
+          },
+          "default_operator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Operator Name",
+            "description": "责任工位长姓名"
+          },
+          "bound_equipment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound Equipment Ids",
+            "description": "绑定设备ID清单"
+          },
+          "location_desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Desc",
+            "description": "车间物理位置描述"
+          },
+          "sort_code": {
+            "type": "integer",
+            "title": "Sort Code",
+            "description": "排序码",
+            "default": 10
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status",
+            "description": "状态: 1有效 0停用",
+            "default": 1
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "说明"
+          }
+        },
+        "type": "object",
+        "required": [
+          "center_code",
+          "center_name"
+        ],
+        "title": "WorkCenterCreate"
+      },
+      "WorkCenterUpdate": {
+        "properties": {
+          "center_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Center Name"
+          },
+          "workshop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workshop"
+          },
+          "work_center_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Center Type"
+          },
+          "capacity_hours_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Hours Per Day"
+          },
+          "default_operator_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Operator Id"
+          },
+          "default_operator_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Operator Name"
+          },
+          "bound_equipment_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bound Equipment Ids"
+          },
+          "location_desc": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Desc"
+          },
+          "sort_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sort Code"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "WorkCenterUpdate"
       },
       "WorkOrderCreate": {
         "properties": {

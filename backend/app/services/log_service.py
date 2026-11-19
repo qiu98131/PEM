@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -6,9 +7,79 @@ from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.models.log import LoginLog, OperationLog
+from app.models.user import User
 
 
 class LogService:
+    @staticmethod
+    def _cleanup_and_backfill_auth_logs(db: Session):
+        """
+        清理历史误记的匿名操作日志，并将历史实名钉钉免登记录归档至 LoginLog 登录日志表（软删除原误记项）
+        """
+        try:
+            # 1. 查找历史误记在 OperationLog 中的实名钉钉登录记录，幂等回填到 LoginLog
+            real_dd_logs = db.query(OperationLog).filter(
+                OperationLog.request_url == "/api/v1/auth/dingtalk-login",
+                OperationLog.operator_id.isnot(None),
+                OperationLog.operator_name != "匿名用户",
+                OperationLog.is_deleted == False
+            ).all()
+
+            if real_dd_logs:
+                user_ids = {item.operator_id for item in real_dd_logs if item.operator_id}
+                users_map = {
+                    u.id: u for u in db.query(User).filter(User.id.in_(user_ids)).all()
+                } if user_ids else {}
+
+                for item in real_dd_logs:
+                    u = users_map.get(item.operator_id)
+                    username = u.username if u else str(item.operator_id)
+                    real_name = u.name if u else item.operator_name
+                    target_time = item.oper_time or item.created_at or datetime.now()
+
+                    exists = db.query(LoginLog).filter(
+                        LoginLog.username == username,
+                        LoginLog.login_time == target_time,
+                        LoginLog.is_deleted == False
+                    ).first()
+                    if not exists:
+                        login_type = "DINGTALK_JSAPI"
+                        if item.oper_param:
+                            try:
+                                param_obj = json.loads(item.oper_param)
+                                if param_obj.get("auth_type") == "oauth":
+                                    login_type = "DINGTALK_QR"
+                            except Exception:
+                                pass
+
+                        login_entry = LoginLog(
+                            username=username,
+                            user_name=real_name,
+                            login_type=login_type,
+                            ip_address=item.oper_ip or "127.0.0.1",
+                            login_location=item.oper_location or "局域网内网",
+                            browser="钉钉客户端 (DingTalk)" if login_type == "DINGTALK_JSAPI" else "Web Browser",
+                            os="Windows",
+                            status=item.status,
+                            msg="钉钉端内实名免登成功" if login_type == "DINGTALK_JSAPI" else "钉钉扫码安全登录成功",
+                            login_time=target_time
+                        )
+                        db.add(login_entry)
+                    item.is_deleted = True
+
+            # 2. 软删除 OperationLog 中历史遗留的“匿名用户”记录与登录端点重复记录
+            anon_or_auth_count = db.query(OperationLog).filter(
+                OperationLog.is_deleted == False,
+                (OperationLog.operator_name == "匿名用户") |
+                (OperationLog.request_url.in_(["/api/v1/auth/login", "/api/v1/auth/dingtalk-login"]))
+            ).update({OperationLog.is_deleted: True}, synchronize_session=False)
+
+            if real_dd_logs or anon_or_auth_count:
+                db.commit()
+        except Exception as e:
+            db.rollback()
+            print(f"[LogService] 归档与清理匿名日志异常: {e}")
+
     # ==================== 1. 操作日志服务 ====================
     @staticmethod
     def record_operation_log_sync(
@@ -27,7 +98,9 @@ class LogService:
         error_msg: Optional[str] = None,
         cost_time: int = 0
     ):
-        """独立事务同步/异步记录操作日志（防止主业务事务回滚影响日志入库）"""
+        """独立事务同步/异步记录操作日志（防止主业务事务回滚影响日志入库，禁止记录匿名用户）"""
+        if not operator_name or operator_name == "匿名用户":
+            return
         db = SessionLocal()
         try:
             log_item = OperationLog(
@@ -70,7 +143,11 @@ class LogService:
         end_time: Optional[datetime] = None
     ) -> Dict[str, Any]:
         """多维分页查询业务操作日志"""
-        query = db.query(OperationLog).filter(OperationLog.is_deleted == False)
+        LogService._cleanup_and_backfill_auth_logs(db)
+        query = db.query(OperationLog).filter(
+            OperationLog.is_deleted == False,
+            OperationLog.operator_name != "匿名用户"
+        )
 
         if module:
             query = query.filter(OperationLog.module == module.strip())
@@ -177,6 +254,7 @@ class LogService:
         end_time: Optional[datetime] = None
     ) -> Dict[str, Any]:
         """分页查询登录与安全审计日志"""
+        LogService._cleanup_and_backfill_auth_logs(db)
         query = db.query(LoginLog).filter(LoginLog.is_deleted == False)
 
         if username:
@@ -226,6 +304,7 @@ class LogService:
     @staticmethod
     def get_log_stats(db: Session) -> Dict[str, Any]:
         """获取今日日志指标概览"""
+        LogService._cleanup_and_backfill_auth_logs(db)
         today_start = datetime.combine(date.today(), datetime.min.time())
         today_end = today_start + timedelta(days=1)
 
@@ -233,6 +312,7 @@ class LogService:
         today_oper_q = db.query(OperationLog).filter(
             OperationLog.oper_time >= today_start,
             OperationLog.oper_time < today_end,
+            OperationLog.operator_name != "匿名用户",
             OperationLog.is_deleted == False
         )
         today_oper_count = today_oper_q.count()
@@ -244,6 +324,7 @@ class LogService:
         avg_cost = db.query(func.avg(OperationLog.cost_time)).filter(
             OperationLog.oper_time >= today_start,
             OperationLog.oper_time < today_end,
+            OperationLog.operator_name != "匿名用户",
             OperationLog.is_deleted == False
         ).scalar() or 0.0
 

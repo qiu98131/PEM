@@ -33,6 +33,14 @@ class DocumentRevisionBase(BaseModel):
     distribute_depts: Optional[List[str]] = None
     sign_records: Optional[Dict[str, Any]] = None
 
+    @field_validator("drawing_stage", mode="before")
+    @classmethod
+    def normalize_drawing_stage(cls, v):
+        if isinstance(v, str):
+            val = v.strip().upper()
+            return "STANDARD" if val == "REGULAR" else val
+        return v
+
     @field_validator("project_no", mode="before")
     @classmethod
     def normalize_project_no(cls, v):
@@ -63,6 +71,14 @@ class DocumentRevisionUpdate(BaseModel):
     change_order_no: Optional[str] = None
     notes: Optional[str] = None
 
+    @field_validator("drawing_stage", mode="before")
+    @classmethod
+    def normalize_drawing_stage(cls, v):
+        if isinstance(v, str):
+            val = v.strip().upper()
+            return "STANDARD" if val == "REGULAR" else val
+        return v
+
 
 class DocumentRevisionOut(DocumentRevisionBase):
     id: int
@@ -89,6 +105,14 @@ class DocumentBase(BaseModel):
     security_level: Optional[str] = "INTERNAL"
     status: Optional[int] = 1
     notes: Optional[str] = None
+
+    @field_validator("drawing_stage", mode="before")
+    @classmethod
+    def normalize_drawing_stage(cls, v):
+        if isinstance(v, str):
+            val = v.strip().upper()
+            return "STANDARD" if val == "REGULAR" else val
+        return v
 
     @field_validator("project_no", mode="before")
     @classmethod
@@ -139,6 +163,14 @@ class DocumentUpdate(BaseModel):
     companion_3d_url: Optional[str] = None
     flow_instance_id: Optional[int] = None
     change_order_no: Optional[str] = None
+
+    @field_validator("drawing_stage", mode="before")
+    @classmethod
+    def normalize_drawing_stage(cls, v):
+        if isinstance(v, str):
+            val = v.strip().upper()
+            return "STANDARD" if val == "REGULAR" else val
+        return v
 
 
 class DocumentReviseRequest(BaseModel):

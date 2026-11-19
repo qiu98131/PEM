@@ -326,7 +326,7 @@ def main():
         print(f">>> 正在上传轻量化 3D 伴生模型: {os.path.basename(companion_stl_path)}...")
         stl_up_res = client.upload_file(companion_stl_path)
         if stl_up_res:
-            companion_url = stl_up_res.get("file_path")
+            companion_url = stl_up_res.get("preview_url") or stl_up_res.get("file_path")
             print(">>> 伴生 3D 模型上传成功！")
 
     # 6. 查询图纸是否在 PLM 存在
@@ -364,7 +364,7 @@ def main():
             "doc_code": doc_code,
             "doc_name": base_name,
             "doc_type": doc_type,
-            "drawing_stage": "REGULAR",
+            "drawing_stage": "STANDARD",
             "security_level": "INTERNAL",
             "cad_software": "SOLIDWORKS",
             "cad_drawing_type": "ASSEMBLY_DRAWING" if raw_ext.lower() == ".sldasm" else "PART_DRAWING",

@@ -18,9 +18,6 @@ class ServiceKitService:
         """
         初始化高压试压机领域标准化维保配件包
         """
-        count = db.query(ServiceKit).filter(ServiceKit.is_deleted == False).count()
-        if count > 0:
-            return
 
         # 查找或挑选系统中已有作为自制/成品的物料
         materials = db.query(Material).filter(Material.is_deleted == False).limit(20).all()
@@ -72,6 +69,13 @@ class ServiceKitService:
         ]
 
         for kit_data in preset_kits:
+            existing = db.query(ServiceKit).filter(
+                ServiceKit.kit_code == kit_data["kit_code"],
+                ServiceKit.is_deleted == False
+            ).first()
+            if existing:
+                continue
+
             items_data = kit_data.pop("items")
             kit = ServiceKit(**kit_data)
             db.add(kit)

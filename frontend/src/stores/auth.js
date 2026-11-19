@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import api from '@/api'
 import * as dd from 'dingtalk-jsapi'
 
+let dingtalkLoginPromise = null
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     user: JSON.parse(localStorage.getItem('user') || 'null'),
@@ -20,7 +22,7 @@ export const useAuthStore = defineStore('auth', {
         return []
       }
     })(),
-    isDingTalk: false,
+    isDingTalk: typeof window !== 'undefined' && window.navigator.userAgent.toLowerCase().includes('dingtalk'),
     authLoading: false,
     lastAuthError: null
   }),
@@ -30,8 +32,12 @@ export const useAuthStore = defineStore('auth', {
       const ua = window.navigator.userAgent.toLowerCase()
       this.isDingTalk = ua.includes('dingtalk')
 
-      // 2. 如果在钉钉客户端环境中，执行当前操作者本人的静默免登
+      // 2. 如果在钉钉客户端环境中，优先校验已有实名会话，未登录时执行本人静默免登
       if (this.isDingTalk) {
+        if (this.token && this.user && this.user.id) {
+          await this.fetchUserPermissions(this.user.id)
+          return
+        }
         await this.loginWithDingTalk()
         return
       }
@@ -62,58 +68,65 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async loginWithDingTalk() {
+      if (dingtalkLoginPromise) {
+        return dingtalkLoginPromise
+      }
       this.authLoading = true
       this.lastAuthError = null
-      try {
-        const statusRes = await api.get('/dingtalk/status')
-        let corpId = statusRes.corp_id
+      dingtalkLoginPromise = (async () => {
+        try {
+          const statusRes = await api.get('/dingtalk/status')
+          const corpId = statusRes.corp_id
 
-        if (!corpId || corpId === 'ding_corp_id_placeholder') {
-          this.lastAuthError = '未配置企业 CorpId，请联系管理员配置'
-          return
-        }
-
-        // 兼容 Promise 与回调获取钉钉端内免登 code
-        const authCode = await new Promise((resolve, reject) => {
-          if (typeof dd !== 'undefined' && dd.runtime && dd.runtime.permission && dd.runtime.permission.requestAuthCode) {
-            dd.runtime.permission.requestAuthCode({
-              corpId: corpId,
-              onSuccess: (info) => {
-                if (info && info.code) resolve(info.code)
-                else reject(new Error('未能获取有效的授权码'))
-              },
-              onFail: (err) => {
-                reject(err)
-              }
-            })
-          } else {
-            // 尝试直接 promise
-            dd.runtime.permission.requestAuthCode({ corpId: corpId })
-              .then((res) => resolve(res.code))
-              .catch((err) => reject(err))
+          if (!corpId || corpId === 'ding_corp_id_placeholder') {
+            this.lastAuthError = '未配置企业 CorpId，请联系管理员配置'
+            return
           }
-        })
 
-        if (!authCode) {
-          throw new Error('钉钉端内授权码为空')
+          // 兼容 Promise 与回调获取钉钉端内免登 code
+          const authCode = await new Promise((resolve, reject) => {
+            if (typeof dd !== 'undefined' && dd.runtime && dd.runtime.permission && dd.runtime.permission.requestAuthCode) {
+              dd.runtime.permission.requestAuthCode({
+                corpId: corpId,
+                onSuccess: (info) => {
+                  if (info && info.code) resolve(info.code)
+                  else reject(new Error('未能获取有效的授权码'))
+                },
+                onFail: (err) => {
+                  reject(err)
+                }
+              })
+            } else {
+              // 尝试直接 promise
+              dd.runtime.permission.requestAuthCode({ corpId: corpId })
+                .then((res) => resolve(res.code))
+                .catch((err) => reject(err))
+            }
+          })
+
+          if (!authCode) {
+            throw new Error('钉钉端内授权码为空')
+          }
+
+          // 调用专用 jsapi 免登接口
+          const res = await api.post('/auth/dingtalk-login', {
+            auth_code: authCode,
+            auth_type: 'jsapi'
+          })
+          this.setAuth(res.user, res.access_token)
+          this.lastAuthError = null
+          return res.user
+        } catch (err) {
+          const msg = err.response?.data?.detail || err.message || (typeof err === 'string' ? err : JSON.stringify(err))
+          this.lastAuthError = '钉钉免登异常: ' + msg
+          console.error('钉钉端内免登失败:', err)
+          throw err
+        } finally {
+          this.authLoading = false
+          dingtalkLoginPromise = null
         }
-
-        // 调用专用 jsapi 免登接口
-        const res = await api.post('/auth/dingtalk-login', {
-          auth_code: authCode,
-          auth_type: 'jsapi'
-        })
-        this.setAuth(res.user, res.access_token)
-        this.lastAuthError = null
-        return res.user
-      } catch (err) {
-        const msg = err.response?.data?.detail || err.message || (typeof err === 'string' ? err : JSON.stringify(err))
-        this.lastAuthError = '钉钉免登异常: ' + msg
-        console.error('钉钉端内免登失败:', err)
-        throw err
-      } finally {
-        this.authLoading = false
-      }
+      })()
+      return dingtalkLoginPromise
     },
 
     async loginWithAuthCode(authCode) {

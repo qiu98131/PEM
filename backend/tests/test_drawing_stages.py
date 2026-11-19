@@ -174,3 +174,114 @@ def test_prototype_promote_and_auto_link_material(client, admin_headers):
     mat_detail = client.get(f"/api/v1/materials/{mat_id}", headers=admin_headers).json()["data"]
     assert mat_detail["document_id"] == proto_doc_id
     assert mat_detail["drawing_no"] == mat_code
+
+
+def test_custom_task_no_and_material_cost_archiving_flow(client, admin_headers):
+    """
+    测试 V1.3 非标作业号编码规范 ((T|P)YYNNN) 与进主物料成本建档闭环：
+    1. 自动生成整机非标作业号 (TYYNNN) 与配件非标作业号 (PYYNNN)
+    2. 临时图纸一键进主物料库：零件 ({作业号}-{图号})、毛坯 ({作业号}-{图号}M)、成台 ({作业号}-{图号}-02)
+    3. 会签审批流送审 -> 节点流转通过 -> 受控分发发布闭环
+    """
+    suffix = uuid.uuid4().hex[:4].upper()
+
+    # 1. 验证非标作业号自动发号器
+    res_t = client.get("/api/v1/documents/next-task-no?is_part=false", headers=admin_headers)
+    assert res_t.status_code == 200
+    t_no = res_t.json()["data"]["task_no"]
+    assert t_no.startswith("T") and not t_no.startswith("TP") and len(t_no) == 6
+
+    res_p = client.get("/api/v1/documents/next-task-no?is_part=true", headers=admin_headers)
+    assert res_p.status_code == 200
+    p_no = res_p.json()["data"]["task_no"]
+    assert p_no.startswith("P") and len(p_no) == 6
+
+    # 2. 创建非标临时图纸并测试三类成本核算建档
+    num_tag = str(uuid.uuid4().int)[:3]
+    part_doc_code = f"JT75.{num_tag}-1"
+    assy_doc_code = f"3DY{num_tag}-60"
+    res_doc = client.post("/api/v1/documents", json={
+        "doc_code": part_doc_code,
+        "doc_name": "非标超高压泵头阀体",
+        "drawing_stage": "TEMPORARY",
+        "temp_status": "ACTIVE",
+        "project_no": "T26888",
+        "customer_name": "中海油服",
+        "revision": "A",
+        "lifecycle_state": "DRAFT"
+    }, headers=admin_headers)
+    assert res_doc.status_code == 200
+    doc_data = res_doc.json()["data"]
+    doc_id = doc_data["id"]
+    rev_id = doc_data["current_revision_id"]
+
+    # 2.1 生成非标零件编码: T26888-JT75.XXX-1
+    res_mat_part = client.post(f"/api/v1/documents/{doc_id}/create-material", json={
+        "is_product": False,
+        "is_blank": False
+    }, headers=admin_headers)
+    assert res_mat_part.status_code == 200
+    assert res_mat_part.json()["data"]["material_code"] == f"T26888-{part_doc_code}"
+
+    # 2.2 生成非标毛坯编码: T26888-JT75.XXX-1M
+    res_mat_blank = client.post(f"/api/v1/documents/{doc_id}/create-material", json={
+        "is_product": False,
+        "is_blank": True
+    }, headers=admin_headers)
+    assert res_mat_blank.status_code == 200
+    assert res_mat_blank.json()["data"]["material_code"] == f"T26888-{part_doc_code}M"
+
+    # 2.3 创建成台总装图纸并生成非标成台第2台编码: T26888-3DYXXX-60-02
+    res_assy_doc = client.post("/api/v1/documents", json={
+        "doc_code": assy_doc_code,
+        "doc_name": "非标超高压成台泵组",
+        "drawing_stage": "TEMPORARY",
+        "temp_status": "ACTIVE",
+        "project_no": "T26888",
+        "customer_name": "中海油服",
+        "revision": "A",
+        "lifecycle_state": "DRAFT"
+    }, headers=admin_headers)
+    assy_doc_id = res_assy_doc.json()["data"]["id"]
+    res_mat_unit = client.post(f"/api/v1/documents/{assy_doc_id}/create-material", json={
+        "is_product": True,
+        "is_blank": False,
+        "unit_no": "2"
+    }, headers=admin_headers)
+    assert res_mat_unit.status_code == 200
+    assert res_mat_unit.json()["data"]["material_code"] == f"T26888-{assy_doc_code}-02"
+
+    # 3. 发起会签审批: 未上传物理图纸文件前送审应被 20012 规则拦截
+    res_submit_no_file = client.post(f"/api/v1/documents/{doc_id}/revisions/{rev_id}/submit-approval", json={
+        "notes": "未挂载图纸直接送审"
+    }, headers=admin_headers)
+    assert res_submit_no_file.json()["code"] == 20012
+
+    # 补齐物理图纸路径后再次发起会签审批 -> 节点流转通过 -> 受控分发至车间
+    client.put(f"/api/v1/documents/{doc_id}", json={
+        "file_name": f"{part_doc_code}.dwg",
+        "file_path": f"/uploads/documents/{part_doc_code}.dwg",
+        "preview_url": f"/uploads/documents/{part_doc_code}.pdf"
+    }, headers=admin_headers)
+
+    res_submit = client.post(f"/api/v1/documents/{doc_id}/revisions/{rev_id}/submit-approval", json={
+        "notes": "非标阀体设计完成，提请工艺与标准化会签"
+    }, headers=admin_headers)
+    assert res_submit.status_code == 200
+    assert res_submit.json()["code"] == 0
+
+    # 推进两级审批节点 (会签审核 -> 主管批准自动锁定 RELEASED 并进入受控发放节点)
+    res_app1 = client.post(f"/api/v1/documents/{doc_id}/revisions/{rev_id}/approve-flow?action=PASS&comment=工艺审查合格", headers=admin_headers)
+    assert res_app1.status_code == 200
+    res_app2 = client.post(f"/api/v1/documents/{doc_id}/revisions/{rev_id}/approve-flow?action=PASS&comment=批准定稿待发", headers=admin_headers)
+    assert res_app2.status_code == 200
+    assert res_app2.json()["data"]["lifecycle_state"] == "RELEASED"
+
+    # 受控分发至机加车间与质保部，记录受控印章与分发部门
+    res_dist = client.post(f"/api/v1/documents/{doc_id}/revisions/{rev_id}/distribute", json={
+        "distribute_depts": ["机加车间", "质保部"],
+        "notes": "随 T26888 作业受控下发"
+    }, headers=admin_headers)
+    assert res_dist.status_code == 200
+    assert res_dist.json()["data"]["lifecycle_state"] == "RELEASED"
+    assert res_dist.json()["data"]["distribute_depts"] == ["机加车间", "质保部"]

@@ -19,6 +19,164 @@ export type AdoptOpinionRequest = {
 };
 
 /**
+ * AgreementConvertToOrderRequest
+ */
+export type AgreementConvertToOrderRequest = {
+    /**
+     * Order Type
+     *
+     * 订单类型: T(非标整机), P(非标配件)
+     */
+    order_type?: string;
+    /**
+     * Promise Date
+     *
+     * 整体承诺交期
+     */
+    promise_date?: string | null;
+    /**
+     * Salesperson Name
+     *
+     * 销售员姓名
+     */
+    salesperson_name?: string | null;
+};
+
+/**
+ * AndonResolveRequest
+ *
+ * 异常排除恢复消警请求
+ */
+export type AndonResolveRequest = {
+    /**
+     * Solution
+     *
+     * 根本原因分析与纠正处置措施
+     */
+    solution: string;
+    /**
+     * Downtime Minutes
+     *
+     * 累计影响工位停机时长 (分钟)
+     */
+    downtime_minutes?: number | null;
+};
+
+/**
+ * AndonRespondRequest
+ *
+ * 责任人现场接单响应请求
+ */
+export type AndonRespondRequest = {
+    /**
+     * Notes
+     *
+     * 响应签到排查备注
+     */
+    notes?: string | null;
+};
+
+/**
+ * AndonTriggerRequest
+ *
+ * 车间工位发起安灯异常呼叫请求
+ */
+export type AndonTriggerRequest = {
+    /**
+     * Work Center Id
+     *
+     * 呼叫发生的工位/工作中心ID
+     */
+    work_center_id: number;
+    /**
+     * Traveler Id
+     *
+     * 当前在制流转卡ID (可空)
+     */
+    traveler_id?: number | null;
+    /**
+     * Operation Execution Id
+     *
+     * 当前工序执行记录ID (可空)
+     */
+    operation_execution_id?: number | null;
+    /**
+     * Event Type
+     *
+     * 异常类别: MATERIAL, EQUIPMENT, QUALITY, TECHNICAL, SAFETY
+     */
+    event_type?: string;
+    /**
+     * Severity
+     *
+     * 严重程度: NORMAL, URGENT, CRITICAL
+     */
+    severity?: string;
+    /**
+     * Title
+     *
+     * 异常简要标题
+     */
+    title: string;
+    /**
+     * Description
+     *
+     * 详细故障/缺料/图纸疑问描述
+     */
+    description?: string | null;
+};
+
+/**
+ * AsBuiltAssembleRequest
+ *
+ * 整机装配扫码上件录入请求
+ */
+export type AsBuiltAssembleRequest = {
+    /**
+     * Traveler Id
+     *
+     * 装配流转卡ID
+     */
+    traveler_id: number;
+    /**
+     * Operation Execution Id
+     *
+     * 装配工步执行ID
+     */
+    operation_execution_id?: number | null;
+    /**
+     * Component Code
+     *
+     * 零部件物料编码
+     */
+    component_code: string;
+    /**
+     * Lot No
+     *
+     * 投入原材料/外购批次号
+     */
+    lot_no?: string | null;
+    /**
+     * Component Serial No
+     *
+     * 关键件唯一序列号SN (如高压电机SN、阀体SN)
+     */
+    component_serial_no?: string | null;
+    /**
+     * Assembled Qty
+     *
+     * 装配消耗数量
+     */
+    assembled_qty?: number;
+    /**
+     * Notes
+     *
+     * 装配特征记录 (如预紧力矩、润滑油脂批号)
+     */
+    notes?: string | null;
+};
+
+/**
  * AttachmentItem
  */
 export type AttachmentItem = {
@@ -601,6 +759,26 @@ export type BodyBatchDeleteOperationsApiV1LogsOperationsBatchDeletePost = {
 };
 
 /**
+ * Body_cancel_vehicle_apply_api_v1_erp_vehicles_applies__apply_id__cancel_post
+ */
+export type BodyCancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPost = {
+    /**
+     * Reason
+     */
+    reason?: string;
+};
+
+/**
+ * Body_import_vehicle_applies_file_api_v1_erp_vehicles_applies_import_file_post
+ */
+export type BodyImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePost = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_reset_user_password_api_v1_users__user_id__reset_password_post
  */
 export type BodyResetUserPasswordApiV1UsersUserIdResetPasswordPost = {
@@ -654,6 +832,16 @@ export type BodyUploadDocumentFileApiV1DocumentsUploadPost = {
  * Body_upload_order_attachment_api_v1_erp_orders_upload_attachment_post
  */
 export type BodyUploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPost = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_upload_proposal_attachment_api_v1_erp_proposals_upload_attachment_post
+ */
+export type BodyUploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPost = {
     /**
      * File
      */
@@ -1562,6 +1750,30 @@ export type DatasetUpdate = {
      * Status
      */
     status?: number | null;
+};
+
+/**
+ * DeptApproveRequest
+ */
+export type DeptApproveRequest = {
+    /**
+     * Approved
+     *
+     * True 同意流转, False 退回/驳回
+     */
+    approved?: boolean;
+    /**
+     * Dept Opinion
+     *
+     * 用车部门意见
+     */
+    dept_opinion: string;
+    /**
+     * Urgency Level
+     *
+     * 用车等级: 常规用车（预约固定，按时发车）/ 紧急用车（及时响应，优先安排）/ 弹性用车（可拼可改，灵活调配）
+     */
+    urgency_level: string;
 };
 
 /**
@@ -3147,6 +3359,54 @@ export type GenerateWorkOrdersRequest = {
 };
 
 /**
+ * GuardCheckRequest
+ */
+export type GuardCheckRequest = {
+    /**
+     * Action
+     *
+     * 动作: OUT(登记外出) / RETURN(登记返回并核签) / NO_OUT(无外出记录) / NO_RETURN(无返回记录) / TEMP_CANCEL(当日未按计划出行) / COMPLETE(核签完成)
+     */
+    action?: string;
+    /**
+     * Actual Out Time
+     *
+     * 车辆外出时间
+     */
+    actual_out_time?: string | null;
+    /**
+     * No Out Record
+     *
+     * 无外出记录 (如 当日未从公司出发)
+     */
+    no_out_record?: string | null;
+    /**
+     * Actual Return Time
+     *
+     * 车辆返回时间
+     */
+    actual_return_time?: string | null;
+    /**
+     * No Return Record
+     *
+     * 无返回记录 (如 当日未返回公司)
+     */
+    no_return_record?: string | null;
+    /**
+     * Temp Situation
+     *
+     * 临时情况 (如 当日未按计划出行)
+     */
+    temp_situation?: string | null;
+    /**
+     * Finalize
+     *
+     * 是否立即完成门卫核签流转
+     */
+    finalize?: boolean;
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -3264,6 +3524,78 @@ export type LoginRequest = {
      * Password
      */
     password: string;
+};
+
+/**
+ * LogisticsDispatchRequest
+ */
+export type LogisticsDispatchRequest = {
+    /**
+     * Approved
+     *
+     * True 同意并派车, False 退回/驳回
+     */
+    approved?: boolean;
+    /**
+     * Logistics Opinion
+     *
+     * 物保部意见
+     */
+    logistics_opinion: string;
+    /**
+     * Driver Id
+     *
+     * 指派驾驶员ID
+     */
+    driver_id?: number | null;
+    /**
+     * Driver Name
+     *
+     * 指派驾驶员姓名 (同意时必填)
+     */
+    driver_name?: string | null;
+    /**
+     * Vehicle Id
+     *
+     * 指派车辆ID
+     */
+    vehicle_id?: number | null;
+    /**
+     * Vehicle Name
+     *
+     * 指派车辆名称 (同意时必填，6选1)
+     */
+    vehicle_name?: string | null;
+    /**
+     * Dispatch Mode
+     *
+     * 车辆调配: 单独用车 / 合并用车 (同意时必填)
+     */
+    dispatch_mode?: string | null;
+    /**
+     * Passenger Count
+     *
+     * 物保部可微调: 用车人数
+     */
+    passenger_count?: string | null;
+    /**
+     * Companions
+     *
+     * 物保部可微调: 随车人员
+     */
+    companions?: Array<unknown> | null;
+    /**
+     * Planned Start Time
+     *
+     * 物保部可微调: 计划用车时间
+     */
+    planned_start_time?: string | null;
+    /**
+     * Planned Return Time
+     *
+     * 物保部可微调: 计划返回时间
+     */
+    planned_return_time?: string | null;
 };
 
 /**
@@ -3863,6 +4195,36 @@ export type MrpSubConvertToOrderRequest = {
 };
 
 /**
+ * OperationClockInRequest
+ */
+export type OperationClockInRequest = {
+    /**
+     * Operator Id
+     *
+     * 操作工人ID
+     */
+    operator_id?: number | null;
+    /**
+     * Operator Name
+     *
+     * 操作工人姓名
+     */
+    operator_name?: string | null;
+    /**
+     * Work Center Id
+     *
+     * 工作中心ID
+     */
+    work_center_id?: number | null;
+    /**
+     * Equipment Id
+     *
+     * 加工设备ID
+     */
+    equipment_id?: number | null;
+};
+
+/**
  * OperationCreate
  */
 export type OperationCreate = {
@@ -3896,6 +4258,42 @@ export type OperationCreate = {
     status?: number | null;
     /**
      * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * OperationReportRequest
+ */
+export type OperationReportRequest = {
+    /**
+     * Good Qty
+     *
+     * 合格完工数量
+     */
+    good_qty: number;
+    /**
+     * Defect Qty
+     *
+     * 次品报废数量
+     */
+    defect_qty?: number;
+    /**
+     * Actual Runtime Mins
+     *
+     * 实际加工工时分钟(若不填则按打卡自动计算)
+     */
+    actual_runtime_mins?: number | null;
+    /**
+     * Setup Time Mins
+     *
+     * 准备调试工时分钟
+     */
+    setup_time_mins?: number | null;
+    /**
+     * Notes
+     *
+     * 报工说明
      */
     notes?: string | null;
 };
@@ -4182,6 +4580,24 @@ export type PackingItem = {
      * 箱内防护与辅件说明
      */
     notes?: string | null;
+};
+
+/**
+ * PartyOfficeApproveRequest
+ */
+export type PartyOfficeApproveRequest = {
+    /**
+     * Approved
+     *
+     * True 同意流转至物保部, False 退回/驳回
+     */
+    approved?: boolean;
+    /**
+     * Party Office Opinion
+     *
+     * 党政办意见 (小车专属)
+     */
+    party_office_opinion: string;
 };
 
 /**
@@ -4669,6 +5085,54 @@ export type ProjectUpdate = {
 };
 
 /**
+ * ProposalReviewCreate
+ */
+export type ProposalReviewCreate = {
+    /**
+     * Dept Name
+     *
+     * 评审部门 (技术部/生产部/物保部/质保部/销售部)
+     */
+    dept_name: string;
+    /**
+     * Review Result
+     *
+     * 结论: APPROVED, REJECTED, REVISE
+     */
+    review_result?: string;
+    /**
+     * Feasibility Score
+     *
+     * 综合可行性评分 (0-100)
+     */
+    feasibility_score?: number;
+    /**
+     * Delivery Assessment
+     *
+     * 交期可行性评估
+     */
+    delivery_assessment?: string | null;
+    /**
+     * Tech Risks
+     *
+     * 技术工艺难点与风险
+     */
+    tech_risks?: string | null;
+    /**
+     * Cost Risks
+     *
+     * 采购成本难点与风险
+     */
+    cost_risks?: string | null;
+    /**
+     * Comment
+     *
+     * 综合评审意见
+     */
+    comment?: string | null;
+};
+
+/**
  * PurchaseInvoiceCreate
  */
 export type PurchaseInvoiceCreate = {
@@ -5066,6 +5530,326 @@ export type PurchaseReqLineCreate = {
      * Notes
      *
      * 行备注
+     */
+    notes?: string | null;
+};
+
+/**
+ * QualityInspectionCreateRequest
+ *
+ * 录入工序质量门禁检验结果请求
+ */
+export type QualityInspectionCreateRequest = {
+    /**
+     * Traveler Id
+     *
+     * 流转卡ID
+     */
+    traveler_id: number;
+    /**
+     * Operation Execution Id
+     *
+     * 工步执行记录ID
+     */
+    operation_execution_id: number;
+    /**
+     * Inspection Type
+     *
+     * 检验类型: FIRST_PIECE首检, IN_PROCESS过程巡检, FINAL终检门禁
+     */
+    inspection_type?: string;
+    /**
+     * Check Result
+     *
+     * 检验结论: PASS合格, FAIL不合格, CONCESSION特采让步
+     */
+    check_result?: string;
+    /**
+     * Measured Data
+     *
+     * 关键受压尺寸实测公差键值对 (如外径、粗糙度、同轴度)
+     */
+    measured_data?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Sample Qty
+     *
+     * 抽样数量
+     */
+    sample_qty?: number;
+    /**
+     * Good Qty
+     *
+     * 合格数量
+     */
+    good_qty?: number;
+    /**
+     * Defect Qty
+     *
+     * 不良品数量
+     */
+    defect_qty?: number;
+    /**
+     * Defect Reason
+     *
+     * 不良根因说明
+     */
+    defect_reason?: string | null;
+    /**
+     * Disposition
+     *
+     * 处置结论 (返工/报废/让步放行)
+     */
+    disposition?: string | null;
+    /**
+     * Notes
+     *
+     * 检验补充备忘
+     */
+    notes?: string | null;
+};
+
+/**
+ * QuotationCreate
+ */
+export type QuotationCreate = {
+    /**
+     * Title
+     *
+     * 报价单主题
+     */
+    title: string;
+    /**
+     * Proposal Id
+     *
+     * 关联方案ID
+     */
+    proposal_id?: number | null;
+    /**
+     * Customer Id
+     *
+     * 客户ID
+     */
+    customer_id?: number | null;
+    /**
+     * Customer Name
+     *
+     * 客户名称
+     */
+    customer_name: string;
+    /**
+     * Salesperson Name
+     *
+     * 销售负责人
+     */
+    salesperson_name?: string | null;
+    /**
+     * Validity Days
+     *
+     * 报价有效期(天)
+     */
+    validity_days?: number;
+    /**
+     * Delivery Cycle Days
+     *
+     * 承诺交付周期(天)
+     */
+    delivery_cycle_days?: number;
+    /**
+     * Material Cost
+     *
+     * 材料及外购件成本
+     */
+    material_cost?: number;
+    /**
+     * Manufacturing Cost
+     *
+     * 机加制造费用
+     */
+    manufacturing_cost?: number;
+    /**
+     * Outsource Cost
+     *
+     * 工序外协费用
+     */
+    outsource_cost?: number;
+    /**
+     * Assembly Test Cost
+     *
+     * 装配调试试验费
+     */
+    assembly_test_cost?: number;
+    /**
+     * Dev Design Cost
+     *
+     * 研发设计费
+     */
+    dev_design_cost?: number;
+    /**
+     * Shipping Cost
+     *
+     * 包装运输费
+     */
+    shipping_cost?: number;
+    /**
+     * Profit Rate
+     *
+     * 目标毛利率
+     */
+    profit_rate?: number;
+    /**
+     * Tax Rate
+     *
+     * 增值税税率
+     */
+    tax_rate?: number;
+    /**
+     * Discount Amount
+     *
+     * 优惠折扣金额
+     */
+    discount_amount?: number;
+    /**
+     * Total Quote Price
+     *
+     * 最终含税总报价
+     */
+    total_quote_price?: number;
+    /**
+     * Payment Terms
+     *
+     * 付款约定条款
+     */
+    payment_terms?: string | null;
+    /**
+     * Items
+     *
+     * 报价明细清单
+     */
+    items?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Attachments
+     *
+     * 报价附件
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
+     *
+     * 备注说明
+     */
+    notes?: string | null;
+};
+
+/**
+ * QuotationFeedbackRequest
+ */
+export type QuotationFeedbackRequest = {
+    /**
+     * Is Accepted
+     *
+     * 客户是否满意接受: True满意通过, False驳回/调价
+     */
+    is_accepted: boolean;
+    /**
+     * Feedback
+     *
+     * 客户反馈与谈判意见
+     */
+    feedback?: string | null;
+};
+
+/**
+ * QuotationUpdate
+ */
+export type QuotationUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Customer Id
+     */
+    customer_id?: number | null;
+    /**
+     * Customer Name
+     */
+    customer_name?: string | null;
+    /**
+     * Salesperson Name
+     */
+    salesperson_name?: string | null;
+    /**
+     * Validity Days
+     */
+    validity_days?: number | null;
+    /**
+     * Delivery Cycle Days
+     */
+    delivery_cycle_days?: number | null;
+    /**
+     * Material Cost
+     */
+    material_cost?: number | null;
+    /**
+     * Manufacturing Cost
+     */
+    manufacturing_cost?: number | null;
+    /**
+     * Outsource Cost
+     */
+    outsource_cost?: number | null;
+    /**
+     * Assembly Test Cost
+     */
+    assembly_test_cost?: number | null;
+    /**
+     * Dev Design Cost
+     */
+    dev_design_cost?: number | null;
+    /**
+     * Shipping Cost
+     */
+    shipping_cost?: number | null;
+    /**
+     * Profit Rate
+     */
+    profit_rate?: number | null;
+    /**
+     * Tax Rate
+     */
+    tax_rate?: number | null;
+    /**
+     * Discount Amount
+     */
+    discount_amount?: number | null;
+    /**
+     * Total Quote Price
+     */
+    total_quote_price?: number | null;
+    /**
+     * Payment Terms
+     */
+    payment_terms?: string | null;
+    /**
+     * Items
+     */
+    items?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Attachments
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
      */
     notes?: string | null;
 };
@@ -6044,6 +6828,208 @@ export type ShippingUpdate = {
      * Notes
      */
     notes?: string | null;
+};
+
+/**
+ * SolutionProposalCreate
+ */
+export type SolutionProposalCreate = {
+    /**
+     * Title
+     *
+     * 方案主题/项目名称
+     */
+    title: string;
+    /**
+     * Customer Id
+     *
+     * 客户ID
+     */
+    customer_id?: number | null;
+    /**
+     * Customer Name
+     *
+     * 客户名称
+     */
+    customer_name: string;
+    /**
+     * Lead Time Days
+     *
+     * 预估交期(天)
+     */
+    lead_time_days?: number | null;
+    /**
+     * Budget Amount
+     *
+     * 客户预算(元)
+     */
+    budget_amount?: number | null;
+    /**
+     * Target Device Type
+     *
+     * 目标装备类别
+     */
+    target_device_type?: string | null;
+    /**
+     * Pressure Rating
+     *
+     * 额定压力(如 140MPa)
+     */
+    pressure_rating?: string | null;
+    /**
+     * Medium
+     *
+     * 测试介质
+     */
+    medium?: string | null;
+    /**
+     * Flow Rate
+     *
+     * 流量规格
+     */
+    flow_rate?: string | null;
+    /**
+     * Temperature Range
+     *
+     * 工作温度
+     */
+    temperature_range?: string | null;
+    /**
+     * Drive Mode
+     *
+     * 驱动方式
+     */
+    drive_mode?: string | null;
+    /**
+     * Control System
+     *
+     * 控制系统
+     */
+    control_system?: string | null;
+    /**
+     * Explosion Proof
+     *
+     * 是否防爆
+     */
+    explosion_proof?: boolean;
+    /**
+     * Technical Summary
+     *
+     * 方案概述与技术路线
+     */
+    technical_summary?: string | null;
+    /**
+     * Configurations
+     *
+     * 拟选核心配置清单
+     */
+    configurations?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Attachments
+     *
+     * 方案附件列表
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
+     *
+     * 备注说明
+     */
+    notes?: string | null;
+};
+
+/**
+ * SolutionProposalUpdate
+ */
+export type SolutionProposalUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Customer Id
+     */
+    customer_id?: number | null;
+    /**
+     * Customer Name
+     */
+    customer_name?: string | null;
+    /**
+     * Lead Time Days
+     */
+    lead_time_days?: number | null;
+    /**
+     * Budget Amount
+     */
+    budget_amount?: number | null;
+    /**
+     * Target Device Type
+     */
+    target_device_type?: string | null;
+    /**
+     * Pressure Rating
+     */
+    pressure_rating?: string | null;
+    /**
+     * Medium
+     */
+    medium?: string | null;
+    /**
+     * Flow Rate
+     */
+    flow_rate?: string | null;
+    /**
+     * Temperature Range
+     */
+    temperature_range?: string | null;
+    /**
+     * Drive Mode
+     */
+    drive_mode?: string | null;
+    /**
+     * Control System
+     */
+    control_system?: string | null;
+    /**
+     * Explosion Proof
+     */
+    explosion_proof?: boolean | null;
+    /**
+     * Technical Summary
+     */
+    technical_summary?: string | null;
+    /**
+     * Configurations
+     */
+    configurations?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Attachments
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * SpecialExplainRequest
+ */
+export type SpecialExplainRequest = {
+    /**
+     * Special Explanation
+     *
+     * 特殊情况说明（理想-ONE除外）
+     */
+    special_explanation: string;
 };
 
 /**
@@ -7091,6 +8077,92 @@ export type TechNoticeUpdate = {
 };
 
 /**
+ * TechnicalAgreementSignRequest
+ */
+export type TechnicalAgreementSignRequest = {
+    /**
+     * Sign Date
+     *
+     * 签署日期
+     */
+    sign_date?: string | null;
+    /**
+     * Effective Date
+     *
+     * 生效日期
+     */
+    effective_date?: string | null;
+    /**
+     * Our Signatory
+     *
+     * 我方签署代表
+     */
+    our_signatory: string;
+    /**
+     * Customer Signatory
+     *
+     * 客户签署代表
+     */
+    customer_signatory: string;
+    /**
+     * Attachments
+     *
+     * 盖章文本扫描件附件
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+};
+
+/**
+ * TechnicalAgreementUpdate
+ */
+export type TechnicalAgreementUpdate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+    /**
+     * Technical Params
+     */
+    technical_params?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Acceptance Criteria
+     */
+    acceptance_criteria?: string | null;
+    /**
+     * Scope Of Supply
+     */
+    scope_of_supply?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Doc Deliverables
+     */
+    doc_deliverables?: string | null;
+    /**
+     * Warranty Period Months
+     */
+    warranty_period_months?: number | null;
+    /**
+     * Service Commitment
+     */
+    service_commitment?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+    /**
+     * Attachments
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+};
+
+/**
  * Token
  */
 export type Token = {
@@ -7103,6 +8175,36 @@ export type Token = {
      */
     token_type?: string;
     user?: UserOut | null;
+};
+
+/**
+ * TravelerCreateRequest
+ */
+export type TravelerCreateRequest = {
+    /**
+     * Work Order Id
+     *
+     * 关联生产工单ID
+     */
+    work_order_id: number;
+    /**
+     * Serial No
+     *
+     * 自定义单件序列号(不填则系统自动按规范派生)
+     */
+    serial_no?: string | null;
+    /**
+     * Force Release
+     *
+     * 是否在缺料预警下强制放行(需主管权限)
+     */
+    force_release?: boolean;
+    /**
+     * Notes
+     *
+     * 派工批注
+     */
+    notes?: string | null;
 };
 
 /**
@@ -7536,6 +8638,468 @@ export type VariantOptionUpdate = {
 };
 
 /**
+ * VehicleApplyCreate
+ */
+export type VehicleApplyCreate = {
+    /**
+     * Applicant Id
+     *
+     * 用车人ID (留空则默认为当前登录人)
+     */
+    applicant_id?: number | null;
+    /**
+     * Applicant Name
+     *
+     * 用车人姓名
+     */
+    applicant_name?: string | null;
+    /**
+     * Department Id
+     *
+     * 用车部门ID
+     */
+    department_id?: number | null;
+    /**
+     * Department Name
+     *
+     * 用车部门名称
+     */
+    department_name?: string | null;
+    /**
+     * Passenger Count
+     *
+     * 用车人数: 1人/2人/3人/4人/5人/5人以上/仅驾驶员
+     */
+    passenger_count?: string;
+    /**
+     * Companions
+     *
+     * 随车人员名单
+     */
+    companions?: Array<unknown>;
+    /**
+     * Apply Reason
+     *
+     * 用车事由: 行政公差/采购外协/会议学习/人员接送/维修调试/产品配送/其它
+     */
+    apply_reason: string;
+    /**
+     * Other Reason
+     *
+     * 其它事由说明
+     */
+    other_reason?: string | null;
+    /**
+     * Trip Type
+     *
+     * 行程类型: 单程 / 往返
+     */
+    trip_type?: string;
+    /**
+     * Requested Car Type
+     *
+     * 拟申请车型: 小车 / 微货 / 货车(5吨) / 货车(10吨)
+     */
+    requested_car_type: string;
+    /**
+     * Planned Start Time
+     *
+     * 计划用车时间
+     */
+    planned_start_time: string;
+    /**
+     * Planned Return Time
+     *
+     * 计划返回时间 (单程可留空)
+     */
+    planned_return_time?: string | null;
+    /**
+     * Destination Region
+     *
+     * 目的地 (省-市-县/区)
+     */
+    destination_region?: string | null;
+    /**
+     * Detailed Address
+     *
+     * 详细地址
+     */
+    detailed_address: string;
+    /**
+     * Job No
+     *
+     * 关联非标作业号 (选填)
+     */
+    job_no?: string | null;
+    /**
+     * Related Doc No
+     *
+     * 关联发货单或外协单号 (选填)
+     */
+    related_doc_no?: string | null;
+    /**
+     * Urgency Level
+     *
+     * 用车等级 (可在发起或主管节点选择)
+     */
+    urgency_level?: string | null;
+    /**
+     * Save As Draft
+     *
+     * 是否存为草稿 (False 则立即提交至申请部门主管)
+     */
+    save_as_draft?: boolean;
+};
+
+/**
+ * VehicleApplyImportItem
+ */
+export type VehicleApplyImportItem = {
+    /**
+     * Apply No
+     */
+    apply_no?: string | null;
+    /**
+     * Data Title
+     */
+    data_title?: string | null;
+    /**
+     * Applicant Name
+     */
+    applicant_name?: string | null;
+    /**
+     * Department Name
+     */
+    department_name?: string | null;
+    /**
+     * Passenger Count
+     */
+    passenger_count?: string | null;
+    /**
+     * Companions
+     */
+    companions?: unknown | null;
+    /**
+     * Apply Reason
+     */
+    apply_reason?: string | null;
+    /**
+     * Other Reason
+     */
+    other_reason?: string | null;
+    /**
+     * Trip Type
+     */
+    trip_type?: string | null;
+    /**
+     * Requested Car Type
+     */
+    requested_car_type?: string | null;
+    /**
+     * Planned Start Time
+     */
+    planned_start_time?: string | null;
+    /**
+     * Planned Return Time
+     */
+    planned_return_time?: string | null;
+    /**
+     * Destination Region
+     */
+    destination_region?: string | null;
+    /**
+     * Detailed Address
+     */
+    detailed_address?: string | null;
+    /**
+     * Dept Opinion
+     */
+    dept_opinion?: string | null;
+    /**
+     * Urgency Level
+     */
+    urgency_level?: string | null;
+    /**
+     * Party Office Opinion
+     */
+    party_office_opinion?: string | null;
+    /**
+     * Logistics Opinion
+     */
+    logistics_opinion?: string | null;
+    /**
+     * Driver Name
+     */
+    driver_name?: string | null;
+    /**
+     * Vehicle Name
+     */
+    vehicle_name?: string | null;
+    /**
+     * Dispatch Mode
+     */
+    dispatch_mode?: string | null;
+    /**
+     * Actual Out Time
+     */
+    actual_out_time?: string | null;
+    /**
+     * No Out Record
+     */
+    no_out_record?: string | null;
+    /**
+     * Actual Return Time
+     */
+    actual_return_time?: string | null;
+    /**
+     * No Return Record
+     */
+    no_return_record?: string | null;
+    /**
+     * Temp Situation
+     */
+    temp_situation?: string | null;
+    /**
+     * Special Explanation
+     */
+    special_explanation?: string | null;
+    /**
+     * Status
+     */
+    status?: string | null;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+};
+
+/**
+ * VehicleApplyImportRequest
+ */
+export type VehicleApplyImportRequest = {
+    /**
+     * Items
+     */
+    items?: Array<VehicleApplyImportItem>;
+    /**
+     * Skip Duplicates
+     *
+     * 按申请单号/标题去重跳过
+     */
+    skip_duplicates?: boolean;
+};
+
+/**
+ * VehicleApplyUpdate
+ */
+export type VehicleApplyUpdate = {
+    /**
+     * Applicant Id
+     */
+    applicant_id?: number | null;
+    /**
+     * Applicant Name
+     */
+    applicant_name?: string | null;
+    /**
+     * Department Id
+     */
+    department_id?: number | null;
+    /**
+     * Department Name
+     */
+    department_name?: string | null;
+    /**
+     * Passenger Count
+     */
+    passenger_count?: string | null;
+    /**
+     * Companions
+     */
+    companions?: Array<unknown> | null;
+    /**
+     * Apply Reason
+     */
+    apply_reason?: string | null;
+    /**
+     * Other Reason
+     */
+    other_reason?: string | null;
+    /**
+     * Trip Type
+     */
+    trip_type?: string | null;
+    /**
+     * Requested Car Type
+     */
+    requested_car_type?: string | null;
+    /**
+     * Planned Start Time
+     */
+    planned_start_time?: string | null;
+    /**
+     * Planned Return Time
+     */
+    planned_return_time?: string | null;
+    /**
+     * Destination Region
+     */
+    destination_region?: string | null;
+    /**
+     * Detailed Address
+     */
+    detailed_address?: string | null;
+    /**
+     * Job No
+     */
+    job_no?: string | null;
+    /**
+     * Related Doc No
+     */
+    related_doc_no?: string | null;
+    /**
+     * Urgency Level
+     */
+    urgency_level?: string | null;
+};
+
+/**
+ * VehicleCreate
+ */
+export type VehicleCreate = {
+    /**
+     * Vehicle Code
+     *
+     * 车辆编码 (如 VEH-TRUCK-01)
+     */
+    vehicle_code: string;
+    /**
+     * Vehicle Name
+     *
+     * 车辆名称 (如 货车(5吨)、比亚迪-秦)
+     */
+    vehicle_name: string;
+    /**
+     * Plate No
+     *
+     * 车牌号码 (预留可随时补充)
+     */
+    plate_no?: string | null;
+    /**
+     * Vehicle Category
+     *
+     * 车辆大类: TRUCK(货车) / CAR(小车)
+     */
+    vehicle_category?: string;
+    /**
+     * Vehicle Type Label
+     *
+     * 拟申请车型分类: 小车 / 微货 / 货车(5吨) / 货车(10吨)
+     */
+    vehicle_type_label?: string;
+    /**
+     * Capacity Spec
+     *
+     * 核定载重/座位数
+     */
+    capacity_spec?: string | null;
+    /**
+     * Default Driver Id
+     *
+     * 默认驾驶员ID
+     */
+    default_driver_id?: number | null;
+    /**
+     * Default Driver Name
+     *
+     * 默认驾驶员姓名
+     */
+    default_driver_name?: string | null;
+    /**
+     * Exempt Guard Explain
+     *
+     * 是否免填未归特殊说明 (理想-ONE 为 True)
+     */
+    exempt_guard_explain?: boolean;
+    /**
+     * Insurance Expire Date
+     *
+     * 保险到期日
+     */
+    insurance_expire_date?: string | null;
+    /**
+     * Inspection Expire Date
+     *
+     * 年检到期日
+     */
+    inspection_expire_date?: string | null;
+    /**
+     * Notes
+     *
+     * 备注
+     */
+    notes?: string | null;
+};
+
+/**
+ * VehicleUpdate
+ */
+export type VehicleUpdate = {
+    /**
+     * Vehicle Name
+     */
+    vehicle_name?: string | null;
+    /**
+     * Plate No
+     */
+    plate_no?: string | null;
+    /**
+     * Vehicle Category
+     */
+    vehicle_category?: string | null;
+    /**
+     * Vehicle Type Label
+     */
+    vehicle_type_label?: string | null;
+    /**
+     * Capacity Spec
+     */
+    capacity_spec?: string | null;
+    /**
+     * Default Driver Id
+     */
+    default_driver_id?: number | null;
+    /**
+     * Default Driver Name
+     */
+    default_driver_name?: string | null;
+    /**
+     * Current Status
+     */
+    current_status?: string | null;
+    /**
+     * Exempt Guard Explain
+     */
+    exempt_guard_explain?: boolean | null;
+    /**
+     * Insurance Expire Date
+     */
+    insurance_expire_date?: string | null;
+    /**
+     * Inspection Expire Date
+     */
+    inspection_expire_date?: string | null;
+    /**
+     * Status
+     */
+    status?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
  * WarehouseCreate
  */
 export type WarehouseCreate = {
@@ -7665,6 +9229,134 @@ export type WidgetMappingUpdate = {
      * Sort Order
      */
     sort_order?: number | null;
+};
+
+/**
+ * WorkCenterCreate
+ */
+export type WorkCenterCreate = {
+    /**
+     * Center Code
+     *
+     * 工作中心/工位编码，如 WC-MACH-01
+     */
+    center_code: string;
+    /**
+     * Center Name
+     *
+     * 工作中心名称
+     */
+    center_name: string;
+    /**
+     * Workshop
+     *
+     * 所属车间
+     */
+    workshop?: string;
+    /**
+     * Work Center Type
+     *
+     * 类型: MACHINING, ASSEMBLY, WELDING, ELECTRICAL, TESTING
+     */
+    work_center_type?: string;
+    /**
+     * Capacity Hours Per Day
+     *
+     * 额定单日产能工时
+     */
+    capacity_hours_per_day?: number;
+    /**
+     * Default Operator Id
+     *
+     * 责任工位长用户ID
+     */
+    default_operator_id?: number | null;
+    /**
+     * Default Operator Name
+     *
+     * 责任工位长姓名
+     */
+    default_operator_name?: string | null;
+    /**
+     * Bound Equipment Ids
+     *
+     * 绑定设备ID清单
+     */
+    bound_equipment_ids?: Array<number> | null;
+    /**
+     * Location Desc
+     *
+     * 车间物理位置描述
+     */
+    location_desc?: string | null;
+    /**
+     * Sort Code
+     *
+     * 排序码
+     */
+    sort_code?: number;
+    /**
+     * Status
+     *
+     * 状态: 1有效 0停用
+     */
+    status?: number;
+    /**
+     * Notes
+     *
+     * 说明
+     */
+    notes?: string | null;
+};
+
+/**
+ * WorkCenterUpdate
+ */
+export type WorkCenterUpdate = {
+    /**
+     * Center Name
+     */
+    center_name?: string | null;
+    /**
+     * Workshop
+     */
+    workshop?: string | null;
+    /**
+     * Work Center Type
+     */
+    work_center_type?: string | null;
+    /**
+     * Capacity Hours Per Day
+     */
+    capacity_hours_per_day?: number | null;
+    /**
+     * Default Operator Id
+     */
+    default_operator_id?: number | null;
+    /**
+     * Default Operator Name
+     */
+    default_operator_name?: string | null;
+    /**
+     * Bound Equipment Ids
+     */
+    bound_equipment_ids?: Array<number> | null;
+    /**
+     * Location Desc
+     */
+    location_desc?: string | null;
+    /**
+     * Sort Code
+     */
+    sort_code?: number | null;
+    /**
+     * Status
+     */
+    status?: number | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
 };
 
 /**
@@ -12329,51 +14021,6 @@ export type ReleaseDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdReleasePostR
     200: unknown;
 };
 
-export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostData = {
-    body?: never;
-    path: {
-        /**
-         * Doc Id
-         */
-        doc_id: number;
-        /**
-         * Rev Id
-         */
-        rev_id: number;
-    };
-    query?: {
-        /**
-         * Action
-         *
-         * PASS(同意) 或 REJECT(驳回)
-         */
-        action?: string;
-        /**
-         * Comment
-         *
-         * 审批意见
-         */
-        comment?: string;
-    };
-    url: '/api/v1/documents/{doc_id}/revisions/{rev_id}/approve-flow';
-};
-
-export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-
-export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostError = ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostErrors[keyof ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostErrors];
-
-export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostResponses = {
-    /**
-     * Successful Response
-     */
-    200: unknown;
-};
-
 export type UploadDocumentFileApiV1DocumentsUploadPostData = {
     body: BodyUploadDocumentFileApiV1DocumentsUploadPost;
     path?: never;
@@ -12533,6 +14180,51 @@ export type GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalSt
 export type GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetError = GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetErrors[keyof GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetErrors];
 
 export type GetDocumentApprovalStatusApiV1DocumentsDocIdRevisionsRevIdApprovalStatusGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostData = {
+    body?: never;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+        /**
+         * Rev Id
+         */
+        rev_id: number;
+    };
+    query?: {
+        /**
+         * Action
+         *
+         * PASS(同意) 或 REJECT(驳回)
+         */
+        action?: string;
+        /**
+         * Comment
+         *
+         * 审批意见
+         */
+        comment?: string | null;
+    };
+    url: '/api/v1/documents/{doc_id}/revisions/{rev_id}/approve-flow';
+};
+
+export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostError = ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostErrors[keyof ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostErrors];
+
+export type ApproveDocumentFlowApiV1DocumentsDocIdRevisionsRevIdApproveFlowPostResponses = {
     /**
      * Successful Response
      */
@@ -15514,6 +17206,652 @@ export type ReviewTechNoticeApiV1PlmTechNoticesIdReviewPostResponses = {
     200: unknown;
 };
 
+export type UploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPostData = {
+    body: BodyUploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPost;
+    path?: never;
+    query?: {
+        /**
+         * Category
+         *
+         * 附件类型: proposal(方案书), agreement(技术协议), quotation(报价清单)
+         */
+        category?: string;
+    };
+    url: '/api/v1/erp/proposals/upload-attachment';
+};
+
+export type UploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPostError = UploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPostErrors[keyof UploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPostErrors];
+
+export type UploadProposalAttachmentApiV1ErpProposalsUploadAttachmentPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListProposalsApiV1ErpProposalsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         *
+         * 搜索方案号/主题/客户/装备类型
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         *
+         * 状态
+         */
+        status?: string | null;
+        /**
+         * Customer Id
+         *
+         * 客户ID
+         */
+        customer_id?: number | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/erp/proposals';
+};
+
+export type ListProposalsApiV1ErpProposalsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListProposalsApiV1ErpProposalsGetError = ListProposalsApiV1ErpProposalsGetErrors[keyof ListProposalsApiV1ErpProposalsGetErrors];
+
+export type ListProposalsApiV1ErpProposalsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateProposalApiV1ErpProposalsPostData = {
+    body: SolutionProposalCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/proposals';
+};
+
+export type CreateProposalApiV1ErpProposalsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateProposalApiV1ErpProposalsPostError = CreateProposalApiV1ErpProposalsPostErrors[keyof CreateProposalApiV1ErpProposalsPostErrors];
+
+export type CreateProposalApiV1ErpProposalsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteProposalApiV1ErpProposalsProposalIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/proposals/{proposal_id}';
+};
+
+export type DeleteProposalApiV1ErpProposalsProposalIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteProposalApiV1ErpProposalsProposalIdDeleteError = DeleteProposalApiV1ErpProposalsProposalIdDeleteErrors[keyof DeleteProposalApiV1ErpProposalsProposalIdDeleteErrors];
+
+export type DeleteProposalApiV1ErpProposalsProposalIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetProposalDetailApiV1ErpProposalsProposalIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/proposals/{proposal_id}';
+};
+
+export type GetProposalDetailApiV1ErpProposalsProposalIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProposalDetailApiV1ErpProposalsProposalIdGetError = GetProposalDetailApiV1ErpProposalsProposalIdGetErrors[keyof GetProposalDetailApiV1ErpProposalsProposalIdGetErrors];
+
+export type GetProposalDetailApiV1ErpProposalsProposalIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateProposalApiV1ErpProposalsProposalIdPutData = {
+    body: SolutionProposalUpdate;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/proposals/{proposal_id}';
+};
+
+export type UpdateProposalApiV1ErpProposalsProposalIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateProposalApiV1ErpProposalsProposalIdPutError = UpdateProposalApiV1ErpProposalsProposalIdPutErrors[keyof UpdateProposalApiV1ErpProposalsProposalIdPutErrors];
+
+export type UpdateProposalApiV1ErpProposalsProposalIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SubmitProposalReviewApiV1ErpProposalsProposalIdSubmitReviewPostData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/proposals/{proposal_id}/submit-review';
+};
+
+export type SubmitProposalReviewApiV1ErpProposalsProposalIdSubmitReviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitProposalReviewApiV1ErpProposalsProposalIdSubmitReviewPostError = SubmitProposalReviewApiV1ErpProposalsProposalIdSubmitReviewPostErrors[keyof SubmitProposalReviewApiV1ErpProposalsProposalIdSubmitReviewPostErrors];
+
+export type SubmitProposalReviewApiV1ErpProposalsProposalIdSubmitReviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CloneProposalVersionApiV1ErpProposalsProposalIdCloneVersionPostData = {
+    body?: never;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/proposals/{proposal_id}/clone-version';
+};
+
+export type CloneProposalVersionApiV1ErpProposalsProposalIdCloneVersionPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CloneProposalVersionApiV1ErpProposalsProposalIdCloneVersionPostError = CloneProposalVersionApiV1ErpProposalsProposalIdCloneVersionPostErrors[keyof CloneProposalVersionApiV1ErpProposalsProposalIdCloneVersionPostErrors];
+
+export type CloneProposalVersionApiV1ErpProposalsProposalIdCloneVersionPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AddProposalReviewApiV1ErpProposalsProposalIdReviewsPostData = {
+    body: ProposalReviewCreate;
+    path: {
+        /**
+         * Proposal Id
+         */
+        proposal_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/proposals/{proposal_id}/reviews';
+};
+
+export type AddProposalReviewApiV1ErpProposalsProposalIdReviewsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddProposalReviewApiV1ErpProposalsProposalIdReviewsPostError = AddProposalReviewApiV1ErpProposalsProposalIdReviewsPostErrors[keyof AddProposalReviewApiV1ErpProposalsProposalIdReviewsPostErrors];
+
+export type AddProposalReviewApiV1ErpProposalsProposalIdReviewsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListQuotationsApiV1ErpQuotationsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         *
+         * 搜索报价单号/主题/客户/方案号
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         *
+         * 状态
+         */
+        status?: string | null;
+        /**
+         * Customer Id
+         *
+         * 客户ID
+         */
+        customer_id?: number | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/erp/quotations';
+};
+
+export type ListQuotationsApiV1ErpQuotationsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListQuotationsApiV1ErpQuotationsGetError = ListQuotationsApiV1ErpQuotationsGetErrors[keyof ListQuotationsApiV1ErpQuotationsGetErrors];
+
+export type ListQuotationsApiV1ErpQuotationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateQuotationApiV1ErpQuotationsPostData = {
+    body: QuotationCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/quotations';
+};
+
+export type CreateQuotationApiV1ErpQuotationsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateQuotationApiV1ErpQuotationsPostError = CreateQuotationApiV1ErpQuotationsPostErrors[keyof CreateQuotationApiV1ErpQuotationsPostErrors];
+
+export type CreateQuotationApiV1ErpQuotationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetQuotationDetailApiV1ErpQuotationsQuotationIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Quotation Id
+         */
+        quotation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/quotations/{quotation_id}';
+};
+
+export type GetQuotationDetailApiV1ErpQuotationsQuotationIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetQuotationDetailApiV1ErpQuotationsQuotationIdGetError = GetQuotationDetailApiV1ErpQuotationsQuotationIdGetErrors[keyof GetQuotationDetailApiV1ErpQuotationsQuotationIdGetErrors];
+
+export type GetQuotationDetailApiV1ErpQuotationsQuotationIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateQuotationApiV1ErpQuotationsQuotationIdPutData = {
+    body: QuotationUpdate;
+    path: {
+        /**
+         * Quotation Id
+         */
+        quotation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/quotations/{quotation_id}';
+};
+
+export type UpdateQuotationApiV1ErpQuotationsQuotationIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateQuotationApiV1ErpQuotationsQuotationIdPutError = UpdateQuotationApiV1ErpQuotationsQuotationIdPutErrors[keyof UpdateQuotationApiV1ErpQuotationsQuotationIdPutErrors];
+
+export type UpdateQuotationApiV1ErpQuotationsQuotationIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SendQuotationApiV1ErpQuotationsQuotationIdSendPostData = {
+    body?: never;
+    path: {
+        /**
+         * Quotation Id
+         */
+        quotation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/quotations/{quotation_id}/send';
+};
+
+export type SendQuotationApiV1ErpQuotationsQuotationIdSendPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SendQuotationApiV1ErpQuotationsQuotationIdSendPostError = SendQuotationApiV1ErpQuotationsQuotationIdSendPostErrors[keyof SendQuotationApiV1ErpQuotationsQuotationIdSendPostErrors];
+
+export type SendQuotationApiV1ErpQuotationsQuotationIdSendPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RecordCustomerFeedbackApiV1ErpQuotationsQuotationIdFeedbackPostData = {
+    body: QuotationFeedbackRequest;
+    path: {
+        /**
+         * Quotation Id
+         */
+        quotation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/quotations/{quotation_id}/feedback';
+};
+
+export type RecordCustomerFeedbackApiV1ErpQuotationsQuotationIdFeedbackPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordCustomerFeedbackApiV1ErpQuotationsQuotationIdFeedbackPostError = RecordCustomerFeedbackApiV1ErpQuotationsQuotationIdFeedbackPostErrors[keyof RecordCustomerFeedbackApiV1ErpQuotationsQuotationIdFeedbackPostErrors];
+
+export type RecordCustomerFeedbackApiV1ErpQuotationsQuotationIdFeedbackPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ConvertQuotationToAgreementApiV1ErpQuotationsQuotationIdConvertToAgreementPostData = {
+    body?: never;
+    path: {
+        /**
+         * Quotation Id
+         */
+        quotation_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/quotations/{quotation_id}/convert-to-agreement';
+};
+
+export type ConvertQuotationToAgreementApiV1ErpQuotationsQuotationIdConvertToAgreementPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConvertQuotationToAgreementApiV1ErpQuotationsQuotationIdConvertToAgreementPostError = ConvertQuotationToAgreementApiV1ErpQuotationsQuotationIdConvertToAgreementPostErrors[keyof ConvertQuotationToAgreementApiV1ErpQuotationsQuotationIdConvertToAgreementPostErrors];
+
+export type ConvertQuotationToAgreementApiV1ErpQuotationsQuotationIdConvertToAgreementPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListAgreementsApiV1ErpAgreementsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         *
+         * 搜索协议号/名称/客户/报价单号/方案号
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         *
+         * 协议状态
+         */
+        status?: string | null;
+        /**
+         * Customer Id
+         *
+         * 客户ID
+         */
+        customer_id?: number | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/erp/agreements';
+};
+
+export type ListAgreementsApiV1ErpAgreementsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAgreementsApiV1ErpAgreementsGetError = ListAgreementsApiV1ErpAgreementsGetErrors[keyof ListAgreementsApiV1ErpAgreementsGetErrors];
+
+export type ListAgreementsApiV1ErpAgreementsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetAgreementDetailApiV1ErpAgreementsAgreementIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Agreement Id
+         */
+        agreement_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/agreements/{agreement_id}';
+};
+
+export type GetAgreementDetailApiV1ErpAgreementsAgreementIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetAgreementDetailApiV1ErpAgreementsAgreementIdGetError = GetAgreementDetailApiV1ErpAgreementsAgreementIdGetErrors[keyof GetAgreementDetailApiV1ErpAgreementsAgreementIdGetErrors];
+
+export type GetAgreementDetailApiV1ErpAgreementsAgreementIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateAgreementApiV1ErpAgreementsAgreementIdPutData = {
+    body: TechnicalAgreementUpdate;
+    path: {
+        /**
+         * Agreement Id
+         */
+        agreement_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/agreements/{agreement_id}';
+};
+
+export type UpdateAgreementApiV1ErpAgreementsAgreementIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateAgreementApiV1ErpAgreementsAgreementIdPutError = UpdateAgreementApiV1ErpAgreementsAgreementIdPutErrors[keyof UpdateAgreementApiV1ErpAgreementsAgreementIdPutErrors];
+
+export type UpdateAgreementApiV1ErpAgreementsAgreementIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SignAgreementApiV1ErpAgreementsAgreementIdSignPostData = {
+    body: TechnicalAgreementSignRequest;
+    path: {
+        /**
+         * Agreement Id
+         */
+        agreement_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/agreements/{agreement_id}/sign';
+};
+
+export type SignAgreementApiV1ErpAgreementsAgreementIdSignPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SignAgreementApiV1ErpAgreementsAgreementIdSignPostError = SignAgreementApiV1ErpAgreementsAgreementIdSignPostErrors[keyof SignAgreementApiV1ErpAgreementsAgreementIdSignPostErrors];
+
+export type SignAgreementApiV1ErpAgreementsAgreementIdSignPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ConvertAgreementToSalesOrderApiV1ErpAgreementsAgreementIdConvertToOrderPostData = {
+    body: AgreementConvertToOrderRequest;
+    path: {
+        /**
+         * Agreement Id
+         */
+        agreement_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/agreements/{agreement_id}/convert-to-order';
+};
+
+export type ConvertAgreementToSalesOrderApiV1ErpAgreementsAgreementIdConvertToOrderPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConvertAgreementToSalesOrderApiV1ErpAgreementsAgreementIdConvertToOrderPostError = ConvertAgreementToSalesOrderApiV1ErpAgreementsAgreementIdConvertToOrderPostErrors[keyof ConvertAgreementToSalesOrderApiV1ErpAgreementsAgreementIdConvertToOrderPostErrors];
+
+export type ConvertAgreementToSalesOrderApiV1ErpAgreementsAgreementIdConvertToOrderPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type UploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPostData = {
     body: BodyUploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPost;
     path?: never;
@@ -17100,6 +19438,587 @@ export type ConfirmShippingApiV1ErpShippingShippingIdConfirmPostErrors = {
 export type ConfirmShippingApiV1ErpShippingShippingIdConfirmPostError = ConfirmShippingApiV1ErpShippingShippingIdConfirmPostErrors[keyof ConfirmShippingApiV1ErpShippingShippingIdConfirmPostErrors];
 
 export type ConfirmShippingApiV1ErpShippingShippingIdConfirmPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetVehicleSummaryApiV1ErpVehiclesSummaryGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/summary';
+};
+
+export type GetVehicleSummaryApiV1ErpVehiclesSummaryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListFleetVehiclesApiV1ErpVehiclesFleetGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/fleet';
+};
+
+export type ListFleetVehiclesApiV1ErpVehiclesFleetGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateFleetVehicleApiV1ErpVehiclesFleetPostData = {
+    body: VehicleCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/fleet';
+};
+
+export type CreateFleetVehicleApiV1ErpVehiclesFleetPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateFleetVehicleApiV1ErpVehiclesFleetPostError = CreateFleetVehicleApiV1ErpVehiclesFleetPostErrors[keyof CreateFleetVehicleApiV1ErpVehiclesFleetPostErrors];
+
+export type CreateFleetVehicleApiV1ErpVehiclesFleetPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateFleetVehicleApiV1ErpVehiclesFleetVehicleIdPutData = {
+    body: VehicleUpdate;
+    path: {
+        /**
+         * Vehicle Id
+         */
+        vehicle_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/fleet/{vehicle_id}';
+};
+
+export type UpdateFleetVehicleApiV1ErpVehiclesFleetVehicleIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateFleetVehicleApiV1ErpVehiclesFleetVehicleIdPutError = UpdateFleetVehicleApiV1ErpVehiclesFleetVehicleIdPutErrors[keyof UpdateFleetVehicleApiV1ErpVehiclesFleetVehicleIdPutErrors];
+
+export type UpdateFleetVehicleApiV1ErpVehiclesFleetVehicleIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetNextApplyNoApiV1ErpVehiclesAppliesNextNoGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/next-no';
+};
+
+export type GetNextApplyNoApiV1ErpVehiclesAppliesNextNoGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CheckDispatchConflictsApiV1ErpVehiclesAppliesConflictsGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Planned Start Time
+         *
+         * 计划用车时间
+         */
+        planned_start_time: string;
+        /**
+         * Planned Return Time
+         *
+         * 计划返回时间
+         */
+        planned_return_time?: string | null;
+        /**
+         * Exclude Apply Id
+         *
+         * 排除的当前申请单ID
+         */
+        exclude_apply_id?: number | null;
+    };
+    url: '/api/v1/erp/vehicles/applies/conflicts';
+};
+
+export type CheckDispatchConflictsApiV1ErpVehiclesAppliesConflictsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckDispatchConflictsApiV1ErpVehiclesAppliesConflictsGetError = CheckDispatchConflictsApiV1ErpVehiclesAppliesConflictsGetErrors[keyof CheckDispatchConflictsApiV1ErpVehiclesAppliesConflictsGetErrors];
+
+export type CheckDispatchConflictsApiV1ErpVehiclesAppliesConflictsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ExportAppliesCsvApiV1ErpVehiclesAppliesExportCsvGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         *
+         * 按单据状态筛选
+         */
+        status?: string | null;
+    };
+    url: '/api/v1/erp/vehicles/applies/export/csv';
+};
+
+export type ExportAppliesCsvApiV1ErpVehiclesAppliesExportCsvGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportAppliesCsvApiV1ErpVehiclesAppliesExportCsvGetError = ExportAppliesCsvApiV1ErpVehiclesAppliesExportCsvGetErrors[keyof ExportAppliesCsvApiV1ErpVehiclesAppliesExportCsvGetErrors];
+
+export type ExportAppliesCsvApiV1ErpVehiclesAppliesExportCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DownloadImportTemplateApiV1ErpVehiclesAppliesImportTemplateCsvGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/import-template/csv';
+};
+
+export type DownloadImportTemplateApiV1ErpVehiclesAppliesImportTemplateCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListVehicleAppliesApiV1ErpVehiclesAppliesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         *
+         * 单号/标题/用车人/地址/司机/作业号模糊搜索
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         *
+         * 单据状态: DRAFT, IN_PROGRESS, EFFECTIVE, CANCELLED, REJECTED
+         */
+        status?: string | null;
+        /**
+         * Current Node
+         *
+         * 流程节点过滤
+         */
+        current_node?: string | null;
+        /**
+         * Requested Car Type
+         *
+         * 拟申请车型过滤
+         */
+        requested_car_type?: string | null;
+        /**
+         * Apply Reason
+         *
+         * 用车事由过滤
+         */
+        apply_reason?: string | null;
+        /**
+         * Vehicle Name
+         *
+         * 指派车辆过滤
+         */
+        vehicle_name?: string | null;
+        /**
+         * Driver Name
+         *
+         * 驾驶员过滤
+         */
+        driver_name?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/erp/vehicles/applies';
+};
+
+export type ListVehicleAppliesApiV1ErpVehiclesAppliesGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListVehicleAppliesApiV1ErpVehiclesAppliesGetError = ListVehicleAppliesApiV1ErpVehiclesAppliesGetErrors[keyof ListVehicleAppliesApiV1ErpVehiclesAppliesGetErrors];
+
+export type ListVehicleAppliesApiV1ErpVehiclesAppliesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateVehicleApplyApiV1ErpVehiclesAppliesPostData = {
+    body: VehicleApplyCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies';
+};
+
+export type CreateVehicleApplyApiV1ErpVehiclesAppliesPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateVehicleApplyApiV1ErpVehiclesAppliesPostError = CreateVehicleApplyApiV1ErpVehiclesAppliesPostErrors[keyof CreateVehicleApplyApiV1ErpVehiclesAppliesPostErrors];
+
+export type CreateVehicleApplyApiV1ErpVehiclesAppliesPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ImportVehicleAppliesJsonApiV1ErpVehiclesAppliesImportPostData = {
+    body: VehicleApplyImportRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/import';
+};
+
+export type ImportVehicleAppliesJsonApiV1ErpVehiclesAppliesImportPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportVehicleAppliesJsonApiV1ErpVehiclesAppliesImportPostError = ImportVehicleAppliesJsonApiV1ErpVehiclesAppliesImportPostErrors[keyof ImportVehicleAppliesJsonApiV1ErpVehiclesAppliesImportPostErrors];
+
+export type ImportVehicleAppliesJsonApiV1ErpVehiclesAppliesImportPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePostData = {
+    body: BodyImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePost;
+    path?: never;
+    query?: {
+        /**
+         * Skip Duplicates
+         *
+         * 是否按申请单号/标题跳过重复项
+         */
+        skip_duplicates?: boolean;
+    };
+    url: '/api/v1/erp/vehicles/applies/import-file';
+};
+
+export type ImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePostError = ImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePostErrors[keyof ImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePostErrors];
+
+export type ImportVehicleAppliesFileApiV1ErpVehiclesAppliesImportFilePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetVehicleApplyApiV1ErpVehiclesAppliesApplyIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}';
+};
+
+export type GetVehicleApplyApiV1ErpVehiclesAppliesApplyIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetVehicleApplyApiV1ErpVehiclesAppliesApplyIdGetError = GetVehicleApplyApiV1ErpVehiclesAppliesApplyIdGetErrors[keyof GetVehicleApplyApiV1ErpVehiclesAppliesApplyIdGetErrors];
+
+export type GetVehicleApplyApiV1ErpVehiclesAppliesApplyIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateVehicleApplyApiV1ErpVehiclesAppliesApplyIdPutData = {
+    body: VehicleApplyUpdate;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}';
+};
+
+export type UpdateVehicleApplyApiV1ErpVehiclesAppliesApplyIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateVehicleApplyApiV1ErpVehiclesAppliesApplyIdPutError = UpdateVehicleApplyApiV1ErpVehiclesAppliesApplyIdPutErrors[keyof UpdateVehicleApplyApiV1ErpVehiclesAppliesApplyIdPutErrors];
+
+export type UpdateVehicleApplyApiV1ErpVehiclesAppliesApplyIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SubmitVehicleApplyApiV1ErpVehiclesAppliesApplyIdSubmitPostData = {
+    body?: never;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/submit';
+};
+
+export type SubmitVehicleApplyApiV1ErpVehiclesAppliesApplyIdSubmitPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitVehicleApplyApiV1ErpVehiclesAppliesApplyIdSubmitPostError = SubmitVehicleApplyApiV1ErpVehiclesAppliesApplyIdSubmitPostErrors[keyof SubmitVehicleApplyApiV1ErpVehiclesAppliesApplyIdSubmitPostErrors];
+
+export type SubmitVehicleApplyApiV1ErpVehiclesAppliesApplyIdSubmitPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeptApproveApplyApiV1ErpVehiclesAppliesApplyIdDeptApprovePostData = {
+    body: DeptApproveRequest;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/dept-approve';
+};
+
+export type DeptApproveApplyApiV1ErpVehiclesAppliesApplyIdDeptApprovePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeptApproveApplyApiV1ErpVehiclesAppliesApplyIdDeptApprovePostError = DeptApproveApplyApiV1ErpVehiclesAppliesApplyIdDeptApprovePostErrors[keyof DeptApproveApplyApiV1ErpVehiclesAppliesApplyIdDeptApprovePostErrors];
+
+export type DeptApproveApplyApiV1ErpVehiclesAppliesApplyIdDeptApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type PartyApproveApplyApiV1ErpVehiclesAppliesApplyIdPartyApprovePostData = {
+    body: PartyOfficeApproveRequest;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/party-approve';
+};
+
+export type PartyApproveApplyApiV1ErpVehiclesAppliesApplyIdPartyApprovePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PartyApproveApplyApiV1ErpVehiclesAppliesApplyIdPartyApprovePostError = PartyApproveApplyApiV1ErpVehiclesAppliesApplyIdPartyApprovePostErrors[keyof PartyApproveApplyApiV1ErpVehiclesAppliesApplyIdPartyApprovePostErrors];
+
+export type PartyApproveApplyApiV1ErpVehiclesAppliesApplyIdPartyApprovePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type LogisticsDispatchApplyApiV1ErpVehiclesAppliesApplyIdLogisticsDispatchPostData = {
+    body: LogisticsDispatchRequest;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/logistics-dispatch';
+};
+
+export type LogisticsDispatchApplyApiV1ErpVehiclesAppliesApplyIdLogisticsDispatchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type LogisticsDispatchApplyApiV1ErpVehiclesAppliesApplyIdLogisticsDispatchPostError = LogisticsDispatchApplyApiV1ErpVehiclesAppliesApplyIdLogisticsDispatchPostErrors[keyof LogisticsDispatchApplyApiV1ErpVehiclesAppliesApplyIdLogisticsDispatchPostErrors];
+
+export type LogisticsDispatchApplyApiV1ErpVehiclesAppliesApplyIdLogisticsDispatchPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GuardCheckApplyApiV1ErpVehiclesAppliesApplyIdGuardCheckPostData = {
+    body: GuardCheckRequest;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/guard-check';
+};
+
+export type GuardCheckApplyApiV1ErpVehiclesAppliesApplyIdGuardCheckPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GuardCheckApplyApiV1ErpVehiclesAppliesApplyIdGuardCheckPostError = GuardCheckApplyApiV1ErpVehiclesAppliesApplyIdGuardCheckPostErrors[keyof GuardCheckApplyApiV1ErpVehiclesAppliesApplyIdGuardCheckPostErrors];
+
+export type GuardCheckApplyApiV1ErpVehiclesAppliesApplyIdGuardCheckPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SpecialExplainApplyApiV1ErpVehiclesAppliesApplyIdSpecialExplainPostData = {
+    body: SpecialExplainRequest;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/special-explain';
+};
+
+export type SpecialExplainApplyApiV1ErpVehiclesAppliesApplyIdSpecialExplainPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SpecialExplainApplyApiV1ErpVehiclesAppliesApplyIdSpecialExplainPostError = SpecialExplainApplyApiV1ErpVehiclesAppliesApplyIdSpecialExplainPostErrors[keyof SpecialExplainApplyApiV1ErpVehiclesAppliesApplyIdSpecialExplainPostErrors];
+
+export type SpecialExplainApplyApiV1ErpVehiclesAppliesApplyIdSpecialExplainPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPostData = {
+    body?: BodyCancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPost;
+    path: {
+        /**
+         * Apply Id
+         */
+        apply_id: number;
+    };
+    query?: never;
+    url: '/api/v1/erp/vehicles/applies/{apply_id}/cancel';
+};
+
+export type CancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPostError = CancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPostErrors[keyof CancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPostErrors];
+
+export type CancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPostResponses = {
     /**
      * Successful Response
      */
@@ -19613,6 +22532,801 @@ export type SignElecCommissioningApiV1MesCommissioningCommIdSignElecPostErrors =
 export type SignElecCommissioningApiV1MesCommissioningCommIdSignElecPostError = SignElecCommissioningApiV1MesCommissioningCommIdSignElecPostErrors[keyof SignElecCommissioningApiV1MesCommissioningCommIdSignElecPostErrors];
 
 export type SignElecCommissioningApiV1MesCommissioningCommIdSignElecPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListWorkCentersApiV1MesWorkCentersGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Workshop
+         *
+         * 所属车间过滤
+         */
+        workshop?: string | null;
+        /**
+         * Center Type
+         *
+         * 工作中心类型过滤
+         */
+        center_type?: string | null;
+        /**
+         * Keyword
+         *
+         * 编码或名称模糊检索
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         *
+         * 状态过滤
+         */
+        status?: number | null;
+    };
+    url: '/api/v1/mes/work-centers';
+};
+
+export type ListWorkCentersApiV1MesWorkCentersGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListWorkCentersApiV1MesWorkCentersGetError = ListWorkCentersApiV1MesWorkCentersGetErrors[keyof ListWorkCentersApiV1MesWorkCentersGetErrors];
+
+export type ListWorkCentersApiV1MesWorkCentersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateWorkCenterApiV1MesWorkCentersPostData = {
+    body: WorkCenterCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/work-centers';
+};
+
+export type CreateWorkCenterApiV1MesWorkCentersPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateWorkCenterApiV1MesWorkCentersPostError = CreateWorkCenterApiV1MesWorkCentersPostErrors[keyof CreateWorkCenterApiV1MesWorkCentersPostErrors];
+
+export type CreateWorkCenterApiV1MesWorkCentersPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteWorkCenterApiV1MesWorkCentersWcIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Wc Id
+         */
+        wc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/work-centers/{wc_id}';
+};
+
+export type DeleteWorkCenterApiV1MesWorkCentersWcIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteWorkCenterApiV1MesWorkCentersWcIdDeleteError = DeleteWorkCenterApiV1MesWorkCentersWcIdDeleteErrors[keyof DeleteWorkCenterApiV1MesWorkCentersWcIdDeleteErrors];
+
+export type DeleteWorkCenterApiV1MesWorkCentersWcIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateWorkCenterApiV1MesWorkCentersWcIdPutData = {
+    body: WorkCenterUpdate;
+    path: {
+        /**
+         * Wc Id
+         */
+        wc_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/work-centers/{wc_id}';
+};
+
+export type UpdateWorkCenterApiV1MesWorkCentersWcIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateWorkCenterApiV1MesWorkCentersWcIdPutError = UpdateWorkCenterApiV1MesWorkCentersWcIdPutErrors[keyof UpdateWorkCenterApiV1MesWorkCentersWcIdPutErrors];
+
+export type UpdateWorkCenterApiV1MesWorkCentersWcIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CheckWorkOrderKittingApiV1MesKittingCheckWorkOrderIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Work Order Id
+         */
+        work_order_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/kitting/check/{work_order_id}';
+};
+
+export type CheckWorkOrderKittingApiV1MesKittingCheckWorkOrderIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckWorkOrderKittingApiV1MesKittingCheckWorkOrderIdGetError = CheckWorkOrderKittingApiV1MesKittingCheckWorkOrderIdGetErrors[keyof CheckWorkOrderKittingApiV1MesKittingCheckWorkOrderIdGetErrors];
+
+export type CheckWorkOrderKittingApiV1MesKittingCheckWorkOrderIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DispatchWorkOrderTravelerApiV1MesTravelersDispatchPostData = {
+    body: TravelerCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/travelers/dispatch';
+};
+
+export type DispatchWorkOrderTravelerApiV1MesTravelersDispatchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DispatchWorkOrderTravelerApiV1MesTravelersDispatchPostError = DispatchWorkOrderTravelerApiV1MesTravelersDispatchPostErrors[keyof DispatchWorkOrderTravelerApiV1MesTravelersDispatchPostErrors];
+
+export type DispatchWorkOrderTravelerApiV1MesTravelersDispatchPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListTravelersApiV1MesTravelersGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Job No
+         *
+         * 非标作业号过滤
+         */
+        job_no?: string | null;
+        /**
+         * Status
+         *
+         * 流转状态过滤
+         */
+        status?: string | null;
+        /**
+         * Keyword
+         *
+         * 卡号/序列号模糊检索
+         */
+        keyword?: string | null;
+        /**
+         * Page
+         *
+         * 页码
+         */
+        page?: number;
+        /**
+         * Size
+         *
+         * 每页条数
+         */
+        size?: number;
+    };
+    url: '/api/v1/mes/travelers';
+};
+
+export type ListTravelersApiV1MesTravelersGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListTravelersApiV1MesTravelersGetError = ListTravelersApiV1MesTravelersGetErrors[keyof ListTravelersApiV1MesTravelersGetErrors];
+
+export type ListTravelersApiV1MesTravelersGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetTravelerDetailApiV1MesTravelersTravelerIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Traveler Id
+         */
+        traveler_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/travelers/{traveler_id}';
+};
+
+export type GetTravelerDetailApiV1MesTravelersTravelerIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTravelerDetailApiV1MesTravelersTravelerIdGetError = GetTravelerDetailApiV1MesTravelersTravelerIdGetErrors[keyof GetTravelerDetailApiV1MesTravelersTravelerIdGetErrors];
+
+export type GetTravelerDetailApiV1MesTravelersTravelerIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ClockInOperationApiV1MesOperationsExecutionIdClockInPostData = {
+    body: OperationClockInRequest;
+    path: {
+        /**
+         * Execution Id
+         */
+        execution_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/operations/{execution_id}/clock-in';
+};
+
+export type ClockInOperationApiV1MesOperationsExecutionIdClockInPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClockInOperationApiV1MesOperationsExecutionIdClockInPostError = ClockInOperationApiV1MesOperationsExecutionIdClockInPostErrors[keyof ClockInOperationApiV1MesOperationsExecutionIdClockInPostErrors];
+
+export type ClockInOperationApiV1MesOperationsExecutionIdClockInPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReportOperationCompletionApiV1MesOperationsExecutionIdReportPostData = {
+    body: OperationReportRequest;
+    path: {
+        /**
+         * Execution Id
+         */
+        execution_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/operations/{execution_id}/report';
+};
+
+export type ReportOperationCompletionApiV1MesOperationsExecutionIdReportPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReportOperationCompletionApiV1MesOperationsExecutionIdReportPostError = ReportOperationCompletionApiV1MesOperationsExecutionIdReportPostErrors[keyof ReportOperationCompletionApiV1MesOperationsExecutionIdReportPostErrors];
+
+export type ReportOperationCompletionApiV1MesOperationsExecutionIdReportPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetStationContextApiV1MesStationsStationIdContextGetData = {
+    body?: never;
+    path: {
+        /**
+         * Station Id
+         */
+        station_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/stations/{station_id}/context';
+};
+
+export type GetStationContextApiV1MesStationsStationIdContextGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetStationContextApiV1MesStationsStationIdContextGetError = GetStationContextApiV1MesStationsStationIdContextGetErrors[keyof GetStationContextApiV1MesStationsStationIdContextGetErrors];
+
+export type GetStationContextApiV1MesStationsStationIdContextGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetEwiDetailApiV1MesStationsEwiExecutionIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Execution Id
+         */
+        execution_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/stations/ewi/{execution_id}';
+};
+
+export type GetEwiDetailApiV1MesStationsEwiExecutionIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEwiDetailApiV1MesStationsEwiExecutionIdGetError = GetEwiDetailApiV1MesStationsEwiExecutionIdGetErrors[keyof GetEwiDetailApiV1MesStationsEwiExecutionIdGetErrors];
+
+export type GetEwiDetailApiV1MesStationsEwiExecutionIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type TriggerAndonApiV1MesAndonTriggerPostData = {
+    body: AndonTriggerRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/andon/trigger';
+};
+
+export type TriggerAndonApiV1MesAndonTriggerPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TriggerAndonApiV1MesAndonTriggerPostError = TriggerAndonApiV1MesAndonTriggerPostErrors[keyof TriggerAndonApiV1MesAndonTriggerPostErrors];
+
+export type TriggerAndonApiV1MesAndonTriggerPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RespondAndonApiV1MesAndonEventIdRespondPostData = {
+    body: AndonRespondRequest;
+    path: {
+        /**
+         * Event Id
+         */
+        event_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/andon/{event_id}/respond';
+};
+
+export type RespondAndonApiV1MesAndonEventIdRespondPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RespondAndonApiV1MesAndonEventIdRespondPostError = RespondAndonApiV1MesAndonEventIdRespondPostErrors[keyof RespondAndonApiV1MesAndonEventIdRespondPostErrors];
+
+export type RespondAndonApiV1MesAndonEventIdRespondPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ResolveAndonApiV1MesAndonEventIdResolvePostData = {
+    body: AndonResolveRequest;
+    path: {
+        /**
+         * Event Id
+         */
+        event_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/andon/{event_id}/resolve';
+};
+
+export type ResolveAndonApiV1MesAndonEventIdResolvePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ResolveAndonApiV1MesAndonEventIdResolvePostError = ResolveAndonApiV1MesAndonEventIdResolvePostErrors[keyof ResolveAndonApiV1MesAndonEventIdResolvePostErrors];
+
+export type ResolveAndonApiV1MesAndonEventIdResolvePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CloseAndonApiV1MesAndonEventIdClosePostData = {
+    body?: never;
+    path: {
+        /**
+         * Event Id
+         */
+        event_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/andon/{event_id}/close';
+};
+
+export type CloseAndonApiV1MesAndonEventIdClosePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CloseAndonApiV1MesAndonEventIdClosePostError = CloseAndonApiV1MesAndonEventIdClosePostErrors[keyof CloseAndonApiV1MesAndonEventIdClosePostErrors];
+
+export type CloseAndonApiV1MesAndonEventIdClosePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListAndonEventsApiV1MesAndonEventsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Work Center Id
+         *
+         * 工作中心ID
+         */
+        work_center_id?: number | null;
+        /**
+         * Event Type
+         *
+         * 异常类别
+         */
+        event_type?: string | null;
+        /**
+         * Status
+         *
+         * 状态
+         */
+        status?: string | null;
+        /**
+         * Severity
+         *
+         * 紧急等级
+         */
+        severity?: string | null;
+        /**
+         * Keyword
+         *
+         * 单号/标题/描述/上报人
+         */
+        keyword?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/mes/andon/events';
+};
+
+export type ListAndonEventsApiV1MesAndonEventsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListAndonEventsApiV1MesAndonEventsGetError = ListAndonEventsApiV1MesAndonEventsGetErrors[keyof ListAndonEventsApiV1MesAndonEventsGetErrors];
+
+export type ListAndonEventsApiV1MesAndonEventsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CheckAndonEscalationApiV1MesAndonCheckEscalationPostData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/andon/check-escalation';
+};
+
+export type CheckAndonEscalationApiV1MesAndonCheckEscalationPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateQualityInspectionApiV1MesQualityInspectPostData = {
+    body: QualityInspectionCreateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/quality/inspect';
+};
+
+export type CreateQualityInspectionApiV1MesQualityInspectPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateQualityInspectionApiV1MesQualityInspectPostError = CreateQualityInspectionApiV1MesQualityInspectPostErrors[keyof CreateQualityInspectionApiV1MesQualityInspectPostErrors];
+
+export type CreateQualityInspectionApiV1MesQualityInspectPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListQualityInspectionsApiV1MesQualityInspectionsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Traveler Id
+         *
+         * 流转卡ID
+         */
+        traveler_id?: number | null;
+        /**
+         * Operation Execution Id
+         *
+         * 工步执行ID
+         */
+        operation_execution_id?: number | null;
+        /**
+         * Inspection Type
+         *
+         * 检验类型: FIRST_PIECE, IN_PROCESS, FINAL
+         */
+        inspection_type?: string | null;
+        /**
+         * Check Result
+         *
+         * 结论: PASS, FAIL, CONCESSION
+         */
+        check_result?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/mes/quality/inspections';
+};
+
+export type ListQualityInspectionsApiV1MesQualityInspectionsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListQualityInspectionsApiV1MesQualityInspectionsGetError = ListQualityInspectionsApiV1MesQualityInspectionsGetErrors[keyof ListQualityInspectionsApiV1MesQualityInspectionsGetErrors];
+
+export type ListQualityInspectionsApiV1MesQualityInspectionsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RecordComponentAssemblyApiV1MesGenealogyAssemblePostData = {
+    body: AsBuiltAssembleRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/genealogy/assemble';
+};
+
+export type RecordComponentAssemblyApiV1MesGenealogyAssemblePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RecordComponentAssemblyApiV1MesGenealogyAssemblePostError = RecordComponentAssemblyApiV1MesGenealogyAssemblePostErrors[keyof RecordComponentAssemblyApiV1MesGenealogyAssemblePostErrors];
+
+export type RecordComponentAssemblyApiV1MesGenealogyAssemblePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetTravelerGenealogyApiV1MesGenealogyTravelerIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Traveler Id
+         */
+        traveler_id: number;
+    };
+    query?: never;
+    url: '/api/v1/mes/genealogy/{traveler_id}';
+};
+
+export type GetTravelerGenealogyApiV1MesGenealogyTravelerIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTravelerGenealogyApiV1MesGenealogyTravelerIdGetError = GetTravelerGenealogyApiV1MesGenealogyTravelerIdGetErrors[keyof GetTravelerGenealogyApiV1MesGenealogyTravelerIdGetErrors];
+
+export type GetTravelerGenealogyApiV1MesGenealogyTravelerIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type TraceProductHistoryApiV1MesGenealogyTraceQueryGetData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Query Code
+         *
+         * 成台序列号/流转卡号/工单号/零件序列号/批次号
+         */
+        query_code: string;
+    };
+    url: '/api/v1/mes/genealogy/trace/query';
+};
+
+export type TraceProductHistoryApiV1MesGenealogyTraceQueryGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type TraceProductHistoryApiV1MesGenealogyTraceQueryGetError = TraceProductHistoryApiV1MesGenealogyTraceQueryGetErrors[keyof TraceProductHistoryApiV1MesGenealogyTraceQueryGetErrors];
+
+export type TraceProductHistoryApiV1MesGenealogyTraceQueryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetOeeMetricsApiV1MesAnalyticsOeeGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Work Center Id
+         *
+         * 工作中心ID (可选)
+         */
+        work_center_id?: number | null;
+        /**
+         * Days
+         *
+         * 统计时间跨度 (天)
+         */
+        days?: number;
+    };
+    url: '/api/v1/mes/analytics/oee';
+};
+
+export type GetOeeMetricsApiV1MesAnalyticsOeeGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetOeeMetricsApiV1MesAnalyticsOeeGetError = GetOeeMetricsApiV1MesAnalyticsOeeGetErrors[keyof GetOeeMetricsApiV1MesAnalyticsOeeGetErrors];
+
+export type GetOeeMetricsApiV1MesAnalyticsOeeGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetDowntimeParetoApiV1MesAnalyticsDowntimeParetoGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Days
+         *
+         * 统计时间跨度 (天)
+         */
+        days?: number;
+    };
+    url: '/api/v1/mes/analytics/downtime-pareto';
+};
+
+export type GetDowntimeParetoApiV1MesAnalyticsDowntimeParetoGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetDowntimeParetoApiV1MesAnalyticsDowntimeParetoGetError = GetDowntimeParetoApiV1MesAnalyticsDowntimeParetoGetErrors[keyof GetDowntimeParetoApiV1MesAnalyticsDowntimeParetoGetErrors];
+
+export type GetDowntimeParetoApiV1MesAnalyticsDowntimeParetoGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetCockpitSummaryApiV1MesAnalyticsCockpitGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/mes/analytics/cockpit';
+};
+
+export type GetCockpitSummaryApiV1MesAnalyticsCockpitGetResponses = {
     /**
      * Successful Response
      */

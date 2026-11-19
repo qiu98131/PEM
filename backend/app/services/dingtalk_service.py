@@ -148,8 +148,12 @@ class DingTalkService:
         auth_code = auth_code.strip()
 
         if auth_code.startswith("mock_"):
+            import os
+            if "PYTEST_CURRENT_TEST" not in os.environ and os.environ.get("ENVIRONMENT") != "test":
+                raise Exception("非法的免登授权码，生产与日常环境禁止使用测试凭证登录")
             return {
                 "userid": f"mock_user_{auth_code}",
+                "unionid": f"mock_union_{auth_code}",
                 "name": "测试管理员 (Mock)",
                 "avatar": "https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png",
                 "mobile": "13800138000",
@@ -187,12 +191,15 @@ class DingTalkService:
 
             result = data.get("result", {})
             userid = result.get("userid")
+            if not userid:
+                raise Exception("未能从钉钉端内获取到有效的员工 UserID，拒绝匿名免登")
             real_name = result.get("name")
+            unionid = result.get("unionid")
             avatar = None
             mobile = None
             department = "制造协同部"
 
-            # 进一步获取员工详细信息（手机号、头像、职务）
+            # 进一步获取员工详细信息（手机号、头像、职务、unionid）
             try:
                 user_detail_url = f"https://oapi.dingtalk.com/topapi/v2/user/get?access_token={token}"
                 detail_resp = await client.post(user_detail_url, json={"userid": userid}, timeout=5.0)
@@ -200,6 +207,7 @@ class DingTalkService:
                 if detail_data.get("errcode") == 0:
                     detail = detail_data.get("result", {})
                     real_name = detail.get("name") or real_name
+                    unionid = detail.get("unionid") or unionid
                     avatar = detail.get("avatar")
                     mobile = detail.get("mobile")
                     title = detail.get("title")
@@ -210,7 +218,8 @@ class DingTalkService:
 
             return {
                 "userid": userid,
-                "name": real_name or "钉钉员工",
+                "unionid": unionid,
+                "name": real_name or "",
                 "avatar": avatar,
                 "mobile": mobile,
                 "department": department,
@@ -245,13 +254,13 @@ class DingTalkService:
             info_data = info_resp.json()
 
             union_id = info_data.get("unionId")
-            real_name = info_data.get("nick") or info_data.get("name", "钉钉员工")
+            real_name = info_data.get("nick") or info_data.get("name", "")
             avatar = info_data.get("avatarUrl")
             mobile = info_data.get("mobile")
-            userid = info_data.get("openId") or union_id
+            userid = None
             department = "制造协同部"
 
-            # 尝试通过 unionid 查询企业内部通讯录的真实工号与职位
+            # 通过 unionid 查询企业内部通讯录的真实工号与职位
             if union_id:
                 try:
                     token = await self.get_access_token()
@@ -259,24 +268,26 @@ class DingTalkService:
                     u_resp = await client.post(by_unionid_url, json={"unionid": union_id}, timeout=5.0)
                     u_data = u_resp.json()
                     if u_data.get("errcode") == 0:
-                        userid = u_data.get("result", {}).get("userid") or userid
+                        userid = u_data.get("result", {}).get("userid")
 
-                        detail_url = f"https://oapi.dingtalk.com/topapi/v2/user/get?access_token={token}"
-                        detail_resp = await client.post(detail_url, json={"userid": userid}, timeout=5.0)
-                        detail_data = detail_resp.json()
-                        if detail_data.get("errcode") == 0:
-                            det = detail_data.get("result", {})
-                            real_name = det.get("name") or real_name
-                            avatar = det.get("avatar") or avatar
-                            mobile = det.get("mobile") or mobile
-                            title = det.get("title")
-                            if title:
-                                department = f"制造部 - {title}"
+                        if userid:
+                            detail_url = f"https://oapi.dingtalk.com/topapi/v2/user/get?access_token={token}"
+                            detail_resp = await client.post(detail_url, json={"userid": userid}, timeout=5.0)
+                            detail_data = detail_resp.json()
+                            if detail_data.get("errcode") == 0:
+                                det = detail_data.get("result", {})
+                                real_name = det.get("name") or real_name
+                                avatar = det.get("avatar") or avatar
+                                mobile = det.get("mobile") or mobile
+                                title = det.get("title")
+                                if title:
+                                    department = f"制造部 - {title}"
                 except Exception as ex:
                     logger.warning(f"通过 unionid 获取用户详情异常: {ex}")
 
             return {
                 "userid": userid,
+                "unionid": union_id,
                 "name": real_name,
                 "avatar": avatar,
                 "mobile": mobile,

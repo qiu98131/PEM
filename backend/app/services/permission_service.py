@@ -287,6 +287,12 @@ class PermissionService:
             ("mes:cockpit:menu", "车间数字化驾驶舱", "MENU", "/mes/cockpit", "MesCockpitView", "mes:dir"),
             ("mes:cockpit:view", "查看车间运营驾驶舱", "BUTTON", None, None, "mes:cockpit:menu"),
             ("mes:analytics:view", "查看OEE与机台停机帕累托", "BUTTON", None, None, "mes:cockpit:menu"),
+            ("erp:vehicle:menu", "车辆与派车管理", "MENU", "/erp/vehicles", "VehicleManagementView", "erp:scm:dir"),
+            ("erp:vehicle:view", "查看车辆与用车台账", "BUTTON", None, None, "erp:vehicle:menu"),
+            ("erp:vehicle:apply", "发起与编辑用车申请", "BUTTON", None, None, "erp:vehicle:menu"),
+            ("erp:vehicle:approve", "审批用车与调度派车", "BUTTON", None, None, "erp:vehicle:menu"),
+            ("erp:vehicle:guard", "门卫室出厂回厂核签", "BUTTON", None, None, "erp:vehicle:menu"),
+            ("erp:vehicle:manage", "维护车辆档案与导入台账", "BUTTON", None, None, "erp:vehicle:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
@@ -300,7 +306,18 @@ class PermissionService:
         for code, name, ptype, path, comp, parent_code in new_perms:
             if code not in code_perm_map:
                 parent_id = code_perm_map[parent_code].id if parent_code in code_perm_map else None
-                p = Permission(name=name, code=code, type=ptype, path=path, component=comp, parent_id=parent_id)
+                icon_val = "Van" if code == "erp:vehicle:menu" else None
+                sort_val = 5 if code == "erp:vehicle:menu" else 0
+                p = Permission(
+                    name=name,
+                    code=code,
+                    type=ptype,
+                    path=path,
+                    component=comp,
+                    icon=icon_val,
+                    sort_order=sort_val,
+                    parent_id=parent_id,
+                )
                 db.add(p)
                 db.flush()
                 code_perm_map[code] = p
@@ -319,6 +336,13 @@ class PermissionService:
                 if code in ("mes:cockpit:menu", "mes:cockpit:view"):
                     if op_role:
                         db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
+                if code.startswith("erp:vehicle:"):
+                    if sales_role:
+                        db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
+                    if code in ("erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply"):
+                        for r in (eng_role, qc_role, op_role):
+                            if r:
+                                db.add(RolePermission(role_id=r.id, permission_id=p.id))
 
         if added:
             db.commit()
@@ -700,6 +724,17 @@ class PermissionService:
         b_ship_confirm = Permission(parent_id=m_shipping.id, name="确认发运出库", code="erp:shipping:confirm", type="BUTTON", sort_order=4)
         db.add_all([b_ship_view, b_ship_create, b_ship_edit, b_ship_confirm])
 
+        # 4.3.5 车辆与派车管理 (挂在采购与供应链下)
+        m_vehicle = Permission(parent_id=dir_scm.id, name="车辆与派车管理", code="erp:vehicle:menu", type="MENU", path="/erp/vehicles", component="VehicleManagementView", icon="Van", sort_order=5)
+        db.add(m_vehicle)
+        db.flush()
+        b_veh_view = Permission(parent_id=m_vehicle.id, name="查看车辆与用车台账", code="erp:vehicle:view", type="BUTTON", sort_order=1)
+        b_veh_apply = Permission(parent_id=m_vehicle.id, name="发起与编辑用车申请", code="erp:vehicle:apply", type="BUTTON", sort_order=2)
+        b_veh_approve = Permission(parent_id=m_vehicle.id, name="审批用车与调度派车", code="erp:vehicle:approve", type="BUTTON", sort_order=3)
+        b_veh_guard = Permission(parent_id=m_vehicle.id, name="门卫室出厂回厂核签", code="erp:vehicle:guard", type="BUTTON", sort_order=4)
+        b_veh_manage = Permission(parent_id=m_vehicle.id, name="维护车辆档案与导入台账", code="erp:vehicle:manage", type="BUTTON", sort_order=5)
+        db.add_all([b_veh_view, b_veh_apply, b_veh_approve, b_veh_guard, b_veh_manage])
+
         # 4.4 成本核算与财务 (二级目录)
         dir_cost = Permission(parent_id=dir_erp.id, name="成本核算与财务", code="erp:cost:dir", type="DIR", icon="Money", sort_order=44)
         db.add(dir_cost)
@@ -837,6 +872,7 @@ class PermissionService:
                         "erp:project:view", "erp:project:menu",
                         "erp:partner:view", "erp:partner:menu",
                         "erp:stock:view",
+                        "erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply",
                         "mes:pressure:view", "mes:pressure:menu",
                         "mes:work_center:view", "mes:work_center:menu",
                         "mes:dispatch:view", "mes:dispatch:menu",
@@ -883,7 +919,10 @@ class PermissionService:
                     "mes:cockpit:menu",
                     "plm:doc:view",
                     "plm:doc:menu",
-                    "erp:stock:view"
+                    "erp:stock:view",
+                    "erp:vehicle:menu",
+                    "erp:vehicle:view",
+                    "erp:vehicle:apply"
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
@@ -909,6 +948,7 @@ class PermissionService:
                         "mes:analytics:view",
                         "erp:stock:view",
                         "erp:shipping:view", "erp:shipping:confirm",
+                        "erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply",
                         "erp:purchase:view", "erp:purchase:qc",
                         "erp:subcontract:view", "erp:subcontract:inspect",
                     )

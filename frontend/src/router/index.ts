@@ -328,6 +328,16 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'erp/vehicles',
+        alias: ['/vehicles', 'vehicles'],
+        name: 'VehicleManagement',
+        component: () => import('@/views/erp/VehicleManagementView.vue'),
+        meta: {
+          title: '车辆与派车管理',
+          permissions: ['erp:vehicle:menu', 'erp:vehicle:view']
+        }
+      },
+      {
         path: 'work-orders',
         name: 'WorkOrders',
         component: () => import('@/views/WorkOrderView.vue'),

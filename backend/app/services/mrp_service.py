@@ -678,10 +678,47 @@ class MrpService:
                 success_count += 1
 
             elif target == "PR":
-                # 生成采购申请请购单号
-                pr_no = f"PR-{now_str}-{sug.id:04d}"
+                from app.models.purchase import PurchaseRequisition, PurchaseRequisitionLine
+                from app.services.purchase_service import purchase_service
+
+                pr_no = purchase_service.generate_pr_no(db)
+                mat_price = getattr(sug.material, "price", 0.0) or 0.0
+                total_estimated = round(sug.suggest_qty * mat_price, 2)
+                pr_req = PurchaseRequisition(
+                    req_no=pr_no,
+                    title=f"MRP采购建议 - {sug.material_name}",
+                    source_type="MRP",
+                    source_id=sug.id,
+                    applicant_id=user_id,
+                    applicant_name=user_name or "MRP计划运算",
+                    applied_at=datetime.utcnow(),
+                    total_estimated_amount=total_estimated,
+                    status="DRAFT",
+                    notes=f"由MRP运算建议[{sug.suggest_no}]自动转化生成 (作业号: {sug.job_no or '公共库'})",
+                )
+                db.add(pr_req)
+                db.flush()
+
+                pr_line = PurchaseRequisitionLine(
+                    req_id=pr_req.id,
+                    line_no=1,
+                    material_id=sug.material_id,
+                    material_code=sug.material_code,
+                    material_name=sug.material_name,
+                    job_no=sug.job_no,
+                    qty=sug.suggest_qty,
+                    unit=getattr(sug.material, "unit", "件") or "件",
+                    estimated_price=mat_price,
+                    need_date=sug.need_date,
+                    suggested_supplier_id=None,
+                    status="PENDING",
+                    notes=f"MRP净需求={sug.net_demand}, 提前期={sug.lead_time_days}天",
+                )
+                db.add(pr_line)
+                db.flush()
+
                 sug.converted_to = "PR"
-                sug.converted_doc_id = None
+                sug.converted_doc_id = pr_req.id
                 sug.converted_doc_no = pr_no
                 sug.status = "CONVERTED"
 
@@ -690,10 +727,10 @@ class MrpService:
                         suggestion_id=sug.id,
                         suggest_no=sug.suggest_no,
                         target_type="PR",
-                        converted_doc_id=None,
+                        converted_doc_id=pr_req.id,
                         converted_doc_no=pr_no,
                         status="SUCCESS",
-                        notes="已成功转化为采购请购单",
+                        notes=f"已成功转化为采购请购单 [{pr_no}]",
                     )
                 )
                 success_count += 1

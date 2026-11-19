@@ -56,11 +56,16 @@ class SalesOrder(BaseModel):
     auto_designer_id = Column(BigInteger, ForeignKey("mm_base_user.id", ondelete="SET NULL"), nullable=True, comment="技术中心(自动化)主责设计师ID")
     auto_designer_name = Column(String(50), nullable=True, comment="技术中心(自动化)主责设计师姓名")
 
+    # ================= 关联技术协议 =================
+    technical_agreement_id = Column(BigInteger, ForeignKey("mm_erp_technical_agreement.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联合同技术协议ID")
+    technical_agreement_no = Column(String(50), nullable=True, comment="技术协议编号快照")
+
     customer = relationship("Customer", foreign_keys=[customer_id])
     project = relationship("Project", foreign_keys=[project_id])
     salesperson = relationship("User", foreign_keys=[salesperson_id])
     mech_designer = relationship("User", foreign_keys=[mech_designer_id])
     auto_designer = relationship("User", foreign_keys=[auto_designer_id])
+    technical_agreement = relationship("TechnicalAgreement", foreign_keys=[technical_agreement_id])
     lines = relationship("SalesOrderLine", back_populates="order", cascade="all, delete-orphan", order_by="SalesOrderLine.line_no")
     schedules = relationship("SalesOrderSchedule", back_populates="order", cascade="all, delete-orphan")
 

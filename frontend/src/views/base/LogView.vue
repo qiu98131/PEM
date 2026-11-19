@@ -884,6 +884,7 @@ const getLoginTypeName = (type: string) => {
 onMounted(() => {
   fetchStats()
   fetchOperations()
+  fetchLogins()
 })
 </script>
 

@@ -387,19 +387,19 @@ const handlePasswordLogin = async () => {
 
 onMounted(async () => {
   window.addEventListener('message', onMessageListener)
-  await authStore.initAuth()
+  try {
+    await authStore.initAuth()
+  } catch (e) {
+    // 免登异常由 authStore.lastAuthError 统一展示
+  }
 
-  // 如果已经在钉钉客户端且已成功免登
+  // 如果已经在钉钉客户端环境
   if (authStore.isDingTalk) {
     const redirect = (route.query.redirect as string) || '/'
-    if (authStore.user) {
+    if (authStore.user && authStore.token) {
       router.push(redirect)
-      return
-    } else {
-      // 自动触发免登
-      handleDingTalkClientLogin()
-      return
     }
+    return
   }
 
   // 外部浏览器：检查是否有 authCode 回调

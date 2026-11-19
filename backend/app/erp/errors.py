@@ -7,6 +7,7 @@ ERP 业务模块错误码与异常定义
 - 303xx: 采购与供应商协同
 - 304xx: 库存收发存与凭证
 - 305xx: 制造成本核算与作业号损益
+- 306xx: 车辆与派车管理
 """
 from enum import IntEnum
 from typing import Any, Optional
@@ -55,6 +56,13 @@ class ERPErrorCode(IntEnum):
     JOB_CARD_ALREADY_CLOSED = 30505               # 成本卡片已月结冻结，禁止修改与归集
     JOB_CARD_ALREADY_EXISTS = 30506               # 该非标作业号已存在成本卡片
 
+    # 306xx: 车辆与派车管理
+    VEHICLE_NOT_FOUND = 30601                     # 车辆档案未找到或已停用
+    VEHICLE_APPLY_NOT_FOUND = 30602               # 用车申请单未找到
+    VEHICLE_NODE_INVALID = 30603                  # 当前审批节点状态不允许执行该操作
+    VEHICLE_DISPATCH_CONFLICT = 30604             # 车辆或驾驶员在目标时段存在冲突
+    VEHICLE_IMPORT_ERROR = 30605                  # 历史数据导入格式或内容解析失败
+
 
 class ERPBusinessError(ERPException):
     """带规范错误码的 ERP 业务异常"""
@@ -92,6 +100,11 @@ class ERPBusinessError(ERPException):
             ERPErrorCode.COST_BASE_BOM_OR_RATE_MISSING: "成本归集基准 MBOM 或工时费率缺失",
             ERPErrorCode.STD_COST_VERSION_IMMUTABLE: "已发布的标准成本版本不可追溯修改",
             ERPErrorCode.MONTH_END_CHECK_FAILED: "月结前置校验未通过",
+            ERPErrorCode.VEHICLE_NOT_FOUND: "车辆档案未找到或已停用",
+            ERPErrorCode.VEHICLE_APPLY_NOT_FOUND: "用车申请单不存在",
+            ERPErrorCode.VEHICLE_NODE_INVALID: "当前审批节点状态不允许执行此操作",
+            ERPErrorCode.VEHICLE_DISPATCH_CONFLICT: "目标车辆或驾驶员在该时间段已存在派车任务",
+            ERPErrorCode.VEHICLE_IMPORT_ERROR: "氚云历史数据导入解析异常",
         }
         final_msg = message or msg or default_messages.get(code, "ERP 业务处理异常")
         super().__init__(code=err_code, msg=final_msg, data=data)

@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import Depends, HTTPException, Query, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -17,6 +17,7 @@ oauth2_scheme = OAuth2PasswordBearer(
 )
 
 def get_current_user(
+    request: Request,
     db: Session = Depends(get_db),
     token: Optional[str] = Depends(oauth2_scheme)
 ) -> User:
@@ -47,10 +48,12 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="当前用户账号已被停用，请联系系统管理员"
         )
+    request.state.user = user
     return user
  
  
 def get_current_user_flexible(
+    request: Request,
     token_header: Optional[str] = Depends(oauth2_scheme),
     token_query: Optional[str] = Query(None, alias="token"),
     db: Session = Depends(get_db)
@@ -83,6 +86,7 @@ def get_current_user_flexible(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="当前用户账号已被停用，请联系系统管理员"
         )
+    request.state.user = user
     return user
 
 def require_permission(permission_code: str):

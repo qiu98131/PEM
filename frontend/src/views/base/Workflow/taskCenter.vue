@@ -2,10 +2,13 @@
   <div class="workflow-task-center-page">
     <!-- 顶部 4 大工作台看板 -->
     <el-row
-      :gutter="16"
+      :gutter="12"
       class="stats-row"
     >
-      <el-col :span="6">
+      <el-col
+        :xs="12"
+        :sm="6"
+      >
         <el-card
           shadow="hover"
           class="stat-card"
@@ -33,7 +36,10 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col
+        :xs="12"
+        :sm="6"
+      >
         <el-card
           shadow="hover"
           class="stat-card"
@@ -55,7 +61,10 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col
+        :xs="12"
+        :sm="6"
+      >
         <el-card
           shadow="hover"
           class="stat-card"
@@ -77,7 +86,10 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col
+        :xs="12"
+        :sm="6"
+      >
         <el-card
           shadow="hover"
           class="stat-card"
@@ -121,7 +133,7 @@
               placeholder="搜索审批标题 / 流程名称 / 发起人"
               prefix-icon="Search"
               clearable
-              style="width: 300px;"
+              :style="isMobile ? 'width: 100%;' : 'width: 300px;'"
               @keyup.enter="loadData"
               @clear="loadData"
             />
@@ -141,6 +153,7 @@
           </div>
 
           <el-table
+            v-if="!isMobile"
             v-loading="loading"
             :data="tableList"
             border
@@ -216,6 +229,50 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <div
+            v-else
+            v-loading="loading"
+            class="mobile-task-list"
+          >
+            <el-empty
+              v-if="tableList.length === 0"
+              description="暂无待办审批任务"
+            />
+            <div
+              v-for="row in tableList"
+              :key="'mt-' + row.id"
+              class="mobile-task-card"
+              @click="openApproveModal(row)"
+            >
+              <div class="mtc-top">
+                <span class="mtc-title">{{ row.instance_title }}</span>
+                <el-tag
+                  type="warning"
+                  size="small"
+                >
+                  {{ row.node_name }}
+                </el-tag>
+              </div>
+              <div class="mtc-meta">
+                <span>流程：{{ row.process_name }}</span>
+                <span>发起人：{{ row.initiator_name }} · {{ row.created_at }}</span>
+              </div>
+              <div
+                class="mtc-actions"
+                @click.stop
+              >
+                <el-button
+                  type="primary"
+                  size="small"
+                  icon="EditPen"
+                  @click="openApproveModal(row)"
+                >
+                  办理审批
+                </el-button>
+              </div>
+            </div>
+          </div>
         </el-tab-pane>
 
         <!-- 2. 已办任务 Tab -->
@@ -229,7 +286,7 @@
               placeholder="搜索审批标题 / 流程名称 / 发起人"
               prefix-icon="Search"
               clearable
-              style="width: 300px;"
+              :style="isMobile ? 'width: 100%;' : 'width: 300px;'"
               @keyup.enter="loadData"
               @clear="loadData"
             />
@@ -243,6 +300,7 @@
           </div>
 
           <el-table
+            v-if="!isMobile"
             v-loading="loading"
             :data="tableList"
             border
@@ -312,6 +370,38 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <div
+            v-else
+            v-loading="loading"
+            class="mobile-task-list"
+          >
+            <el-empty
+              v-if="tableList.length === 0"
+              description="暂无已办任务"
+            />
+            <div
+              v-for="row in tableList"
+              :key="'md-' + row.id"
+              class="mobile-task-card"
+              @click="openTimelineModal(row)"
+            >
+              <div class="mtc-top">
+                <span class="mtc-title">{{ row.instance_title }}</span>
+                <el-tag
+                  :type="getActionTag(row.action)"
+                  size="small"
+                >
+                  {{ getActionLabel(row.action) }}
+                </el-tag>
+              </div>
+              <div class="mtc-meta">
+                <span>{{ row.process_name }} · {{ row.node_name }}</span>
+                <span v-if="row.comment">意见：{{ row.comment }}</span>
+                <span>{{ row.finish_time }}</span>
+              </div>
+            </div>
+          </div>
         </el-tab-pane>
 
         <!-- 3. 我发起的 Tab -->
@@ -325,7 +415,7 @@
               placeholder="搜索标题 / 流水号 / 流程名"
               prefix-icon="Search"
               clearable
-              style="width: 300px;"
+              :style="isMobile ? 'width: 100%;' : 'width: 300px;'"
               @keyup.enter="loadData"
               @clear="loadData"
             />
@@ -363,6 +453,7 @@
           </div>
 
           <el-table
+            v-if="!isMobile"
             v-loading="loading"
             :data="tableList"
             border
@@ -445,6 +536,59 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <div
+            v-else
+            v-loading="loading"
+            class="mobile-task-list"
+          >
+            <el-empty
+              v-if="tableList.length === 0"
+              description="暂无我发起的申请"
+            />
+            <div
+              v-for="row in tableList"
+              :key="'mm-' + row.id"
+              class="mobile-task-card"
+              @click="openTimelineModal(row)"
+            >
+              <div class="mtc-top">
+                <span class="mtc-title">{{ row.title }}</span>
+                <el-tag
+                  :type="getStatusTag(row.status)"
+                  size="small"
+                >
+                  {{ getStatusLabel(row.status) }}
+                </el-tag>
+              </div>
+              <div class="mtc-meta">
+                <span>{{ row.process_name }} · 当前：{{ row.current_node_name || '流转中' }}</span>
+                <span>发起时间：{{ row.start_time }}</span>
+              </div>
+              <div
+                class="mtc-actions"
+                @click.stop
+              >
+                <el-button
+                  type="primary"
+                  link
+                  size="small"
+                  @click="openTimelineModal(row)"
+                >
+                  流转进度
+                </el-button>
+                <el-button
+                  v-if="row.status === 'RUNNING'"
+                  type="danger"
+                  link
+                  size="small"
+                  @click="handleCancelInstance(row)"
+                >
+                  撤回申请
+                </el-button>
+              </div>
+            </div>
+          </div>
         </el-tab-pane>
 
         <!-- 4. 抄送待阅 Tab -->
@@ -458,7 +602,7 @@
               placeholder="搜索审批标题 / 流程名称"
               prefix-icon="Search"
               clearable
-              style="width: 300px;"
+              :style="isMobile ? 'width: 100%;' : 'width: 300px;'"
               @keyup.enter="loadData"
               @clear="loadData"
             />
@@ -472,6 +616,7 @@
           </div>
 
           <el-table
+            v-if="!isMobile"
             v-loading="loading"
             :data="tableList"
             border
@@ -520,6 +665,37 @@
               </template>
             </el-table-column>
           </el-table>
+
+          <div
+            v-else
+            v-loading="loading"
+            class="mobile-task-list"
+          >
+            <el-empty
+              v-if="tableList.length === 0"
+              description="暂无抄送待阅"
+            />
+            <div
+              v-for="row in tableList"
+              :key="'mc-' + row.id"
+              class="mobile-task-card"
+              @click="openTimelineModal(row)"
+            >
+              <div class="mtc-top">
+                <span class="mtc-title">{{ row.instance_title }}</span>
+                <el-tag
+                  type="info"
+                  size="small"
+                >
+                  抄送
+                </el-tag>
+              </div>
+              <div class="mtc-meta">
+                <span>{{ row.process_name }}</span>
+                <span>发起人：{{ row.initiator_name }} · {{ row.created_at }}</span>
+              </div>
+            </div>
+          </div>
         </el-tab-pane>
       </el-tabs>
 
@@ -541,8 +717,8 @@
     <el-dialog
       v-model="approveModalVisible"
       :title="modalTitle"
-      width="920px"
-      top="5vh"
+      :width="isMobile ? '95%' : '920px'"
+      :top="isMobile ? '3vh' : '5vh'"
       append-to-body
       destroy-on-close
     >
@@ -580,7 +756,10 @@
           style="margin-top: 16px;"
         >
           <!-- 左侧：表单实体数据渲染 (DynamicForm) -->
-          <el-col :span="14">
+          <el-col
+            :xs="24"
+            :md="14"
+          >
             <div class="form-preview-card">
               <div class="card-title">
                 <el-icon><Document /></el-icon> 业务填报详情
@@ -603,7 +782,10 @@
           </el-col>
 
           <!-- 右侧：流转时间线 Timeline -->
-          <el-col :span="10">
+          <el-col
+            :xs="24"
+            :md="10"
+          >
             <div class="timeline-card">
               <div class="card-title">
                 <el-icon><Timer /></el-icon> 流转历程时间轴
@@ -739,6 +921,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '@/api'
 import DynamicForm from '@/components/DynamicForm.vue'
 import UserSelectDialog from '@/components/UserSelectDialog.vue'
+import { useMobile } from '@/composables/useMobile'
+
+const { isMobile } = useMobile()
 
 const activeTab = ref('todo')
 const loading = ref(false)
@@ -1236,5 +1421,68 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mobile-task-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mobile-task-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+
+.mtc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.mtc-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  flex: 1;
+}
+
+.mtc-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.mtc-actions {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 767px) {
+  .stat-card {
+    margin-bottom: 10px;
+  }
+  .form-preview-card,
+  .timeline-card {
+    height: auto;
+    max-height: none;
+    margin-bottom: 12px;
+  }
+  .pagination-container {
+    justify-content: center;
+  }
 }
 </style>

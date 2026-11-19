@@ -1,12 +1,41 @@
 <template>
   <div class="dashboard-page">
+    <!-- 手机端快捷金刚区工作台（对标钉钉氚云移动端入口） -->
+    <el-card
+      v-if="isMobile"
+      shadow="never"
+      class="mobile-quick-card"
+    >
+      <div class="mq-title">
+        快捷移动工作台
+      </div>
+      <div class="mq-grid">
+        <div
+          v-for="item in mobileQuickEntries"
+          :key="item.label"
+          class="mq-item"
+          @click="router.push(item.path)"
+        >
+          <div
+            class="mq-icon"
+            :style="{ background: item.bg }"
+          >
+            <el-icon :size="22">
+              <component :is="item.icon" />
+            </el-icon>
+          </div>
+          <span class="mq-label">{{ item.label }}</span>
+        </div>
+      </div>
+    </el-card>
+
     <!-- 顶部核心制造指标统计 -->
     <el-row
-      :gutter="16"
+      :gutter="12"
       class="metric-row"
     >
       <el-col
-        :xs="24"
+        :xs="12"
         :sm="12"
         :md="6"
       >
@@ -32,7 +61,7 @@
       </el-col>
 
       <el-col
-        :xs="24"
+        :xs="12"
         :sm="12"
         :md="6"
       >
@@ -58,7 +87,7 @@
       </el-col>
 
       <el-col
-        :xs="24"
+        :xs="12"
         :sm="12"
         :md="6"
       >
@@ -84,7 +113,7 @@
       </el-col>
 
       <el-col
-        :xs="24"
+        :xs="12"
         :sm="12"
         :md="6"
       >
@@ -172,8 +201,22 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'
 import api from '@/api'
+import { useMobile } from '@/composables/useMobile'
+
+const router = useRouter()
+const { isMobile } = useMobile()
+
+const mobileQuickEntries = [
+  { label: '发起用车', path: '/erp/vehicles?action=create', icon: 'Van', bg: 'linear-gradient(135deg, #409eff, #2563eb)' },
+  { label: '门卫核签', path: '/erp/vehicles?tab=guard', icon: 'Checked', bg: 'linear-gradient(135deg, #10b981, #059669)' },
+  { label: '待办审批', path: '/workflow/tasks', icon: 'List', bg: 'linear-gradient(135deg, #f59e0b, #d97706)' },
+  { label: '用车台账', path: '/erp/vehicles', icon: 'Tickets', bg: 'linear-gradient(135deg, #6366f1, #4f46e5)' },
+  { label: '扫码报工', path: '/mobile-report', icon: 'Cellphone', bg: 'linear-gradient(135deg, #06b6d4, #0891b2)' },
+  { label: '现场安灯', path: '/mes/andon', icon: 'Warning', bg: 'linear-gradient(135deg, #ef4444, #dc2626)' }
+]
 
 const stats = ref({
   materials_count: 6,
@@ -377,5 +420,59 @@ onUnmounted(() => {
   gap: 8px;
   font-weight: 600;
   color: #303133;
+}
+
+.mobile-quick-card {
+  border-radius: 10px;
+}
+
+.mq-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 12px;
+}
+
+.mq-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+}
+
+.mq-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.mq-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+.mq-label {
+  font-size: 12px;
+  color: #334155;
+  font-weight: 500;
+}
+
+@media (max-width: 767px) {
+  .metric-card {
+    margin-bottom: 10px;
+  }
+  .metric-val {
+    font-size: 20px;
+  }
+  .metric-icon {
+    font-size: 28px;
+  }
 }
 </style>

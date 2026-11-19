@@ -1,0 +1,72 @@
+/* 全局移动端（<768px）响应式自适应样式 —— 对标钉钉氚云 H5 触控体验 */
+@media (max-width: 767px) {
+  body.is-mobile .el-dialog {
+    width: 95vw !important;
+    max-width: 95vw !important;
+    margin: 3vh auto !important;
+  }
+
+  body.is-mobile .el-dialog__body {
+    max-height: 75vh;
+    overflow-y: auto;
+    padding: 14px 14px !important;
+  }
+
+  body.is-mobile .el-drawer:not(.mobile-nav-drawer) {
+    width: 100vw !important;
+    max-width: 100vw !important;
+  }
+
+  body.is-mobile .mobile-nav-drawer {
+    width: 260px !important;
+    max-width: 80vw !important;
+  }
+
+  body.is-mobile .el-message-box {
+    width: 92vw !important;
+    max-width: 92vw !important;
+  }
+
+  body.is-mobile .el-card__body {
+    padding: 12px !important;
+  }
+
+  body.is-mobile .el-card__header {
+    padding: 12px 14px !important;
+  }
+
+  /* 放大移动端触控交互区 */
+  body.is-mobile .el-input__inner,
+  body.is-mobile .el-select__wrapper {
+    min-height: 38px;
+  }
+
+  body.is-mobile .el-radio {
+    margin-right: 12px;
+    margin-bottom: 6px;
+  }
+
+  body.is-mobile .el-form-item {
+    margin-bottom: 14px;
+  }
+
+  /* 分页条防溢出 */
+  body.is-mobile .el-pagination {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  body.is-mobile .el-pagination .el-pagination__sizes,
+  body.is-mobile .el-pagination .el-pagination__jump {
+    display: none !important;
+  }
+
+  /* 通用工具栏换行不挤出屏幕 */
+  body.is-mobile .action-bar,
+  body.is-mobile .tab-toolbar,
+  body.is-mobile .header-actions {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+}

@@ -56,3 +56,12 @@ class CommissioningRecord(BaseModel):
     work_order = relationship("WorkOrder", foreign_keys=[work_order_id])
     mech_engineer = relationship("User", foreign_keys=[mech_engineer_id])
     elec_engineer = relationship("User", foreign_keys=[elec_engineer_id])
+
+    @property
+    def mech_signed(self) -> bool:
+        return self.mech_status in ("PASS", "APPROVED") or bool(self.mech_sign_time)
+
+    @property
+    def elec_signed(self) -> bool:
+        return self.elec_status in ("PASS", "APPROVED") or bool(self.elec_sign_time)
+

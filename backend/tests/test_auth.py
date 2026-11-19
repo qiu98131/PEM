@@ -281,13 +281,18 @@ def test_login_backdoor_eliminated_and_credentials_protected(client):
         assert "停用" in inact_msg
 
     finally:
-        # 清理测试用户
+        # 清理测试用户与测试登录日志
+        from app.models.log import LoginLog
         db = SessionLocal()
+        db.query(LoginLog).filter(LoginLog.username == "sec_test_user").update(
+            {LoginLog.is_deleted: True}, synchronize_session=False
+        )
         u = db.query(User).filter(User.username == "sec_test_user").first()
         if u:
             db.delete(u)
-            db.commit()
+        db.commit()
         db.close()
+
 
 
 

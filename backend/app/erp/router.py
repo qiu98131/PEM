@@ -9,18 +9,22 @@ from app.api.v1 import (
     partners,
     projects,
     purchase,
+    sales_proposals,
     shipping,
     stock_movements,
     subcontract,
+    vehicles,
 )
 
 router = APIRouter()
 
+router.include_router(sales_proposals.router)
 router.include_router(orders.router)
 router.include_router(projects.router)
 router.include_router(partners.router)
 router.include_router(stock_movements.router)
 router.include_router(shipping.router)
+router.include_router(vehicles.router)
 router.include_router(mps.router, prefix="/mps")
 router.include_router(mrp.router, prefix="/mrp")
 router.include_router(purchase.router, prefix="/purchase")

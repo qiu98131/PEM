@@ -450,5 +450,152 @@ export const PRESET_FORM_TEMPLATES = [
         }
       ]
     }
+  },
+  {
+    key: 'tpl_erp_vehicle_apply',
+    form_code: 'FORM_ERP_VEHICLE_APPLY',
+    form_name: 'ERP 公司车辆用车申请单 (对标钉钉氚云)',
+    category: 'ERP',
+    form_type: 'SYSTEM',
+    description: '覆盖 3 辆货车（5吨/10吨/微货）与 3 辆小车（比亚迪-秦/理想-ONE/奥迪-A6L）的申请、主管审批、党政办核准、物保部派车与门卫核签全 27 字段模板',
+    icon: 'Van',
+    version: 'V1.0',
+    status: 'PUBLISHED',
+    form_schema: {
+      formConfig: {
+        labelPosition: 'right',
+        labelWidth: 140,
+        size: 'default',
+        gutter: 20
+      },
+      fields: [
+        { id: 'f_veh_div1', type: 'divider', label: '一、用车申请单', span: 24 },
+        { id: 'f_veh_apply_no', type: 'input', label: '申请单号', field: 'apply_no', placeholder: '系统自动生成 (自 CG202611845 起步)', disabled: true, span: 12 },
+        { id: 'f_veh_created_time', type: 'input', label: '申请时间', field: 'created_at', placeholder: '提交时自动记录', disabled: true, span: 12 },
+        { id: 'f_veh_applicant', type: 'user_select', label: '用车人', field: 'applicant_name', required: true, span: 12 },
+        { id: 'f_veh_dept', type: 'organize_select', label: '用车部门', field: 'department_name', required: true, span: 12 },
+        {
+          id: 'f_veh_passengers',
+          type: 'select',
+          label: '用车人数',
+          field: 'passenger_count',
+          options: [
+            { label: '1人', value: '1人' },
+            { label: '2人', value: '2人' },
+            { label: '3人', value: '3人' },
+            { label: '4人', value: '4人' },
+            { label: '5人', value: '5人' },
+            { label: '5人以上', value: '5人以上' },
+            { label: '仅驾驶员', value: '仅驾驶员' }
+          ],
+          defaultValue: '1人',
+          required: true,
+          span: 12
+        },
+        { id: 'f_veh_companions', type: 'user_select', label: '随车人员', field: 'companions', placeholder: '若有随车同行人员，必填', span: 12 },
+        {
+          id: 'f_veh_reason',
+          type: 'select',
+          label: '用车事由',
+          field: 'apply_reason',
+          options: [
+            { label: '行政公差', value: '行政公差' },
+            { label: '采购外协', value: '采购外协' },
+            { label: '会议学习', value: '会议学习' },
+            { label: '人员接送', value: '人员接送' },
+            { label: '维修调试', value: '维修调试' },
+            { label: '产品配送', value: '产品配送' },
+            { label: '其它', value: '其它' }
+          ],
+          defaultValue: '行政公差',
+          required: true,
+          span: 12
+        },
+        { id: 'f_veh_other_reason', type: 'textarea', label: '其它事由', field: 'other_reason', placeholder: '用车事由选择“其它”时填写', rows: 2, span: 12 },
+        {
+          id: 'f_veh_trip_type',
+          type: 'radio',
+          label: '行程类型',
+          field: 'trip_type',
+          options: [
+            { label: '单程', value: '单程' },
+            { label: '往返', value: '往返' }
+          ],
+          defaultValue: '往返',
+          required: true,
+          span: 12
+        },
+        {
+          id: 'f_veh_req_type',
+          type: 'radio',
+          label: '拟申请车型',
+          field: 'requested_car_type',
+          options: [
+            { label: '小车', value: '小车' },
+            { label: '微货', value: '微货' },
+            { label: '货车(5吨)', value: '货车(5吨)' },
+            { label: '货车(10吨)', value: '货车(10吨)' }
+          ],
+          defaultValue: '小车',
+          required: true,
+          span: 12
+        },
+        { id: 'f_veh_start_time', type: 'date_picker', label: '计划用车时间', field: 'planned_start_time', dateType: 'datetime', format: 'YYYY-MM-DD HH:mm', required: true, span: 12 },
+        { id: 'f_veh_return_time', type: 'date_picker', label: '计划返回时间', field: 'planned_return_time', dateType: 'datetime', format: 'YYYY-MM-DD HH:mm', span: 12 },
+        { id: 'f_veh_dest', type: 'input', label: '目的地(省-市-县)', field: 'destination_region', placeholder: '如：四川省-成都市-龙泉驿区', required: true, span: 12 },
+        { id: 'f_veh_addr', type: 'textarea', label: '详细地址', field: 'detailed_address', placeholder: '请填写具体地址，如：单位名称', rows: 2, required: true, span: 12 },
+        { id: 'f_veh_div2', type: 'divider', label: '二、审批意见', span: 24 },
+        { id: 'f_veh_dept_op', type: 'textarea', label: '用车部门意见', field: 'dept_opinion', rows: 2, span: 12 },
+        {
+          id: 'f_veh_urgency',
+          type: 'select',
+          label: '用车等级',
+          field: 'urgency_level',
+          options: [
+            { label: '常规用车（预约固定，按时发车）', value: '常规用车（预约固定，按时发车）' },
+            { label: '紧急用车（及时响应，优先安排）', value: '紧急用车（及时响应，优先安排）' },
+            { label: '弹性用车（可拼可改，灵活调配）', value: '弹性用车（可拼可改，灵活调配）' }
+          ],
+          span: 12
+        },
+        { id: 'f_veh_party_op', type: 'textarea', label: '党政办意见', field: 'party_office_opinion', rows: 2, span: 12 },
+        { id: 'f_veh_log_op', type: 'textarea', label: '物保部意见', field: 'logistics_opinion', rows: 2, span: 12 },
+        { id: 'f_veh_div3', type: 'divider', label: '三、车辆分配', span: 24 },
+        { id: 'f_veh_driver', type: 'user_select', label: '驾驶员', field: 'driver_name', span: 8 },
+        {
+          id: 'f_veh_car',
+          type: 'select',
+          label: '车辆',
+          field: 'vehicle_name',
+          options: [
+            { label: '货车(5吨)', value: '货车(5吨)' },
+            { label: '货车(10吨)', value: '货车(10吨)' },
+            { label: '微货', value: '微货' },
+            { label: '比亚迪-秦', value: '比亚迪-秦' },
+            { label: '理想-ONE', value: '理想-ONE' },
+            { label: '奥迪-A6L', value: '奥迪-A6L' }
+          ],
+          span: 8
+        },
+        {
+          id: 'f_veh_dispatch',
+          type: 'radio',
+          label: '车辆调配',
+          field: 'dispatch_mode',
+          options: [
+            { label: '单独用车', value: '单独用车' },
+            { label: '合并用车', value: '合并用车' }
+          ],
+          span: 8
+        },
+        { id: 'f_veh_div4', type: 'divider', label: '四、门卫室核签', span: 24 },
+        { id: 'f_veh_out_time', type: 'date_picker', label: '车辆外出时间', field: 'actual_out_time', dateType: 'datetime', format: 'YYYY-MM-DD HH:mm', span: 8 },
+        { id: 'f_veh_no_out', type: 'radio', label: '无外出记录', field: 'no_out_record', options: [{ label: '当日未从公司出发', value: '当日未从公司出发' }], span: 8 },
+        { id: 'f_veh_temp', type: 'radio', label: '临时情况', field: 'temp_situation', options: [{ label: '当日未按计划出行', value: '当日未按计划出行' }], span: 8 },
+        { id: 'f_veh_ret_time', type: 'date_picker', label: '车辆返回时间', field: 'actual_return_time', dateType: 'datetime', format: 'YYYY-MM-DD HH:mm', span: 12 },
+        { id: 'f_veh_no_ret', type: 'radio', label: '无返回记录', field: 'no_return_record', options: [{ label: '当日未返回公司', value: '当日未返回公司' }], span: 12 },
+        { id: 'f_veh_special', type: 'textarea', label: '特殊情况说明（理想-ONE除外）', field: 'special_explanation', placeholder: '车辆无"外出"或"返回"记录时填写', rows: 2, span: 24 }
+      ]
+    }
   }
 ]

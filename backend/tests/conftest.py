@@ -1,3 +1,5 @@
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -6,6 +8,24 @@ from app.core.database import SessionLocal, engine, get_db
 from app.core.security import create_access_token
 from app.models.user import User
 from main import app
+
+
+@pytest.fixture(autouse=True)
+def cleanup_test_uploaded_files():
+    """
+    自动清理测试期间上传到 uploads/documents 的临时模拟文件，
+    防止 pytest 执行后在物理目录残留微型假文件。
+    """
+    upload_dir = "uploads/documents"
+    os.makedirs(upload_dir, exist_ok=True)
+    before_files = set(os.listdir(upload_dir))
+    yield
+    after_files = set(os.listdir(upload_dir))
+    for new_file in after_files - before_files:
+        try:
+            os.remove(os.path.join(upload_dir, new_file))
+        except OSError:
+            pass
 
 
 @pytest.fixture(scope="session", autouse=True)
