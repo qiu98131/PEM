@@ -293,12 +293,19 @@ class PermissionService:
             ("erp:vehicle:approve", "审批用车与调度派车", "BUTTON", None, None, "erp:vehicle:menu"),
             ("erp:vehicle:guard", "门卫室出厂回厂核签", "BUTTON", None, None, "erp:vehicle:menu"),
             ("erp:vehicle:manage", "维护车辆档案与导入台账", "BUTTON", None, None, "erp:vehicle:menu"),
+            ("plm:doc:distribute", "受控发放图纸", "BUTTON", None, None, "plm:doc:menu"),
+            ("plm:doc:borrow", "借阅图文档", "BUTTON", None, None, "plm:doc:menu"),
+            ("plm:doc:approve", "送审发起图文档审批", "BUTTON", None, None, "plm:doc:menu"),
+            ("plm:doc:release", "跳过审批直接发布", "BUTTON", None, None, "plm:doc:menu"),
+            ("plm:doc:revise", "图文档改版派生新版", "BUTTON", None, None, "plm:doc:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
         qc_role = db.query(Role).filter(Role.code == "QC").first()
         sales_role = db.query(Role).filter(Role.code == "SALES").first()
         op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
+        pdm_admin_role = db.query(Role).filter(Role.code == "PDM_DOC_ADMIN").first()
+        pdm_reader_role = db.query(Role).filter(Role.code == "PDM_DOC_READER").first()
 
         added = False
         code_perm_map = {p.code: p for p in db.query(Permission).all()}
@@ -343,6 +350,23 @@ class PermissionService:
                         for r in (eng_role, qc_role, op_role):
                             if r:
                                 db.add(RolePermission(role_id=r.id, permission_id=p.id))
+                if code == "plm:doc:distribute":
+                    if eng_role:
+                        db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
+                    if pdm_admin_role:
+                        db.add(RolePermission(role_id=pdm_admin_role.id, permission_id=p.id))
+                if code == "plm:doc:borrow":
+                    for r in (eng_role, qc_role, sales_role, op_role, pdm_admin_role, pdm_reader_role):
+                        if r:
+                            db.add(RolePermission(role_id=r.id, permission_id=p.id))
+                if code in ("plm:doc:approve", "plm:doc:revise"):
+                    if eng_role:
+                        db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
+                    if pdm_admin_role:
+                        db.add(RolePermission(role_id=pdm_admin_role.id, permission_id=p.id))
+                if code == "plm:doc:release":
+                    if pdm_admin_role:
+                        db.add(RolePermission(role_id=pdm_admin_role.id, permission_id=p.id))
 
         if added:
             db.commit()
@@ -524,7 +548,12 @@ class PermissionService:
         b_doc_add = Permission(parent_id=m_doc.id, name="上传与创建新文档", code="plm:doc:create", type="BUTTON", sort_order=2)
         b_doc_edit = Permission(parent_id=m_doc.id, name="编辑/升版/发布文档", code="plm:doc:edit", type="BUTTON", sort_order=3)
         b_doc_del = Permission(parent_id=m_doc.id, name="删除受控文档", code="plm:doc:delete", type="BUTTON", sort_order=4)
-        db.add_all([b_doc_view, b_doc_add, b_doc_edit, b_doc_del])
+        b_doc_dist = Permission(parent_id=m_doc.id, name="受控发放图纸", code="plm:doc:distribute", type="BUTTON", sort_order=5)
+        b_doc_borrow = Permission(parent_id=m_doc.id, name="借阅图文档", code="plm:doc:borrow", type="BUTTON", sort_order=6)
+        b_doc_approve = Permission(parent_id=m_doc.id, name="送审发起图文档审批", code="plm:doc:approve", type="BUTTON", sort_order=7)
+        b_doc_release = Permission(parent_id=m_doc.id, name="跳过审批直接发布", code="plm:doc:release", type="BUTTON", sort_order=8)
+        b_doc_revise = Permission(parent_id=m_doc.id, name="图文档改版派生新版", code="plm:doc:revise", type="BUTTON", sort_order=9)
+        db.add_all([b_doc_view, b_doc_add, b_doc_edit, b_doc_del, b_doc_dist, b_doc_borrow, b_doc_approve, b_doc_release, b_doc_revise])
 
         # 3.3 多级 BOM 树与家族谱系
         m_bom = Permission(parent_id=dir_plm.id, name="多级 BOM 树与谱系", code="plm:bom:menu", type="MENU", path="/bom-designer", component="BOMDesignerView", icon="Share", sort_order=33)
@@ -863,7 +892,7 @@ class PermissionService:
         if eng_role:
             for p in all_perms:
                 if (
-                    p.code.startswith("plm:") or
+                    (p.code.startswith("plm:") and p.code not in ("plm:doc:delete", "plm:doc:release")) or
                     p.code.startswith("system:form:") or
                     p.code.startswith("workflow:") or
                     p.code.startswith("mes:commissioning:") or
@@ -919,6 +948,7 @@ class PermissionService:
                     "mes:cockpit:menu",
                     "plm:doc:view",
                     "plm:doc:menu",
+                    "plm:doc:borrow",
                     "erp:stock:view",
                     "erp:vehicle:menu",
                     "erp:vehicle:view",
@@ -935,7 +965,7 @@ class PermissionService:
                     p.code in (
                         "dashboard:view",
                         "plm:item:view", "plm:item:menu",
-                        "plm:doc:view", "plm:doc:menu",
+                        "plm:doc:view", "plm:doc:menu", "plm:doc:borrow",
                         "plm:ecn:view", "plm:ecn:menu",
                         "plm:routing:view", "plm:routing:menu",
                         "mes:order:view", "mes:order:menu",
@@ -965,12 +995,35 @@ class PermissionService:
                         "dashboard:view",
                         "plm:item:view", "plm:item:menu",
                         "plm:bom:view", "plm:bom:menu",
-                        "plm:doc:view", "plm:doc:menu",
+                        "plm:doc:view", "plm:doc:menu", "plm:doc:borrow",
                         "plm:ecn:view", "plm:ecn:menu",
                         "plm:routing:view", "plm:routing:menu",
                     )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
+
+        # 6) PDM 图文档管理员 (PDM_DOC_ADMIN)：只开 PDM —— 工作台 + 图文档全权（除删除）+ 物料查看（图物关联核对）
+        pdm_admin_role = db.query(Role).filter(Role.code == "PDM_DOC_ADMIN").first()
+        if pdm_admin_role:
+            for p in all_perms:
+                if p.code in (
+                    "dashboard:view",
+                    "plm:doc:menu", "plm:doc:view", "plm:doc:create", "plm:doc:edit",
+                    "plm:doc:distribute", "plm:doc:borrow",
+                    "plm:doc:approve", "plm:doc:revise", "plm:doc:release",
+                    "plm:item:menu", "plm:item:view",
+                ):
+                    db.add(RolePermission(role_id=pdm_admin_role.id, permission_id=p.id))
+
+        # 7) PDM 图文档查阅者 (PDM_DOC_READER)：只开 PDM —— 工作台 + 图文档查看 + 借阅
+        pdm_reader_role = db.query(Role).filter(Role.code == "PDM_DOC_READER").first()
+        if pdm_reader_role:
+            for p in all_perms:
+                if p.code in (
+                    "dashboard:view",
+                    "plm:doc:menu", "plm:doc:view", "plm:doc:borrow",
+                ):
+                    db.add(RolePermission(role_id=pdm_reader_role.id, permission_id=p.id))
 
         db.commit()
         print("系统标准权限点树与四大业务角色精确授权全部完成！")

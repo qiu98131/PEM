@@ -11,6 +11,7 @@ from app.models.commissioning import CommissioningRecord
 from app.models.cost import CostRate, JobCostCard, JobCostItem
 from app.models.data_center import BaseDataType, DataServiceApi, Dataset, DataSource, StandardField, WidgetMapping
 from app.models.dictionary import DictionaryData, DictionaryType
+from app.models.doc_borrow import DocBorrow
 from app.models.doc_distribution import DocDistribution
 from app.models.document import (
     AnnotationType,
@@ -173,6 +174,7 @@ __all__ = [
     "TechNotice",
     "TechNoticeItem",
     "DocDistribution",
+    "DocBorrow",
     "CommissioningRecord",
     "ShippingOrder",
     "MpsVersion",

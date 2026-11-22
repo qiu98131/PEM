@@ -316,6 +316,33 @@ class DocumentPageResult(PageResult[DocumentOut]):
 
 # ==================== 阶段 2.3: 图纸在线审图标注 (Markup / Annotation) ====================
 
+class DocumentBorrowCreate(BaseModel):
+    """图文档借阅申请请求"""
+    borrow_purpose: Optional[str] = None  # 借阅用途
+    expected_return_date: Optional[datetime] = None  # 预计归还时间
+    notes: Optional[str] = None
+
+
+class DocumentBorrowOut(BaseModel):
+    """图文档借阅台账行"""
+    id: int
+    borrow_no: str
+    document_id: int
+    doc_revision_id: Optional[int] = None
+    doc_code: Optional[str] = None
+    doc_name: Optional[str] = None
+    revision: Optional[str] = None
+    borrower_id: Optional[int] = None
+    borrower_name: Optional[str] = None
+    borrow_purpose: Optional[str] = None
+    expected_return_date: Optional[datetime] = None
+    borrow_time: Optional[datetime] = None
+    return_time: Optional[datetime] = None
+    returned_by: Optional[str] = None
+    status: Optional[str] = None
+    notes: Optional[str] = None
+
+
 class DocumentAnnotationBase(BaseModel):
     annotation_type: Optional[str] = "RECT"  # RECT, CLOUD, ARROW, TEXT, STAMP
     coord_x: float

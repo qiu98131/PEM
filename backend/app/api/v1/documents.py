@@ -7,6 +7,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.doc_cad_routes import router as doc_cad_router
@@ -16,10 +17,14 @@ from app.core.database import get_db
 from app.core.deps import get_current_user_flexible, require_permission
 from app.core.exceptions import PLMException
 from app.core.response import success_response
+from app.models.doc_borrow import DocBorrow
+from app.models.doc_distribution import DocDistribution
 from app.models.document import Document, DocumentRevision
+from app.models.material import ItemRevision, Material
 from app.models.user import User
 from app.schemas.document import (
     DocumentApprovalRequest,
+    DocumentBorrowCreate,
     DocumentCloneForProjectRequest,
     DocumentCreate,
     DocumentCreateMaterialRequest,
@@ -113,11 +118,38 @@ def list_documents(
         query = query.filter(Document.security_level == security_level)
     if keyword:
         kw = f"%{keyword.strip()}%"
+        # 图号 / 关联物料 / 文件名存在版本行与物料版本行中，不在 Document 主档上，
+        # 必须用 EXISTS 子查询覆盖，否则搜图号、文件名、编制人永远返回 0 条。
+        file_name_sub = select(DocumentRevision.document_id).where(
+            DocumentRevision.is_deleted == False,
+            DocumentRevision.file_name.ilike(kw),
+        )
+        drawing_no_sub = select(ItemRevision.document_id).where(
+            ItemRevision.is_deleted == False,
+            ItemRevision.document_id.isnot(None),
+            ItemRevision.drawing_no.ilike(kw),
+        )
+        material_sub = (
+            select(ItemRevision.document_id)
+            .join(Material, Material.id == ItemRevision.item_id)
+            .where(
+                ItemRevision.is_deleted == False,
+                ItemRevision.document_id.isnot(None),
+                or_(Material.code.ilike(kw), Material.name.ilike(kw)),
+            )
+        )
         query = query.filter(
-            (Document.doc_code.ilike(kw)) |
-            (Document.doc_name.ilike(kw)) |
-            (Document.project_no.ilike(kw)) |
-            (Document.customer_name.ilike(kw))
+            or_(
+                Document.doc_code.ilike(kw),
+                Document.doc_name.ilike(kw),
+                Document.project_no.ilike(kw),
+                Document.customer_name.ilike(kw),
+                Document.created_by.ilike(kw),
+                Document.notes.ilike(kw),
+                Document.id.in_(file_name_sub),
+                Document.id.in_(drawing_no_sub),
+                Document.id.in_(material_sub),
+            )
         )
 
     total = query.count()
@@ -932,7 +964,7 @@ def distribute_document_revision(
     rev_id: int,
     req: DocumentDistributeRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("plm:doc:edit"))
+    current_user: User = Depends(require_permission("plm:doc:distribute"))
 ):
     res = DocumentService.distribute_document_revision(
         db=db,
@@ -943,6 +975,155 @@ def distribute_document_revision(
         notes=req.notes
     )
     return success_response(data=res, msg=res.get("msg", "图纸受控发放成功"))
+
+
+def _serialize_borrow(b: DocBorrow) -> dict:
+    """序列化借阅台账行（含图文档快照）"""
+    doc = b.document
+    rev = b.doc_revision
+    return {
+        "id": b.id,
+        "borrow_no": b.borrow_no,
+        "document_id": b.document_id,
+        "doc_revision_id": b.doc_revision_id,
+        "doc_code": doc.doc_code if doc else None,
+        "doc_name": doc.doc_name if doc else None,
+        "revision": rev.revision if rev else None,
+        "borrower_id": b.borrower_id,
+        "borrower_name": b.borrower_name,
+        "borrow_purpose": b.borrow_purpose,
+        "expected_return_date": b.expected_return_date,
+        "borrow_time": b.borrow_time,
+        "return_time": b.return_time,
+        "returned_by": b.returned_by,
+        "status": b.status,
+        "notes": b.notes,
+        "created_at": b.created_at,
+    }
+
+
+def _serialize_distribution(d: DocDistribution) -> dict:
+    return {
+        "id": d.id,
+        "dist_no": d.dist_no,
+        "job_no": d.job_no,
+        "title": d.title,
+        "distribute_type": d.distribute_type,
+        "target_depts": d.target_depts or [],
+        "doc_revisions": d.doc_revisions or [],
+        "doc_count": d.doc_count,
+        "distributor_name": d.distributor_name,
+        "distribute_time": d.distribute_time.strftime("%Y-%m-%d %H:%M:%S") if d.distribute_time else None,
+        "status": d.status,
+        "notes": d.notes,
+    }
+
+
+@router.get("/distributions/list", summary="分页查询单图受控发放台账")
+def list_doc_distributions(
+    job_no: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:view")),
+):
+    query = db.query(DocDistribution).filter(DocDistribution.is_deleted == False)
+    if job_no:
+        query = query.filter(DocDistribution.job_no.ilike(f"%{job_no.strip()}%"))
+    total = query.count()
+    items = query.order_by(DocDistribution.id.desc()).offset((page - 1) * size).limit(size).all()
+    return success_response(data={"items": [_serialize_distribution(d) for d in items], "total": total, "page": page, "size": size})
+
+
+@router.get("/borrow/list", summary="分页查询图文档借阅台账")
+def list_doc_borrows(
+    status: Optional[str] = None,
+    document_id: Optional[int] = None,
+    borrower_id: Optional[int] = None,
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:borrow")),
+):
+    query = db.query(DocBorrow).filter(DocBorrow.is_deleted == False)
+    if status:
+        query = query.filter(DocBorrow.status == status)
+    if document_id:
+        query = query.filter(DocBorrow.document_id == document_id)
+    if borrower_id:
+        query = query.filter(DocBorrow.borrower_id == borrower_id)
+    total = query.count()
+    items = query.order_by(DocBorrow.id.desc()).offset((page - 1) * size).limit(size).all()
+    return success_response(data={"items": [_serialize_borrow(b) for b in items], "total": total, "page": page, "size": size})
+
+
+@router.post("/{doc_id}/revisions/{rev_id}/borrow", summary="借阅已发布生效的图文档版本")
+def borrow_document_revision(
+    doc_id: int,
+    rev_id: int,
+    req: DocumentBorrowCreate = DocumentBorrowCreate(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:borrow")),
+):
+    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, "指定的图文档未找到或已被删除")
+    rev = db.query(DocumentRevision).filter(
+        DocumentRevision.id == rev_id,
+        DocumentRevision.document_id == doc_id,
+        DocumentRevision.is_deleted == False,
+    ).first()
+    if not rev:
+        raise PLMException(20007, "指定的图文档版本未找到")
+    if rev.lifecycle_state != "RELEASED":
+        raise PLMException(20016, f"版本 [Rev {rev.revision}] 尚未发布生效，仅已发布图纸可借阅")
+    existing = db.query(DocBorrow).filter(
+        DocBorrow.document_id == doc_id,
+        DocBorrow.doc_revision_id == rev_id,
+        DocBorrow.borrower_id == current_user.id,
+        DocBorrow.status == "BORROWED",
+        DocBorrow.is_deleted == False,
+    ).first()
+    if existing:
+        raise PLMException(20017, f"您已借阅 [{doc.doc_code} Rev {rev.revision}] 且未归还，请先归还后再借")
+    borrow = DocBorrow(
+        borrow_no=f"BOR-{datetime.now().strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}",
+        document_id=doc.id,
+        doc_revision_id=rev.id,
+        borrower_id=current_user.id,
+        borrower_name=current_user.name,
+        borrow_purpose=req.borrow_purpose,
+        expected_return_date=req.expected_return_date,
+        borrow_time=datetime.now(),
+        status="BORROWED",
+        notes=req.notes,
+        created_by=current_user.name,
+    )
+    db.add(borrow)
+    db.commit()
+    db.refresh(borrow)
+    return success_response(data=_serialize_borrow(borrow), msg=f"已借阅 [{doc.doc_code} Rev {rev.revision}]，请按期归还")
+
+
+@router.post("/borrow/{borrow_id}/return", summary="归还借阅的图文档")
+def return_doc_borrow(
+    borrow_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:borrow")),
+):
+    borrow = db.query(DocBorrow).filter(DocBorrow.id == borrow_id, DocBorrow.is_deleted == False).first()
+    if not borrow:
+        raise PLMException(20018, "指定的借阅记录未找到")
+    if borrow.status == "RETURNED":
+        raise PLMException(20019, "该借阅记录已归还，无需重复归还")
+    borrow.status = "RETURNED"
+    borrow.return_time = datetime.now()
+    borrow.returned_by = current_user.name
+    borrow.updated_by = current_user.name
+    borrow.updated_at = datetime.now()
+    db.commit()
+    db.refresh(borrow)
+    return success_response(data=_serialize_borrow(borrow), msg=f"借阅单 [{borrow.borrow_no}] 已归还")
 
 
 @router.delete("/{doc_id}", summary="软删除图文档对象及其全部版本")

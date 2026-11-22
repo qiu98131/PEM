@@ -1116,6 +1116,7 @@ class DocWorkflowServiceMixin:
         db.commit()
         db.refresh(rev)
 
+        target_user_ids = set()
         # 查找目标发放部门的负责人与关联用户，精准推送受控发放通知
         try:
             from app.models.organize import Organize
@@ -1167,6 +1168,48 @@ class DocWorkflowServiceMixin:
         except Exception:
             pass
 
+        # PDM 修补：单图发放此前只写版本快照 (rev.distribute_depts)，不写
+        # mm_plm_doc_distribution 台账，导致“受控发放台账”永远为空。
+        # 此处补写一笔发放单，使单图发放与成套发放共用同一台账。
+        _dist_no = None
+        try:
+            from app.models.doc_distribution import DocDistribution
+            from app.services.doc_package_service import DocPackageServiceMixin
+
+            _job_no = (rev.project_no or doc.project_no or "STD").strip().upper()
+            _dist_no = DocPackageServiceMixin.get_next_dist_no(db, _job_no)
+            _ledger = DocDistribution(
+                dist_no=_dist_no,
+                job_no=_job_no,
+                title=f"单图受控发放：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                distribute_type="SINGLE",
+                target_depts=list(distribute_depts),
+                target_user_ids=sorted(target_user_ids),
+                doc_revisions=[{
+                    "doc_id": doc.id,
+                    "doc_code": doc.doc_code,
+                    "doc_name": doc.doc_name,
+                    "revision": rev.revision,
+                    "rev_id": rev.id,
+                    "lifecycle_state": rev.lifecycle_state,
+                }],
+                doc_count=1,
+                distributor_id=user.id,
+                distributor_name=user.name,
+                distribute_time=datetime.now(),
+                notes=notes,
+                status="DISTRIBUTED",
+                work_orders_generated=False,
+                dingtalk_notice_sent=False,
+                created_by=user.name,
+            )
+            db.add(_ledger)
+            db.commit()
+        except Exception:
+            # 台账补写失败不阻断本次发放本身；版本快照与发布状态已生效。
+            db.rollback()
+            db.refresh(rev)
+
         return {
             "doc_id": doc.id,
             "rev_id": rev.id,
@@ -1175,6 +1218,7 @@ class DocWorkflowServiceMixin:
             "revision": rev.revision,
             "lifecycle_state": rev.lifecycle_state,
             "distribute_depts": distribute_depts,
+            "dist_no": _dist_no,
             "sign_records": sign_records,
             "msg": f"图纸 [{doc.doc_code} Rev {rev.revision}] 已成功受控发放至 [{', '.join(distribute_depts)}]，各部门负责人通知已送达！"
         }

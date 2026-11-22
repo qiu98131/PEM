@@ -31,7 +31,7 @@ def get_next_distribution_no(
 def batch_distribute_tech_package(
     req: DocDistributionCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_permission("plm:doc:edit"))
+    current_user: User = Depends(require_permission("plm:doc:distribute"))
 ):
     res = DocumentService.batch_distribute_tech_package(
         db=db,

@@ -56,4 +56,11 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 
 # Reference Materials (Local only)
-参考资料/
+参考资料/
+
+# 甲骨文云部署补充（2026-11-22 同步）
+# 环境变量与密钥（真实 .env 绝不入库，只留 .example 模板）
+# Python
+# Node
+# 其他
+*.log

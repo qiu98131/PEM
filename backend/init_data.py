@@ -156,6 +156,8 @@ def init_seed_data():
             Role(code="OPERATOR", name="车间操作工", category="工位角色", data_scope="SELF", description="具备MES工位扫码报工、图纸查看与设备打压测试执行权限", sort_order=3),
             Role(code="QC", name="质量检验员", category="业务角色", data_scope="DEPT_AND_CHILD", description="具备打压曲线合格判定、质量报检与校验证书出具权限", sort_order=4),
             Role(code="SALES", name="计划与销售", category="业务角色", data_scope="ALL", description="具备ERP项目订单管理、物料需求核算与交付追踪权限", sort_order=5),
+            Role(code="PDM_DOC_ADMIN", name="PDM图文档管理员", category="业务角色", data_scope="ALL", description="PDM先行启用：只开图文档管理（除删除）与物料查看，不含BOM/ECN/CAPP等其他PLM菜单", sort_order=6),
+            Role(code="PDM_DOC_READER", name="PDM图文档查阅者", category="业务角色", data_scope="ALL", description="PDM先行启用：只开图文档查看与借阅", sort_order=7),
         ]
         db.add_all(roles)
         db.commit()
@@ -187,6 +189,8 @@ def init_seed_data():
     eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
     op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
     qc_role = db.query(Role).filter(Role.code == "QC").first()
+    pdm_admin_role = db.query(Role).filter(Role.code == "PDM_DOC_ADMIN").first()
+    pdm_reader_role = db.query(Role).filter(Role.code == "PDM_DOC_READER").first()
 
     core_users = [
         {
@@ -236,6 +240,18 @@ def init_seed_data():
             "mobile": "13800000004",
             "email": "zhao.qa@manufacturing.com",
             "role_obj": qc_role
+        },
+        {
+            "username": "pdm_reader",
+            "name": "图文档查阅员",
+            "dingtalk_userid": "ding_005",
+            "organize_id": rd_dept.id if rd_dept else None,
+            "position_id": None,
+            "department": "技术研发中心",
+            "role": "PDM_DOC_READER",
+            "mobile": "13800000005",
+            "email": "pdm.reader@manufacturing.com",
+            "role_obj": pdm_reader_role
         }
     ]
 
@@ -272,8 +288,9 @@ def init_seed_data():
             if not has_ur:
                 db.add(UserRole(user_id=u_exist.id, role_id=r_obj.id))
 
-    # 同时确保 user 5 (邱富彬) 密码与超级管理员权限
-    u5 = db.query(User).filter(User.id == 5).first()
+    # 同时确保 admin (邱富彬) 密码与超级管理员权限
+    # 注意：勿用硬编码 id=5 —— 新增用户会占用该 id，曾导致 pdm_reader 被误授 ADMIN。
+    u5 = db.query(User).filter(User.username == "admin").first()
     if u5:
         if not u5.hashed_password:
             u5.hashed_password = get_password_hash("123456")

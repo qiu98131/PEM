@@ -253,7 +253,9 @@ const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
 
-const activeTab = ref('dingtalk')
+// 手机上默认用账号密码登录：扫码登录在手机上没法扫自己的屏幕，且钉钉尚未配置
+const isSmallScreen = () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+const activeTab = ref(isSmallScreen() ? 'password' : 'dingtalk')
 const qrLoading = ref(true)
 const qrError = ref<string | null>(null)
 const submitting = ref(false)
@@ -677,5 +679,49 @@ onUnmounted(() => {
   font-size: 15px;
   font-weight: 600;
   border-radius: 8px;
+}
+
+/* ============ 手机端适配（原页面为 1080px 固定宽，无任何 @media，手机上只能看到左侧品牌区、登录表单被挤出屏外） ============ */
+@media (max-width: 768px) {
+  .login-wrapper {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .login-container {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+    flex-direction: column;
+  }
+
+  /* 手机上隐藏左侧品牌展示区，只留登录卡片 */
+  .brand-panel {
+    display: none;
+  }
+
+  .auth-card {
+    padding: 28px 20px 32px;
+    justify-content: flex-start;
+  }
+
+  .auth-header h2 {
+    font-size: 20px;
+  }
+
+  /* 扫码框改为流式宽度，不再固定 400px */
+  .qr-frame-box {
+    width: 100%;
+    max-width: 340px;
+    height: 430px;
+  }
+
+  .dd-qr-iframe {
+    width: 100%;
+    max-width: 330px;
+    height: 420px;
+  }
 }
 </style>

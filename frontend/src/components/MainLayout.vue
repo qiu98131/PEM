@@ -421,6 +421,7 @@ const mobileMenuVisible = ref(false)
 
 const mobileTabItems = [
   { label: '工作台', path: '/', icon: 'DataBoard' },
+  { label: '图文档', path: '/documents', icon: 'Files' },
   { label: '待办审批', path: '/workflow/tasks', icon: 'List' },
   { label: '车辆管理', path: '/erp/vehicles', icon: 'Van' },
   { label: '扫码报工', path: '/mobile-report', icon: 'Cellphone' },

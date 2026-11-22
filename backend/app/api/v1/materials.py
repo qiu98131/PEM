@@ -3,7 +3,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -203,11 +203,18 @@ def list_materials(
     if keyword:
         kw = f"%{keyword.strip()}%"
         kw_norm = f"%{normalize_code(keyword.strip())}%"
+        # 图号、规格型号存在物料版本行 (ItemRevision) 中，不在 Material 主档上，
+        # 搜图号必须用子查询覆盖，否则物料页搜图号永远返回 0 条。
+        rev_sub = select(ItemRevision.item_id).where(
+            ItemRevision.is_deleted == False,
+            or_(ItemRevision.drawing_no.ilike(kw), ItemRevision.spec.ilike(kw)),
+        )
         query = query.filter(
             or_(
                 Material.code.ilike(kw),
                 Material.norm_code.ilike(kw_norm),
-                Material.name.ilike(kw)
+                Material.name.ilike(kw),
+                Material.id.in_(rev_sub),
             )
         )
 

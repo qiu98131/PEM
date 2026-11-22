@@ -53,7 +53,7 @@
         <el-form-item label="关键字">
           <el-input
             v-model="searchForm.keyword"
-            placeholder="搜索图文档编码、名称、图号"
+            placeholder="搜索编码、名称、图号、文件名、编制人"
             clearable
             style="width: 200px;"
             @keyup.enter="fetchDocuments"
@@ -176,6 +176,21 @@
           >
             <el-icon><List /></el-icon> 受控发放台账
           </el-button>
+          <el-button
+            v-permission="['plm:doc:borrow']"
+            type="info"
+            plain
+            @click="openBorrowDrawer()"
+          >
+            <el-icon><List /></el-icon> 借阅台账
+          </el-button>
+          <el-button
+            type="info"
+            plain
+            @click="helpDialogVisible = true"
+          >
+            <el-icon><QuestionFilled /></el-icon> 操作指南
+          </el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -189,6 +204,15 @@
           <div class="title">
             <el-icon><Files /></el-icon>
             <span>图文档对象管理</span>
+            <el-button
+              link
+              type="info"
+              size="small"
+              title="打开图文档操作指南"
+              @click="helpDialogVisible = true"
+            >
+              <el-icon><QuestionFilled /></el-icon> 帮助
+            </el-button>
           </div>
           <el-tag
             type="info"
@@ -199,7 +223,188 @@
         </div>
       </template>
 
+      <!-- 手机端卡片列表（≤768px 时替代宽表） -->
+      <div
+        v-if="isMobile"
+        v-loading="loading"
+        class="mobile-doc-list"
+      >
+        <div
+          v-for="doc in documents"
+          :key="doc.id"
+          class="mobile-doc-card"
+        >
+          <div class="mdc-head">
+            <span class="mdc-code">{{ doc.doc_code }}</span>
+            <el-tag
+              :type="getStateTag(doc.lifecycle_state)"
+              effect="light"
+              size="small"
+            >
+              {{ getStateName(doc.lifecycle_state) }}
+            </el-tag>
+          </div>
+          <div class="mdc-name">{{ doc.doc_name }}</div>
+          <div class="mdc-meta">
+            <el-tag
+              v-if="doc.drawing_stage === 'STANDARD'"
+              type="primary"
+              effect="light"
+              size="small"
+            >
+              📐 定型图
+            </el-tag>
+            <el-tag
+              v-else-if="doc.drawing_stage === 'TEMPORARY'"
+              type="warning"
+              effect="light"
+              size="small"
+            >
+              📦 临时非标
+            </el-tag>
+            <el-tag
+              v-else-if="doc.drawing_stage === 'PROTOTYPE'"
+              type="danger"
+              effect="light"
+              size="small"
+            >
+              🔬 试制样机
+            </el-tag>
+            <el-tag
+              effect="dark"
+              type="primary"
+              size="small"
+            >
+              Rev {{ doc.revision || 'A' }}
+            </el-tag>
+            <span
+              v-if="doc.project_no"
+              class="mdc-proj"
+            >{{ doc.project_no }}</span>
+          </div>
+          <div
+            v-if="doc.file_name"
+            class="mdc-file"
+          >
+            📎 {{ doc.file_name }}
+            <el-tag
+              v-if="doc.preview_url"
+              size="small"
+              type="success"
+              effect="plain"
+            >
+              PDF已就绪
+            </el-tag>
+          </div>
+          <div class="mdc-time">
+            {{ formatTime(doc.effective_date || doc.updated_at || doc.created_at) }}
+          </div>
+          <div class="mdc-actions">
+            <el-button
+              size="small"
+              type="primary"
+              @click="openPreviewDialog(doc)"
+            >
+              查图
+            </el-button>
+            <el-button
+              v-if="doc.lifecycle_state === 'DRAFT'"
+              v-permission="['plm:doc:approve']"
+              size="small"
+              type="warning"
+              @click="openApprovalDialog(doc)"
+            >
+              送审
+            </el-button>
+            <el-button
+              v-if="doc.lifecycle_state === 'IN_REVIEW'"
+              size="small"
+              type="warning"
+              @click="openApprovalDialog(doc)"
+            >
+              审批流
+            </el-button>
+            <el-button
+              v-if="doc.lifecycle_state === 'RELEASED'"
+              v-permission="['plm:doc:revise']"
+              size="small"
+              type="warning"
+              @click="openReviseDialog(doc)"
+            >
+              改版
+            </el-button>
+            <el-button
+              v-if="doc.lifecycle_state === 'RELEASED'"
+              size="small"
+              type="success"
+              @click="openDistributeDialog(doc)"
+            >
+              发放
+            </el-button>
+            <el-button
+              v-if="doc.lifecycle_state === 'RELEASED'"
+              v-permission="['plm:doc:borrow']"
+              size="small"
+              type="info"
+              @click="openBorrowDialog(doc)"
+            >
+              借阅
+            </el-button>
+            <el-button
+              size="small"
+              type="info"
+              @click="openRevisionsDrawer(doc)"
+            >
+              版本链
+            </el-button>
+            <el-button
+              v-if="doc.drawing_stage === 'PROTOTYPE'"
+              v-permission="['plm:doc:edit']"
+              size="small"
+              type="danger"
+              @click="openPromoteDialog(doc)"
+            >
+              转定型
+            </el-button>
+          </div>
+          <div
+            v-if="doc.drawing_stage === 'TEMPORARY'"
+            class="mdc-actions"
+          >
+            <el-button
+              v-if="doc.temp_status === 'ACTIVE'"
+              v-permission="['plm:doc:edit']"
+              size="small"
+              @click="handleShelve(doc)"
+            >
+              封存
+            </el-button>
+            <el-button
+              v-else-if="doc.temp_status === 'SHELVED'"
+              v-permission="['plm:doc:edit']"
+              size="small"
+              type="success"
+              @click="openReactivateDialog(doc)"
+            >
+              唤醒
+            </el-button>
+            <el-button
+              v-permission="['plm:doc:create']"
+              size="small"
+              type="primary"
+              @click="openCloneDialog(doc)"
+            >
+              派生
+            </el-button>
+          </div>
+        </div>
+        <el-empty
+          v-if="documents.length === 0"
+          description="暂无图文档"
+        />
+      </div>
       <el-table
+        v-else
         v-loading="loading"
         :data="documents"
         stripe
@@ -626,6 +831,13 @@
                     @click="handleQuickRelease(row)"
                   >
                     跳过审批直接发布
+                  </el-dropdown-item>
+                  <el-dropdown-item
+                    v-if="row.lifecycle_state === 'RELEASED'"
+                    v-permission="['plm:doc:borrow']"
+                    @click="openBorrowDialog(row)"
+                  >
+                    申请借阅
                   </el-dropdown-item>
                   <el-dropdown-item
                     @click="openCompareDialog(row)"
@@ -1771,6 +1983,262 @@
       ref="techPackageCenterRef"
       @refresh="fetchDocuments"
     />
+
+    <!-- PDM 操作指南：界面内帮助弹窗（与《PDM图文档操作指南》Word V1.0 一致的简版） -->
+    <el-dialog
+      v-model="helpDialogVisible"
+      title="图文档操作指南（简版）"
+      width="860px"
+      top="5vh"
+    >
+      <el-alert
+        title="完整版见《PDM图文档操作指南》Word 文档（V1.0，2026-11-21）。下面是页面上最常用的内容，点条目展开。"
+        type="info"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 12px;"
+      />
+      <el-collapse v-model="helpActiveNames">
+        <el-collapse-item
+          title="1 · 快速上手：5 步跑通一次"
+          name="1"
+        >
+          <p>① 顶部页签选图库（定型 / 临时非标 / 试制）；② 关键字搜图（编码、图名、图号、文件名、编制人、关联物料、备注都能搜）；③ 点【查图】在线看图（有 PDF 直接看，没有就补传 PDF）；④ 草稿【送审】，审批通过自动发布；⑤ 已发布图纸【发放】给部门、【申请借阅】外借，台账里都能查到。</p>
+        </el-collapse-item>
+        <el-collapse-item
+          title="2 · 三大图库"
+          name="2"
+        >
+          <p>定型图：成熟量产图，发布后锁定，只能改版。临时非标图：按单定制，必须填非标作业号（T 整机 / P 配件 + 年份 + 三位流水，如 T26012）；交付结项后点【封存休眠】，再订货可【唤醒再启用】或【以图改图派生】。试制图：只用于样机试制与打压检验，合格后【申请转定型】。</p>
+        </el-collapse-item>
+        <el-collapse-item
+          title="3 · 查图与搜索"
+          name="3"
+        >
+          <p>搜“高压”能命中 3 条（含按关联物料命中的）；搜图号如 ZF.1-01、文件名如 DWG-M-VB-01-A.dwg 都能定位。CAD 源文件没有伴生 PDF 时页内看不了图，点【补传伴生 PDF 预览件】即可；三维模型补传 .glb / .stl。已发布图纸可显示受控章、查看签署栏，审图可用标注工具（矩形框 / 云线 / 箭头 / 文本）。</p>
+        </el-collapse-item>
+        <el-collapse-item
+          title="4 · 审批、发布与改版"
+          name="4"
+        >
+          <p>草稿（DRAFT）→【送审】→ 会签审批中（IN_REVIEW）→ 通过自动发布锁定（RELEASED），驳回退回草稿。已发布图纸文件与属性锁定，要改只能点【改版】派生新版。跳过审批直接发布只有超级管理员和 PDM 图文档管理员能看到。</p>
+        </el-collapse-item>
+        <el-collapse-item
+          title="5 · 发放与借阅"
+          name="5"
+        >
+          <p>发放：已发布图纸点【发放】选部门，系统自动写发放台账（DIST- 单号）；成套发放用【成套资料受控发放】。借阅：只有已发布图纸能借，同一人同一版本有未还记录不能重复借；归还在【借阅台账】点【归还】。</p>
+        </el-collapse-item>
+        <el-collapse-item
+          title="6 · 权限：谁能点什么"
+          name="6"
+        >
+          <p>按钮按权限显示，没有的按钮直接不出现。工程师、PDM 管理员：新建、编辑、送审、改版、发放、借阅；查阅者与车间、质检、销售：查看、查图、借阅；删除只有超级管理员；直接发布只有超级管理员与 PDM 管理员。</p>
+        </el-collapse-item>
+        <el-collapse-item
+          title="7 · 常见问题"
+          name="7"
+        >
+          <p>搜不到：换编码、图名、图号或文件名试试，物料没关联、备注没写的图只能按编码搜。查图空白：没传伴生 PDF，补传即可。找不到送审 / 改版：先看状态列（送审只在草稿、改版只在已发布），再看权限。手机：图文档页已适配手机（卡片列表，底部导航点【图文档】直达），其余复杂内页（如 BOM 设计器）仍建议用电脑操作。通知：钉钉未配置，只看站内信。</p>
+        </el-collapse-item>
+      </el-collapse>
+      <template #footer>
+        <el-button @click="helpDialogVisible = false">
+          知道了
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- PDM 借阅：申请借阅弹窗 -->
+    <el-dialog
+      v-model="borrowDialogVisible"
+      title="申请借阅受控图纸"
+      width="520px"
+    >
+      <div
+        v-if="currentBorrowDoc"
+        style="margin-bottom: 12px; color: #606266;"
+      >
+        图纸：<strong>{{ currentBorrowDoc.doc_code }} {{ currentBorrowDoc.doc_name }}</strong> (Rev {{ currentBorrowDoc.revision }})
+      </div>
+      <el-alert
+        title="仅已发布（RELEASED）的图纸可借；同一人同一版本有未还记录时不能重复借。归还在【借阅台账】里点【归还】。"
+        type="info"
+        show-icon
+        :closable="false"
+        style="margin-bottom: 12px;"
+      />
+      <el-form
+        :model="borrowForm"
+        label-width="110px"
+      >
+        <el-form-item label="借阅用途">
+          <el-input
+            v-model="borrowForm.borrow_purpose"
+            placeholder="如：车间加工查图、质检比对"
+          />
+        </el-form-item>
+        <el-form-item label="预计归还时间">
+          <el-date-picker
+            v-model="borrowForm.expected_return_date"
+            type="datetime"
+            placeholder="选择预计归还时间"
+            style="width: 100%;"
+          />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input
+            v-model="borrowForm.notes"
+            type="textarea"
+            :rows="2"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="borrowDialogVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          @click="submitBorrow"
+        >
+          确认借阅
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- PDM 借阅台账抽屉 -->
+    <el-drawer
+      v-model="borrowDrawerVisible"
+      title="图文档借阅台账"
+      size="62%"
+    >
+      <el-table
+        :data="borrowRecords"
+        stripe
+        border
+        style="width: 100%;"
+      >
+        <el-table-column
+          prop="borrow_no"
+          label="借阅单号"
+          width="170"
+        />
+        <el-table-column
+          prop="doc_code"
+          label="图文档编码"
+          width="170"
+        />
+        <el-table-column
+          prop="doc_name"
+          label="图纸名称"
+          min-width="180"
+        />
+        <el-table-column
+          prop="borrower_name"
+          label="借阅人"
+          width="100"
+          align="center"
+        />
+        <el-table-column
+          prop="borrow_time"
+          label="借阅时间"
+          width="165"
+          align="center"
+        >
+          <template #default="{ row }">{{ formatTime(row.borrow_time) }}</template>
+        </el-table-column>
+        <el-table-column
+          prop="status"
+          label="状态"
+          width="100"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'BORROWED' ? 'warning' : 'success'">{{ row.status === 'BORROWED' ? '借出未还' : '已归还' }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="操作"
+          width="100"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-button
+              v-if="row.status === 'BORROWED'"
+              link
+              type="primary"
+              size="small"
+              @click="returnBorrow(row)"
+            >
+              归还
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
+
+    <!-- PDM 单图受控发放台账抽屉 -->
+    <el-drawer
+      v-model="distHistoryDrawerVisible"
+      title="单图受控发放台账"
+      size="72%"
+    >
+      <el-table
+        :data="distHistoryRecords"
+        stripe
+        border
+        style="width: 100%;"
+      >
+        <el-table-column
+          prop="dist_no"
+          label="发放单号"
+          width="150"
+        />
+        <el-table-column
+          prop="job_no"
+          label="作业号"
+          width="100"
+          align="center"
+        />
+        <el-table-column
+          label="图纸"
+          min-width="220"
+        >
+          <template #default="{ row }">
+            <span v-if="row.doc_revisions && row.doc_revisions.length">{{ row.doc_revisions[0].doc_code }} Rev {{ row.doc_revisions[0].revision }}<br />{{ row.doc_revisions[0].doc_name }}</span>
+            <span v-else>{{ row.title }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="发放部门"
+          min-width="160"
+        >
+          <template #default="{ row }">{{ (row.target_depts || []).join('、') }}</template>
+        </el-table-column>
+        <el-table-column
+          prop="distributor_name"
+          label="发放人"
+          width="90"
+          align="center"
+        />
+        <el-table-column
+          prop="distribute_time"
+          label="发放时间"
+          width="160"
+          align="center"
+        />
+        <el-table-column
+          prop="status"
+          label="状态"
+          width="90"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag type="success">{{ row.status === 'DISTRIBUTED' ? '已发放' : row.status }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
+
   </div>
 </template>
 
@@ -1807,9 +2275,11 @@ import {
   Box,
   FolderRemove,
   CircleCheck,
-  Bell
+  Bell,
+  QuestionFilled
 } from '@element-plus/icons-vue'
 import api from '@/api'
+import { useMobile } from '@/composables/useMobile'
 import ThreeDViewerDialog from '@/components/ThreeDViewerDialog.vue'
 import DocCompareAndAssemblyModals from './components/DocCompareAndAssemblyModals.vue'
 import DocStageLifecycleModals from './components/DocStageLifecycleModals.vue'
@@ -1818,6 +2288,7 @@ import DocWorkflowAndRevisionModals from './components/DocWorkflowAndRevisionMod
 
 const route = useRoute()
 const router = useRouter()
+const { isMobile } = useMobile()
 
 // ==================== 成套技术资料受控发放与车间工单联动 (委托子组件) ====================
 const techPackageCenterRef = ref<InstanceType<typeof DocTechPackageCenter> | null>(null)
@@ -1827,9 +2298,79 @@ const openTechDistributeDialog = (targetJobNo?: string) => {
   techPackageCenterRef.value?.openTechDistributeDialog(initJobNo)
 }
 
-const openDistHistoryDrawer = () => {
-  techPackageCenterRef.value?.openDistHistoryDrawer(searchForm.value.project_no || '')
+const distHistoryDrawerVisible = ref(false)
+const helpDialogVisible = ref(false)
+const helpActiveNames = ref(['1'])
+const distHistoryRecords = ref<any[]>([])
+
+const openDistHistoryDrawer = async () => {
+  distHistoryDrawerVisible.value = true
+  await fetchDistHistory()
 }
+
+const fetchDistHistory = async () => {
+  try {
+    const res: any = await api.get('/documents/distributions/list', { params: { page: 1, size: 50 } })
+    distHistoryRecords.value = res?.items || []
+  } catch (e: any) {
+    ElMessage.error('加载发放台账失败')
+  }
+}
+
+// ==================== PDM 借阅台账 ====================
+const borrowDrawerVisible = ref(false)
+const borrowDialogVisible = ref(false)
+const borrowRecords = ref<any[]>([])
+const currentBorrowDoc = ref<any>(null)
+const borrowForm = ref({ borrow_purpose: '', expected_return_date: '', notes: '' })
+
+const openBorrowDrawer = async () => {
+  borrowDrawerVisible.value = true
+  await fetchBorrows()
+}
+
+const fetchBorrows = async () => {
+  try {
+    const res: any = await api.get('/documents/borrow/list', { params: { page: 1, size: 50 } })
+    borrowRecords.value = res?.items || []
+  } catch (e: any) {
+    ElMessage.error('加载借阅台账失败')
+  }
+}
+
+const openBorrowDialog = (row: any) => {
+  currentBorrowDoc.value = row
+  borrowForm.value = { borrow_purpose: '', expected_return_date: '', notes: '' }
+  borrowDialogVisible.value = true
+}
+
+const submitBorrow = async () => {
+  if (!currentBorrowDoc.value) return
+  const revId = currentBorrowDoc.value.current_revision_id || (currentBorrowDoc.value.current_revision && currentBorrowDoc.value.current_revision.id)
+  if (!revId) {
+    ElMessage.error('未找到当前生效版本')
+    return
+  }
+  try {
+    await api.post(`/documents/${currentBorrowDoc.value.id}/revisions/${revId}/borrow`, borrowForm.value)
+    ElMessage.success('借阅登记成功')
+    borrowDialogVisible.value = false
+    await fetchBorrows()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '借阅失败')
+  }
+}
+
+const returnBorrow = async (row: any) => {
+  try {
+    await api.post(`/documents/borrow/${row.id}/return`, {})
+    ElMessage.success('已归还')
+    await fetchBorrows()
+  } catch (e: any) {
+    ElMessage.error(e.response?.data?.msg || '归还失败')
+  }
+}
+
 
 // ==================== 阶段 2.3+ : 3D 样机在线查看器状态与逻辑 ====================
 const is3DFormat = (ext?: string) => {
@@ -2924,5 +3465,125 @@ watch(
 .stage-nav-bar :deep(.el-radio-button__inner) {
   padding: 10px 22px;
   font-size: 14px;
+}
+
+/* 手机端适配（≤767px）：搜索区纵向堆叠、阶段页签横向滚动、卡片列表 */
+@media (max-width: 767px) {
+  .stage-nav-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .stage-nav-bar :deep(.el-radio-group) {
+    display: inline-flex;
+    flex-wrap: nowrap;
+  }
+
+  .stage-nav-bar :deep(.el-radio-button__inner) {
+    padding: 8px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .search-card :deep(.el-form--inline .el-form-item) {
+    display: block;
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .search-card :deep(.el-form-item__content) {
+    width: 100%;
+  }
+
+  .search-card :deep(.el-input),
+  .search-card :deep(.el-select) {
+    width: 100% !important;
+  }
+
+  .search-card :deep(.el-form-item .el-button) {
+    margin-bottom: 8px;
+  }
+
+  .table-card :deep(.el-card__header) {
+    padding: 10px 12px;
+  }
+
+  .table-header-box {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .mobile-doc-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .mobile-doc-card {
+    border: 1px solid #e4e7ed;
+    border-radius: 8px;
+    padding: 12px;
+    background: #fff;
+  }
+
+  .mdc-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mdc-code {
+    font-weight: 700;
+    color: #409eff;
+    font-size: 14px;
+    word-break: break-all;
+  }
+
+  .mdc-name {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.4;
+    color: #303133;
+  }
+
+  .mdc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .mdc-proj {
+    font-family: monospace;
+    font-weight: 700;
+    color: #e6a23c;
+    font-size: 12px;
+  }
+
+  .mdc-file {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #606266;
+    word-break: break-all;
+  }
+
+  .mdc-time {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #909399;
+  }
+
+  .mdc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .mdc-actions .el-button {
+    margin-left: 0;
+  }
 }
 </style>
