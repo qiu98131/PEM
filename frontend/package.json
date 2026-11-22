@@ -8,7 +8,8 @@
     "type-check": "vue-tsc --noEmit",
     "lint": "eslint src --ext .vue,.js,.ts --fix",
     "preview": "vite preview",
-    "api:gen": "node scripts/api-gen.mjs"
+    "api:gen": "node scripts/api-gen.mjs",
+    "help:sync": "node scripts/sync-help-docs.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

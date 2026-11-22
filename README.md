@@ -139,6 +139,7 @@ manufacturing-platform/
 │   ├── 02-PLM/                # PLM 研发管理详细设计与 CAD 插件手册
 │   ├── 03-ERP/                # ERP 供应链、MRP 与成本核算方案
 │   ├── 04-MES/                # MES 制造执行、安灯与 OEE 设计规范
+│   ├── help/                  # 面向操作员的分模块帮助手册（首期已完成 PLM 全套手册）
 │   └── questions.md           # 架构决策记录 (ADR-001 ~ ADR-015)
 ├── backend/
 │   ├── main.py                # FastAPI 应用程序入口与模块路由聚合
@@ -229,6 +230,7 @@ npm run dev -- --host 0.0.0.0
 
 - **系统访问入口**：`http://localhost:3000`
 - **默认超级管理员账号**：`admin` ｜ **初始密码**：`admin123`（生产部署时请务必修改）
+- **在线操作帮助中心**：登录后点击页面顶栏右侧 **【帮助手册】** 按钮（或访问 `/help`）即可按当前模块直达对应 PLM 操作指南；更新 `docs/help/` 后可在 `frontend/` 执行 `npm run help:sync` 同步打包。
 
 ---
 

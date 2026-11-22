@@ -44,6 +44,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '无权访问 (403)' }
       },
       {
+        path: 'help',
+        name: 'HelpCenter',
+        component: () => import('@/views/HelpCenterView.vue'),
+        meta: { title: '帮助中心与操作手册' }
+      },
+      {
         path: 'organize',
         name: 'Organize',
         component: () => import('@/views/base/OrganizeView.vue'),

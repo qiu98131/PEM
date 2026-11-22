@@ -158,6 +158,32 @@
               {{ authStore.isDingTalk ? '钉钉免登在线' : '外部浏览器访问' }}
             </el-tag>
 
+            <!-- 在线帮助中心与操作手册快捷入口 -->
+            <el-button
+              v-if="!isMobile"
+              type="primary"
+              plain
+              round
+              size="small"
+              class="help-entry-btn"
+              title="系统帮助与操作手册"
+              @click="openHelpCenter"
+            >
+              <el-icon><QuestionFilled /></el-icon>
+              <span>帮助手册</span>
+            </el-button>
+            <el-button
+              v-else
+              circle
+              class="msg-bell-btn"
+              title="帮助手册"
+              @click="openHelpCenter"
+            >
+              <el-icon :size="16">
+                <QuestionFilled />
+              </el-icon>
+            </el-button>
+
             <!-- 消息通知中心快捷入口与未读红点 -->
             <el-badge
               :value="unreadMsgCount"
@@ -231,6 +257,9 @@
                   </el-dropdown-item>
                   <el-dropdown-item command="settings">
                     <el-icon><Setting /></el-icon>系统设置
+                  </el-dropdown-item>
+                  <el-dropdown-item command="help">
+                    <el-icon><QuestionFilled /></el-icon>帮助与操作手册
                   </el-dropdown-item>
                   <el-dropdown-item
                     command="logout"
@@ -412,6 +441,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMobile } from '@/composables/useMobile'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import { ROUTE_TO_HELP_DOC_MAP } from '@/content/help/registry'
 
 const router = useRouter()
 const route = useRoute()
@@ -628,7 +658,8 @@ const currentRouteTitle = computed(() => {
     '/erp/stock': '仓库与库存管理',
     '/erp/vehicles': '车辆与派车管理',
     '/partners': '业务伙伴与仓库储位主档',
-    '/settings': '基础平台与钉钉设置'
+    '/settings': '基础平台与钉钉设置',
+    '/help': '帮助中心与操作手册'
 
   }
   return titles[route.path] || (route.meta?.title as string) || '业务页面'
@@ -661,6 +692,15 @@ const closeTag = (tag: { title: string; path: string }) => {
   }
 }
 
+const openHelpCenter = () => {
+  const normalizedPath = route.path.replace(/\/+$/, '') || '/'
+  const doc = ROUTE_TO_HELP_DOC_MAP[normalizedPath]
+  router.push({
+    path: '/help',
+    query: doc ? { doc } : {}
+  })
+}
+
 const handleUserCommand = (command: string) => {
   if (command === 'organize') {
     router.push('/organize')
@@ -668,6 +708,8 @@ const handleUserCommand = (command: string) => {
     router.push('/role-permission')
   } else if (command === 'settings') {
     router.push('/settings')
+  } else if (command === 'help') {
+    openHelpCenter()
   } else if (command === 'logout') {
     ElMessageBox.confirm('确定要退出当前账号并返回登录页吗？', '安全提示', {
       confirmButtonText: '确定退出',
@@ -812,6 +854,13 @@ const handleUserCommand = (command: string) => {
   display: flex;
   align-items: center;
   gap: 16px;
+}
+
+.help-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
 }
 
 .status-dot {
