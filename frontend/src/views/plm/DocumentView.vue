@@ -244,7 +244,9 @@
               {{ getStateName(doc.lifecycle_state) }}
             </el-tag>
           </div>
-          <div class="mdc-name">{{ doc.doc_name }}</div>
+          <div class="mdc-name">
+            {{ doc.doc_name }}
+          </div>
           <div class="mdc-meta">
             <el-tag
               v-if="doc.drawing_stage === 'STANDARD'"
@@ -1439,7 +1441,7 @@
 
         <div class="tool-tip">
           <span
-            v-if="currentPreviewDoc?.lifecycle_state === 'RELEASED' || currentPreviewDoc?.lifecycle_state === 'OBSOLETE'"
+            v-if="!canEditAnnotations"
             style="color:#e6a23c;"
           >
             🔒 本版本已发布锁定，历史批注为只读归档模式
@@ -1448,22 +1450,23 @@
             v-else
             style="color:#409eff;"
           >
-            💡 鼠标在图面拖拽即可划定批注范围并录入审查意见
+            💡 拖拽画框/云线/箭头（文本工具可直接单击放置），点击已有标注可查看详情、标记整改或删除
           </span>
         </div>
 
         <el-button
           size="small"
           type="primary"
-          link
+          plain
           @click="annotationDrawerVisible = true"
         >
-          <el-icon><Tickets /></el-icon> 批注清单 ({{ annotations.length }})
+          <el-icon><Tickets /></el-icon> 批注清单 / 删除 ({{ annotations.length }})
         </el-button>
       </div>
 
       <!-- 预览主体 -->
       <div
+        ref="previewContainerRef"
         :class="['preview-container', { 'is-fullscreen': isPreviewFullscreen }]"
         @mousedown="onCanvasMouseDown"
         @mousemove="onCanvasMouseMove"
@@ -1473,83 +1476,351 @@
         <svg
           v-if="markupMode"
           class="annotation-overlay-svg"
+          :viewBox="`0 0 ${svgSize.width} ${svgSize.height}`"
         >
           <!-- 既有批注渲染 -->
           <g
             v-for="anno in annotations"
             :key="anno.id"
             class="annotation-group"
+            :class="{ 'is-selected': selectedAnnotation?.id === anno.id }"
+            @mousedown.stop
             @click.stop="selectAnnotation(anno)"
           >
-            <!-- 矩形 -->
-            <rect
-              v-if="anno.annotation_type === 'RECT'"
-              :x="`${anno.coord_x * 100}%`"
-              :y="`${anno.coord_y * 100}%`"
-              :width="`${anno.width * 100}%`"
-              :height="`${anno.height * 100}%`"
-              :stroke="anno.color"
-              stroke-width="2"
-              fill="rgba(245, 108, 108, 0.1)"
-              stroke-dasharray="4"
-            />
-            <!-- 云线 -->
-            <rect
-              v-else-if="anno.annotation_type === 'CLOUD'"
-              :x="`${anno.coord_x * 100}%`"
-              :y="`${anno.coord_y * 100}%`"
-              :width="`${anno.width * 100}%`"
-              :height="`${anno.height * 100}%`"
-              :stroke="anno.color"
-              stroke-width="2.5"
-              fill="rgba(230, 162, 60, 0.12)"
-              rx="10"
-              ry="10"
-              stroke-dasharray="6,3"
-            />
-            <!-- 箭头与指示线 -->
-            <g v-else-if="anno.annotation_type === 'ARROW'">
-              <line
-                :x1="`${anno.coord_x * 100}%`"
-                :y1="`${anno.coord_y * 100}%`"
-                :x2="`${(anno.coord_x + anno.width) * 100}%`"
-                :y2="`${(anno.coord_y + anno.height) * 100}%`"
+            <!-- 1. 矩形框选 -->
+            <template v-if="anno.annotation_type === 'RECT'">
+              <rect
+                :x="Math.min(anno.coord_x, anno.coord_x + anno.width) * svgSize.width"
+                :y="Math.min(anno.coord_y, anno.coord_y + anno.height) * svgSize.height"
+                :width="Math.max(12, Math.abs(anno.width) * svgSize.width)"
+                :height="Math.max(12, Math.abs(anno.height) * svgSize.height)"
                 :stroke="anno.color"
-                stroke-width="2.5"
+                stroke-width="2.2"
+                :fill="hexToRgba(anno.color, 0.08)"
+                stroke-dasharray="5,3"
+                rx="2"
+              />
+            </template>
+
+            <!-- 2. 审图云线 (外凸连续圆弧波浪路径) -->
+            <template v-else-if="anno.annotation_type === 'CLOUD'">
+              <path
+                :d="buildCloudPath(anno.coord_x * svgSize.width, anno.coord_y * svgSize.height, anno.width * svgSize.width, anno.height * svgSize.height)"
+                :stroke="anno.color"
+                stroke-width="2.4"
+                :fill="hexToRgba(anno.color, 0.08)"
+                stroke-linejoin="round"
+              />
+            </template>
+
+            <!-- 3. 360° 任意方向指示箭头 -->
+            <template v-else-if="anno.annotation_type === 'ARROW'">
+              <line
+                :x1="anno.coord_x * svgSize.width"
+                :y1="anno.coord_y * svgSize.height"
+                :x2="(anno.coord_x + anno.width) * svgSize.width"
+                :y2="(anno.coord_y + anno.height) * svgSize.height"
+                stroke="transparent"
+                stroke-width="14"
               />
               <circle
-                :cx="`${(anno.coord_x + anno.width) * 100}%`"
-                :cy="`${(anno.coord_y + anno.height) * 100}%`"
-                r="4"
+                :cx="anno.coord_x * svgSize.width"
+                :cy="anno.coord_y * svgSize.height"
+                r="3.5"
+                :fill="anno.color"
+                stroke="#ffffff"
+                stroke-width="1"
+              />
+              <line
+                :x1="anno.coord_x * svgSize.width"
+                :y1="anno.coord_y * svgSize.height"
+                :x2="buildArrowShape(anno.coord_x * svgSize.width, anno.coord_y * svgSize.height, (anno.coord_x + anno.width) * svgSize.width, (anno.coord_y + anno.height) * svgSize.height).shaftX2"
+                :y2="buildArrowShape(anno.coord_x * svgSize.width, anno.coord_y * svgSize.height, (anno.coord_x + anno.width) * svgSize.width, (anno.coord_y + anno.height) * svgSize.height).shaftY2"
+                :stroke="anno.color"
+                stroke-width="2.6"
+                stroke-linecap="round"
+              />
+              <polygon
+                v-if="buildArrowShape(anno.coord_x * svgSize.width, anno.coord_y * svgSize.height, (anno.coord_x + anno.width) * svgSize.width, (anno.coord_y + anno.height) * svgSize.height).valid"
+                :points="buildArrowShape(anno.coord_x * svgSize.width, anno.coord_y * svgSize.height, (anno.coord_x + anno.width) * svgSize.width, (anno.coord_y + anno.height) * svgSize.height).headPoints"
                 :fill="anno.color"
               />
-            </g>
-            <!-- 文本 -->
-            <text
-              :x="`${anno.coord_x * 100}%`"
-              :y="`${(anno.coord_y * 100) - 1}%`"
-              :fill="anno.color"
-              font-size="12"
-              font-weight="bold"
-              class="anno-text-tag"
-            >
-              [{{ anno.status === 'RESOLVED' ? '已整改' : '待改' }}] {{ anno.content.substring(0, 15) }}
-            </text>
+            </template>
+
+            <!-- 4. 文本批注 (定位图钉 + 气泡卡片) -->
+            <template v-if="anno.annotation_type === 'TEXT'">
+              <circle
+                :cx="getTextCalloutLayout(anno).px"
+                :cy="getTextCalloutLayout(anno).py"
+                r="6"
+                :fill="anno.color"
+                stroke="#ffffff"
+                stroke-width="2"
+              />
+              <line
+                :x1="getTextCalloutLayout(anno).px"
+                :y1="getTextCalloutLayout(anno).py"
+                :x2="getTextCalloutLayout(anno).boxX"
+                :y2="getTextCalloutLayout(anno).boxY + getTextCalloutLayout(anno).cardH / 2"
+                :stroke="anno.color"
+                stroke-width="1.5"
+                stroke-dasharray="2,2"
+              />
+              <rect
+                :x="getTextCalloutLayout(anno).boxX"
+                :y="getTextCalloutLayout(anno).boxY"
+                :width="getTextCalloutLayout(anno).cardW"
+                :height="getTextCalloutLayout(anno).cardH"
+                rx="5"
+                fill="rgba(255, 255, 255, 0.96)"
+                :stroke="anno.color"
+                stroke-width="1.5"
+              />
+              <rect
+                :x="getTextCalloutLayout(anno).boxX"
+                :y="getTextCalloutLayout(anno).boxY"
+                width="4"
+                :height="getTextCalloutLayout(anno).cardH"
+                rx="2"
+                :fill="anno.color"
+              />
+              <text
+                :x="getTextCalloutLayout(anno).boxX + 10"
+                :y="getTextCalloutLayout(anno).boxY + 18"
+                fill="#1f2937"
+                font-size="12"
+                font-weight="600"
+                class="anno-text-tag"
+              >
+                {{ getTextCalloutLayout(anno).display }}
+              </text>
+              <g
+                v-if="canEditAnnotations"
+                class="anno-quick-del"
+                :transform="`translate(${getTextCalloutLayout(anno).boxX + getTextCalloutLayout(anno).cardW + 11}, ${getTextCalloutLayout(anno).boxY + getTextCalloutLayout(anno).cardH / 2})`"
+                @mousedown.stop
+                @click.stop="confirmDeleteAnnotation(anno)"
+              >
+                <title>删除标注</title>
+                <circle
+                  r="8"
+                  fill="#f56c6c"
+                  stroke="#ffffff"
+                  stroke-width="1.5"
+                />
+                <line
+                  x1="-3"
+                  y1="-3"
+                  x2="3"
+                  y2="3"
+                  stroke="#ffffff"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+                <line
+                  x1="3"
+                  y1="-3"
+                  x2="-3"
+                  y2="3"
+                  stroke="#ffffff"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+              </g>
+            </template>
+
+            <!-- 矩形 / 云线 / 箭头统一顶部彩色胶囊标签 + 快捷删除钮 -->
+            <template v-else>
+              <rect
+                :x="getAnnotationTagPos(anno).x"
+                :y="getAnnotationTagPos(anno).y"
+                :width="getAnnotationTagPos(anno).width"
+                height="20"
+                rx="4"
+                :fill="anno.color"
+              />
+              <text
+                :x="getAnnotationTagPos(anno).x + 7"
+                :y="getAnnotationTagPos(anno).y + 14"
+                fill="#ffffff"
+                font-size="11"
+                font-weight="600"
+                class="anno-text-tag"
+              >
+                {{ getAnnotationTagPos(anno).label }}
+              </text>
+              <g
+                v-if="canEditAnnotations"
+                class="anno-quick-del"
+                :transform="`translate(${getAnnotationTagPos(anno).x + getAnnotationTagPos(anno).width + 10}, ${getAnnotationTagPos(anno).y + 10})`"
+                @mousedown.stop
+                @click.stop="confirmDeleteAnnotation(anno)"
+              >
+                <title>删除标注</title>
+                <circle
+                  r="8"
+                  fill="#f56c6c"
+                  stroke="#ffffff"
+                  stroke-width="1.5"
+                />
+                <line
+                  x1="-3"
+                  y1="-3"
+                  x2="3"
+                  y2="3"
+                  stroke="#ffffff"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+                <line
+                  x1="3"
+                  y1="-3"
+                  x2="-3"
+                  y2="3"
+                  stroke="#ffffff"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+              </g>
+            </template>
           </g>
 
-          <!-- 正在绘制的动态矩形 -->
-          <rect
-            v-if="isDrawing"
-            :x="`${Math.min(drawStartX, drawCurrentX) * 100}%`"
-            :y="`${Math.min(drawStartY, drawCurrentY) * 100}%`"
-            :width="`${Math.abs(drawCurrentX - drawStartX) * 100}%`"
-            :height="`${Math.abs(drawCurrentY - drawStartY) * 100}%`"
-            :stroke="activeColor"
-            stroke-width="2"
-            fill="rgba(64, 158, 255, 0.15)"
-            stroke-dasharray="3,3"
-          />
+          <!-- 正在绘制的动态实时预览（随选中工具形态变化） -->
+          <template v-if="isDrawing">
+            <rect
+              v-if="activeTool === 'RECT'"
+              :x="Math.min(drawStartX, drawCurrentX) * svgSize.width"
+              :y="Math.min(drawStartY, drawCurrentY) * svgSize.height"
+              :width="Math.abs(drawCurrentX - drawStartX) * svgSize.width"
+              :height="Math.abs(drawCurrentY - drawStartY) * svgSize.height"
+              :stroke="activeColor"
+              stroke-width="2.2"
+              :fill="hexToRgba(activeColor, 0.12)"
+              stroke-dasharray="4,3"
+            />
+            <path
+              v-else-if="activeTool === 'CLOUD'"
+              :d="buildCloudPath(drawStartX * svgSize.width, drawStartY * svgSize.height, (drawCurrentX - drawStartX) * svgSize.width, (drawCurrentY - drawStartY) * svgSize.height)"
+              :stroke="activeColor"
+              stroke-width="2.4"
+              :fill="hexToRgba(activeColor, 0.12)"
+              stroke-linejoin="round"
+            />
+            <g v-else-if="activeTool === 'ARROW'">
+              <circle
+                :cx="drawStartX * svgSize.width"
+                :cy="drawStartY * svgSize.height"
+                r="3.5"
+                :fill="activeColor"
+              />
+              <line
+                :x1="drawStartX * svgSize.width"
+                :y1="drawStartY * svgSize.height"
+                :x2="buildArrowShape(drawStartX * svgSize.width, drawStartY * svgSize.height, drawCurrentX * svgSize.width, drawCurrentY * svgSize.height).shaftX2"
+                :y2="buildArrowShape(drawStartX * svgSize.width, drawStartY * svgSize.height, drawCurrentX * svgSize.width, drawCurrentY * svgSize.height).shaftY2"
+                :stroke="activeColor"
+                stroke-width="2.6"
+                stroke-linecap="round"
+              />
+              <polygon
+                v-if="buildArrowShape(drawStartX * svgSize.width, drawStartY * svgSize.height, drawCurrentX * svgSize.width, drawCurrentY * svgSize.height).valid"
+                :points="buildArrowShape(drawStartX * svgSize.width, drawStartY * svgSize.height, drawCurrentX * svgSize.width, drawCurrentY * svgSize.height).headPoints"
+                :fill="activeColor"
+              />
+            </g>
+            <g v-else-if="activeTool === 'TEXT'">
+              <circle
+                :cx="drawStartX * svgSize.width"
+                :cy="drawStartY * svgSize.height"
+                r="6"
+                :fill="activeColor"
+                stroke="#ffffff"
+                stroke-width="2"
+              />
+              <rect
+                :x="drawStartX * svgSize.width + 12"
+                :y="drawStartY * svgSize.height - 14"
+                width="136"
+                height="28"
+                rx="5"
+                fill="rgba(255, 255, 255, 0.92)"
+                :stroke="activeColor"
+                stroke-width="1.5"
+                stroke-dasharray="3,2"
+              />
+              <text
+                :x="drawStartX * svgSize.width + 22"
+                :y="drawStartY * svgSize.height + 4"
+                :fill="activeColor"
+                font-size="12"
+                font-weight="600"
+              >
+                松开录入文本批注...
+              </text>
+            </g>
+          </template>
         </svg>
+
+        <!-- 图面点击标注时弹出的操作浮层卡片 -->
+        <div
+          v-if="markupMode && selectedAnnotation"
+          class="anno-popover-card"
+          :style="getSelectedPopoverStyle()"
+          @mousedown.stop
+          @mouseup.stop
+          @click.stop
+        >
+          <div class="anno-popover-header">
+            <div class="anno-popover-tags">
+              <el-tag
+                size="small"
+                effect="plain"
+              >
+                {{ getToolLabel(selectedAnnotation.annotation_type) }}
+              </el-tag>
+              <el-tag
+                size="small"
+                :type="selectedAnnotation.status === 'RESOLVED' ? 'success' : 'danger'"
+              >
+                {{ selectedAnnotation.status === 'RESOLVED' ? '已整改闭环' : '待处理意见' }}
+              </el-tag>
+            </div>
+            <el-button
+              link
+              size="small"
+              @click="selectedAnnotation = null"
+            >
+              <el-icon><Close /></el-icon>
+            </el-button>
+          </div>
+          <div class="anno-popover-content">
+            {{ selectedAnnotation.content }}
+          </div>
+          <div class="anno-popover-meta">
+            <span>{{ selectedAnnotation.created_by || '审图员' }}</span>
+            <span>{{ formatTime(selectedAnnotation.created_at) }}</span>
+          </div>
+          <div class="anno-popover-actions">
+            <el-button
+              v-if="selectedAnnotation.status !== 'RESOLVED' && canEditAnnotations"
+              type="success"
+              size="small"
+              plain
+              @click="resolveAnnotation(selectedAnnotation)"
+            >
+              <el-icon><Check /></el-icon> 标记已整改
+            </el-button>
+            <el-button
+              v-if="canEditAnnotations"
+              type="danger"
+              size="small"
+              plain
+              @click="confirmDeleteAnnotation(selectedAnnotation)"
+            >
+              <el-icon><Delete /></el-icon> 删除标注
+            </el-button>
+          </div>
+        </div>
         <!-- 1. 若有 PDF 预览件，嵌入原生 PDF 高清交互 (全鉴权安全流) -->
         <div
           v-if="currentPreviewDoc?.preview_url"
@@ -1890,12 +2161,20 @@
           :class="{ 'is-resolved': anno.status === 'RESOLVED' }"
         >
           <div class="anno-header">
-            <el-tag
-              size="small"
-              :type="anno.status === 'RESOLVED' ? 'success' : 'danger'"
-            >
-              {{ anno.status === 'RESOLVED' ? '已整改闭环' : '待处理意见' }}
-            </el-tag>
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <el-tag
+                size="small"
+                effect="plain"
+              >
+                {{ getToolLabel(anno.annotation_type) }}
+              </el-tag>
+              <el-tag
+                size="small"
+                :type="anno.status === 'RESOLVED' ? 'success' : 'danger'"
+              >
+                {{ anno.status === 'RESOLVED' ? '已整改闭环' : '待处理意见' }}
+              </el-tag>
+            </div>
             <span class="anno-author">{{ anno.created_by }} · {{ formatTime(anno.created_at) }}</span>
           </div>
           <div class="anno-content">
@@ -1903,7 +2182,7 @@
           </div>
           <div class="anno-footer">
             <el-button
-              v-if="anno.status !== 'RESOLVED' && currentPreviewDoc?.lifecycle_state !== 'RELEASED'"
+              v-if="anno.status !== 'RESOLVED' && canEditAnnotations"
               type="success"
               link
               size="small"
@@ -1912,13 +2191,13 @@
               <el-icon><Check /></el-icon> 标记为已整改闭环
             </el-button>
             <el-button
-              v-if="currentPreviewDoc?.lifecycle_state !== 'RELEASED'"
+              v-if="canEditAnnotations"
               type="danger"
               link
               size="small"
-              @click="deleteAnnotation(anno)"
+              @click="confirmDeleteAnnotation(anno)"
             >
-              <el-icon><Delete /></el-icon> 移除
+              <el-icon><Delete /></el-icon> 删除标注
             </el-button>
           </div>
         </el-card>
@@ -1935,7 +2214,7 @@
       <el-form label-width="80px">
         <el-form-item label="标注类型">
           <el-tag size="small">
-            {{ activeTool }}
+            {{ getToolLabel(activeTool) }}
           </el-tag>
         </el-form-item>
         <el-form-item
@@ -2095,7 +2374,9 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="borrowDialogVisible = false">取消</el-button>
+        <el-button @click="borrowDialogVisible = false">
+          取消
+        </el-button>
         <el-button
           type="primary"
           @click="submitBorrow"
@@ -2144,7 +2425,9 @@
           width="165"
           align="center"
         >
-          <template #default="{ row }">{{ formatTime(row.borrow_time) }}</template>
+          <template #default="{ row }">
+            {{ formatTime(row.borrow_time) }}
+          </template>
         </el-table-column>
         <el-table-column
           prop="status"
@@ -2153,7 +2436,9 @@
           align="center"
         >
           <template #default="{ row }">
-            <el-tag :type="row.status === 'BORROWED' ? 'warning' : 'success'">{{ row.status === 'BORROWED' ? '借出未还' : '已归还' }}</el-tag>
+            <el-tag :type="row.status === 'BORROWED' ? 'warning' : 'success'">
+              {{ row.status === 'BORROWED' ? '借出未还' : '已归还' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column
@@ -2204,7 +2489,7 @@
           min-width="220"
         >
           <template #default="{ row }">
-            <span v-if="row.doc_revisions && row.doc_revisions.length">{{ row.doc_revisions[0].doc_code }} Rev {{ row.doc_revisions[0].revision }}<br />{{ row.doc_revisions[0].doc_name }}</span>
+            <span v-if="row.doc_revisions && row.doc_revisions.length">{{ row.doc_revisions[0].doc_code }} Rev {{ row.doc_revisions[0].revision }}<br>{{ row.doc_revisions[0].doc_name }}</span>
             <span v-else>{{ row.title }}</span>
           </template>
         </el-table-column>
@@ -2212,7 +2497,9 @@
           label="发放部门"
           min-width="160"
         >
-          <template #default="{ row }">{{ (row.target_depts || []).join('、') }}</template>
+          <template #default="{ row }">
+            {{ (row.target_depts || []).join('、') }}
+          </template>
         </el-table-column>
         <el-table-column
           prop="distributor_name"
@@ -2233,17 +2520,18 @@
           align="center"
         >
           <template #default="{ row }">
-            <el-tag type="success">{{ row.status === 'DISTRIBUTED' ? '已发放' : row.status }}</el-tag>
+            <el-tag type="success">
+              {{ row.status === 'DISTRIBUTED' ? '已发放' : row.status }}
+            </el-tag>
           </template>
         </el-table-column>
       </el-table>
     </el-drawer>
-
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
@@ -2276,7 +2564,8 @@ import {
   FolderRemove,
   CircleCheck,
   Bell,
-  QuestionFilled
+  QuestionFilled,
+  Close
 } from '@element-plus/icons-vue'
 import api from '@/api'
 import { useMobile } from '@/composables/useMobile'
@@ -2403,6 +2692,187 @@ const annotations = ref<any[]>([])
 const annotationDrawerVisible = ref(false)
 const newAnnoDialogVisible = ref(false)
 const newAnnoContent = ref('')
+const selectedAnnotation = ref<any | null>(null)
+
+const previewContainerRef = ref<HTMLElement | null>(null)
+const svgSize = ref({ width: 1000, height: 700 })
+let previewResizeObserver: ResizeObserver | null = null
+
+const canEditAnnotations = computed(() => {
+  const st = currentPreviewDoc.value?.lifecycle_state
+  return st !== 'RELEASED' && st !== 'OBSOLETE'
+})
+
+const syncSvgSize = () => {
+  const el = previewContainerRef.value
+  if (!el) return
+  const rect = el.getBoundingClientRect()
+  if (rect.width > 20 && rect.height > 20) {
+    svgSize.value = {
+      width: Math.round(rect.width),
+      height: Math.round(rect.height)
+    }
+  }
+}
+
+onBeforeUnmount(() => {
+  if (previewResizeObserver) {
+    previewResizeObserver.disconnect()
+    previewResizeObserver = null
+  }
+})
+
+const hexToRgba = (hex?: string, alpha = 0.12): string => {
+  const raw = (hex || '').trim().replace('#', '')
+  if (/^[0-9a-fA-F]{6}$/.test(raw)) {
+    const r = parseInt(raw.slice(0, 2), 16)
+    const g = parseInt(raw.slice(2, 4), 16)
+    const b = parseInt(raw.slice(4, 6), 16)
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  }
+  return `rgba(245, 108, 108, ${alpha})`
+}
+
+const getToolLabel = (type?: string): string => {
+  if (type === 'CLOUD') return '审图云线'
+  if (type === 'ARROW') return '指示箭头'
+  if (type === 'TEXT') return '文本批注'
+  return '矩形框选'
+}
+
+const buildCloudPath = (x: number, y: number, w: number, h: number): string => {
+  const left = Math.min(x, x + w)
+  const top = Math.min(y, y + h)
+  const bw = Math.max(12, Math.abs(w))
+  const bh = Math.max(12, Math.abs(h))
+  const chord = Math.max(14, Math.min(26, Math.min(bw, bh) / 2.2))
+
+  const parts: string[] = [`M ${left.toFixed(1)} ${top.toFixed(1)}`]
+  const addEdge = (x1: number, y1: number, x2: number, y2: number) => {
+    const edgeLen = Math.hypot(x2 - x1, y2 - y1)
+    const count = Math.max(2, Math.round(edgeLen / chord))
+    const step = edgeLen / count
+    const r = step * 0.62
+    for (let i = 1; i <= count; i += 1) {
+      const t = i / count
+      const nx = x1 + (x2 - x1) * t
+      const ny = y1 + (y2 - y1) * t
+      parts.push(`A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${nx.toFixed(1)} ${ny.toFixed(1)}`)
+    }
+  }
+
+  addEdge(left, top, left + bw, top)
+  addEdge(left + bw, top, left + bw, top + bh)
+  addEdge(left + bw, top + bh, left, top + bh)
+  addEdge(left, top + bh, left, top)
+  parts.push('Z')
+  return parts.join(' ')
+}
+
+const buildArrowShape = (x1: number, y1: number, x2: number, y2: number) => {
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const len = Math.hypot(dx, dy)
+  if (len < 4) {
+    return { valid: false, shaftX2: x2, shaftY2: y2, headPoints: '', midX: x1, midY: y1 }
+  }
+  const ux = dx / len
+  const uy = dy / len
+  const px = -uy
+  const py = ux
+  const headLen = Math.min(18, Math.max(11, len * 0.25))
+  const halfW = headLen * 0.45
+  const notch = headLen * 0.78
+
+  const baseX = x2 - ux * headLen
+  const baseY = y2 - uy * headLen
+  const notchX = x2 - ux * notch
+  const notchY = y2 - uy * notch
+
+  const p1x = baseX + px * halfW
+  const p1y = baseY + py * halfW
+  const p2x = baseX - px * halfW
+  const p2y = baseY - py * halfW
+
+  return {
+    valid: true,
+    shaftX2: notchX,
+    shaftY2: notchY,
+    headPoints: `${x2.toFixed(1)},${y2.toFixed(1)} ${p1x.toFixed(1)},${p1y.toFixed(1)} ${notchX.toFixed(1)},${notchY.toFixed(1)} ${p2x.toFixed(1)},${p2y.toFixed(1)}`,
+    midX: (x1 + x2) / 2,
+    midY: (y1 + y2) / 2
+  }
+}
+
+const getAnnotationTagPos = (anno: any) => {
+  const sw = svgSize.value.width
+  const sh = svgSize.value.height
+  const ax = (anno.coord_x || 0) * sw
+  const ay = (anno.coord_y || 0) * sh
+  const aw = (anno.width || 0) * sw
+  const ah = (anno.height || 0) * sh
+
+  let anchorX = ax
+  let anchorY = ay
+  if (anno.annotation_type === 'RECT' || anno.annotation_type === 'CLOUD') {
+    anchorX = Math.min(ax, ax + aw)
+    anchorY = Math.min(ay, ay + ah)
+  }
+
+  const content = anno.content || ''
+  const label = `[${anno.status === 'RESOLVED' ? '已整改' : '待改'}] ${content.slice(0, 14)}${content.length > 14 ? '...' : ''}`
+  const width = Math.min(240, Math.max(96, label.length * 11 + 22))
+  const x = Math.max(8, Math.min(sw - width - 28, anchorX))
+  const preferredY = anno.annotation_type === 'ARROW' ? anchorY - 26 : anchorY - 24
+  const y = preferredY < 6 ? Math.min(sh - 28, anchorY + 6) : preferredY
+  return { x, y, width, label }
+}
+
+const getTextCalloutLayout = (anno: any) => {
+  const sw = svgSize.value.width
+  const sh = svgSize.value.height
+  const px = Math.max(10, Math.min(sw - 10, (anno.coord_x || 0) * sw))
+  const py = Math.max(10, Math.min(sh - 10, (anno.coord_y || 0) * sh))
+  const prefix = anno.status === 'RESOLVED' ? '[已整改] ' : '[待改] '
+  const raw = prefix + (anno.content || '')
+  const display = raw.length > 20 ? `${raw.slice(0, 20)}...` : raw
+  const cardW = Math.min(260, Math.max(118, display.length * 11 + 26))
+  const cardH = 28
+  const boxX = px + 12 + cardW + 24 <= sw ? px + 12 : Math.max(8, px - 12 - cardW)
+  const boxY = Math.max(6, Math.min(sh - cardH - 6, py - cardH / 2))
+  return { px, py, boxX, boxY, cardW, cardH, display }
+}
+
+const getSelectedPopoverStyle = () => {
+  const anno = selectedAnnotation.value
+  if (!anno) return {}
+  const sw = svgSize.value.width
+  const sh = svgSize.value.height
+  const popW = 290
+  const popH = 190
+  let targetX = (anno.coord_x || 0) * sw
+  let targetY = (anno.coord_y || 0) * sh
+  if (anno.annotation_type === 'RECT' || anno.annotation_type === 'CLOUD') {
+    const aw = (anno.width || 0) * sw
+    const ah = (anno.height || 0) * sh
+    targetX = Math.min(targetX, targetX + aw)
+    targetY = Math.max(targetY, targetY + ah) + 8
+  } else if (anno.annotation_type === 'ARROW') {
+    targetY += 14
+  } else {
+    targetY += 20
+  }
+  const left = Math.max(12, Math.min(sw - popW - 12, targetX))
+  let top = targetY
+  if (top + popH > sh - 10) {
+    top = Math.max(12, (anno.coord_y || 0) * sh - popH - 12)
+  }
+  return {
+    left: `${Math.round(left)}px`,
+    top: `${Math.round(top)}px`,
+    width: `${popW}px`
+  }
+}
 
 const isDrawing = ref(false)
 const drawStartX = ref(0)
@@ -2410,11 +2880,34 @@ const drawStartY = ref(0)
 const drawCurrentX = ref(0)
 const drawCurrentY = ref(0)
 
+const resolvePreviewIds = (target: any): { docId: number | null; revId: number | null } => {
+  if (!target) return { docId: null, revId: null }
+  // 版本链抽屉传入 { ...doc, ...rev } 时，target.document_id 为图文档主档 ID，target.id 为选中的版本 ID
+  if (target.document_id) {
+    return {
+      docId: Number(target.document_id),
+      revId: target.id ? Number(target.id) : null
+    }
+  }
+  // 主表格 / 审批弹窗 / 深层链接传入序列化 Document 时，target.id 为主档 ID，版本 ID 在 current_revision_id
+  return {
+    docId: target.id ? Number(target.id) : null,
+    revId: target.current_revision_id
+      ? Number(target.current_revision_id)
+      : (target.current_revision?.id ? Number(target.current_revision.id) : null)
+  }
+}
+
 const fetchAnnotations = async () => {
   if (!currentPreviewDoc.value) return
+  const { docId, revId } = resolvePreviewIds(currentPreviewDoc.value)
+  if (!docId || !revId) {
+    annotations.value = []
+    return
+  }
   try {
-    const res: any = await api.get(`/documents/${currentPreviewDoc.value.document_id || currentPreviewDoc.value.id}/annotations`, {
-      params: { doc_revision_id: currentPreviewDoc.value.id || currentPreviewDoc.value.current_revision_id }
+    const res: any = await api.get(`/documents/${docId}/annotations`, {
+      params: { doc_revision_id: revId }
     })
     annotations.value = res || []
   } catch (e) {
@@ -2423,21 +2916,23 @@ const fetchAnnotations = async () => {
 }
 
 const toggleMarkupMode = async () => {
+  selectedAnnotation.value = null
   if (markupMode.value) {
+    await nextTick()
+    syncSvgSize()
     await fetchAnnotations()
-    ElMessage.info('已进入审图标注模式，可直接在图面上划选标记并批注意见')
+    ElMessage.info('已进入审图标注模式，可直接在图面上划选标记或单击放置文本批注')
   }
 }
 
 const onCanvasMouseDown = (e: MouseEvent) => {
-  if (!markupMode.value) return
-  if (currentPreviewDoc.value?.lifecycle_state === 'RELEASED' || currentPreviewDoc.value?.lifecycle_state === 'OBSOLETE') {
-    return
-  }
+  selectedAnnotation.value = null
+  if (!markupMode.value || !canEditAnnotations.value) return
+  syncSvgSize()
   const target = e.currentTarget as HTMLElement
   const rect = target.getBoundingClientRect()
-  drawStartX.value = (e.clientX - rect.left) / rect.width
-  drawStartY.value = (e.clientY - rect.top) / rect.height
+  drawStartX.value = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
+  drawStartY.value = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
   drawCurrentX.value = drawStartX.value
   drawCurrentY.value = drawStartY.value
   isDrawing.value = true
@@ -2454,9 +2949,13 @@ const onCanvasMouseMove = (e: MouseEvent) => {
 const onCanvasMouseUp = () => {
   if (!isDrawing.value) return
   isDrawing.value = false
-  const w = Math.abs(drawCurrentX.value - drawStartX.value)
-  const h = Math.abs(drawCurrentY.value - drawStartY.value)
-  if (w < 0.02 && h < 0.02) return // 拖拽过小忽略
+  const dx = drawCurrentX.value - drawStartX.value
+  const dy = drawCurrentY.value - drawStartY.value
+  if (activeTool.value === 'ARROW') {
+    if (Math.hypot(dx, dy) < 0.015) return
+  } else if (activeTool.value !== 'TEXT') {
+    if (Math.abs(dx) < 0.02 && Math.abs(dy) < 0.02) return
+  }
 
   newAnnoContent.value = ''
   newAnnoDialogVisible.value = true
@@ -2467,14 +2966,30 @@ const submitNewAnnotation = async () => {
     ElMessage.warning('请输入批注意见内容')
     return
   }
-  const x = Math.min(drawStartX.value, drawCurrentX.value)
-  const y = Math.min(drawStartY.value, drawCurrentY.value)
-  const w = Math.abs(drawCurrentX.value - drawStartX.value)
-  const h = Math.abs(drawCurrentY.value - drawStartY.value)
+  const { docId, revId } = resolvePreviewIds(currentPreviewDoc.value)
+  if (!docId || !revId) {
+    ElMessage.error('未识别到当前图纸版本，请关闭后重新打开查图')
+    return
+  }
+
+  let x = Math.min(drawStartX.value, drawCurrentX.value)
+  let y = Math.min(drawStartY.value, drawCurrentY.value)
+  let w = Math.abs(drawCurrentX.value - drawStartX.value)
+  let h = Math.abs(drawCurrentY.value - drawStartY.value)
+
+  if (activeTool.value === 'ARROW') {
+    x = drawStartX.value
+    y = drawStartY.value
+    w = drawCurrentX.value - drawStartX.value
+    h = drawCurrentY.value - drawStartY.value
+  } else if (activeTool.value === 'TEXT') {
+    x = drawStartX.value
+    y = drawStartY.value
+    w = 0
+    h = 0
+  }
 
   try {
-    const docId = currentPreviewDoc.value.document_id || currentPreviewDoc.value.id
-    const revId = currentPreviewDoc.value.id || currentPreviewDoc.value.current_revision_id
     await api.post(`/documents/${docId}/annotations`, {
       doc_revision_id: revId,
       annotation_type: activeTool.value,
@@ -2490,12 +3005,12 @@ const submitNewAnnotation = async () => {
     newAnnoDialogVisible.value = false
     await fetchAnnotations()
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || '保存批注失败')
+    ElMessage.error(e.response?.data?.detail || e.response?.data?.msg || e.message || '保存批注失败')
   }
 }
 
 const selectAnnotation = (anno: any) => {
-  ElMessage.info(`【批注】${anno.content} (作者: ${anno.created_by})`)
+  selectedAnnotation.value = anno
 }
 
 const resolveAnnotation = async (anno: any) => {
@@ -2505,8 +3020,11 @@ const resolveAnnotation = async (anno: any) => {
     })
     ElMessage.success('已标记该项审图意见为整改闭环！')
     anno.status = 'RESOLVED'
+    if (selectedAnnotation.value?.id === anno.id) {
+      selectedAnnotation.value = { ...anno, status: 'RESOLVED' }
+    }
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || '操作失败')
+    ElMessage.error(e.response?.data?.detail || e.response?.data?.msg || e.message || '操作失败')
   }
 }
 
@@ -2514,9 +3032,29 @@ const deleteAnnotation = async (anno: any) => {
   try {
     await api.delete(`/documents/annotations/${anno.id}`)
     ElMessage.success('批注已删除')
+    if (selectedAnnotation.value?.id === anno.id) {
+      selectedAnnotation.value = null
+    }
     await fetchAnnotations()
   } catch (e: any) {
-    ElMessage.error(e.response?.data?.msg || '删除失败')
+    ElMessage.error(e.response?.data?.detail || e.response?.data?.msg || e.message || '删除失败')
+  }
+}
+
+const confirmDeleteAnnotation = async (anno: any) => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要删除这条审图标注吗？删除后不可恢复。',
+      '删除审图标注',
+      {
+        type: 'warning',
+        confirmButtonText: '确定删除',
+        cancelButtonText: '取消'
+      }
+    )
+    await deleteAnnotation(anno)
+  } catch {
+    // 用户取消删除
   }
 }
 
@@ -2872,7 +3410,12 @@ const handleSupplementPreviewSuccess = async (res: any) => {
       updatePayload.file_size = data.file_size
       updatePayload.file_ext = data.file_ext
     }
-    await api.put(`/documents/${currentPreviewDoc.value.id}`, updatePayload)
+    const { docId } = resolvePreviewIds(currentPreviewDoc.value)
+    if (!docId) {
+      ElMessage.error('未识别到图文档主档ID')
+      return
+    }
+    await api.put(`/documents/${docId}`, updatePayload)
     if (!currentPreviewDoc.value.file_path) {
       currentPreviewDoc.value.file_path = data.file_path
       currentPreviewDoc.value.file_name = data.file_name
@@ -2887,16 +3430,21 @@ const handleSupplementPreviewSuccess = async (res: any) => {
 // 打开在线查图看板
 const openPreviewDialog = async (row: any) => {
   currentPreviewDoc.value = { ...row }
+  annotations.value = []
+  selectedAnnotation.value = null
+  isDrawing.value = false
   showStamp.value = true
   showSignBlock.value = true
   isSignBlockCollapsed.value = false
   previewDialogVisible.value = true
+  await nextTick()
+  syncSvgSize()
 
   // 若图纸已有发布/审批，拉取最新 sign_records 确保签署数据完整
-  const revId = row.current_revision_id || (row.current_revision && row.current_revision.id)
-  if (revId && (row.lifecycle_state === 'RELEASED' || row.lifecycle_state === 'IN_REVIEW')) {
+  const { docId, revId } = resolvePreviewIds(row)
+  if (docId && revId && (row.lifecycle_state === 'RELEASED' || row.lifecycle_state === 'IN_REVIEW')) {
     try {
-      const statusRes: any = await api.get(`/documents/${row.id}/revisions/${revId}/approval-status`)
+      const statusRes: any = await api.get(`/documents/${docId}/revisions/${revId}/approval-status`)
       if (statusRes?.sign_records) {
         currentPreviewDoc.value.sign_records = statusRes.sign_records
       }
@@ -2907,6 +3455,7 @@ const openPreviewDialog = async (row: any) => {
       // ignore
     }
   }
+  await fetchAnnotations()
 }
 
 const togglePreviewFullscreen = () => {
@@ -3122,6 +3671,23 @@ watch(
     }
   }
 )
+
+watch(
+  [previewDialogVisible, markupMode, isPreviewFullscreen],
+  async () => {
+    await nextTick()
+    syncSvgSize()
+    if (previewContainerRef.value && typeof ResizeObserver !== 'undefined') {
+      if (!previewResizeObserver) {
+        previewResizeObserver = new ResizeObserver(() => {
+          syncSvgSize()
+        })
+      }
+      previewResizeObserver.disconnect()
+      previewResizeObserver.observe(previewContainerRef.value)
+    }
+  }
+)
 </script>
 
 <style scoped>
@@ -3166,13 +3732,80 @@ watch(
   cursor: pointer;
 }
 
-.annotation-group:hover rect {
+.annotation-group:hover rect,
+.annotation-group:hover path,
+.annotation-group.is-selected rect,
+.annotation-group.is-selected path {
   stroke-width: 3;
 }
 
+.annotation-group.is-selected {
+  filter: drop-shadow(0 0 5px rgba(64, 158, 255, 0.55));
+}
+
+.anno-quick-del {
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 0.15s, transform 0.15s;
+}
+
+.annotation-group:hover .anno-quick-del,
+.annotation-group.is-selected .anno-quick-del {
+  opacity: 1;
+}
+
 .anno-text-tag {
-  text-shadow: 0 0 2px #fff;
   pointer-events: none;
+}
+
+.anno-popover-card {
+  position: absolute;
+  z-index: 20;
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
+  padding: 12px;
+  cursor: default;
+}
+
+.anno-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.anno-popover-tags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.anno-popover-content {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1e293b;
+  word-break: break-word;
+  margin-bottom: 8px;
+  max-height: 84px;
+  overflow-y: auto;
+}
+
+.anno-popover-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #64748b;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 8px;
+}
+
+.anno-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .anno-list-box {

@@ -83,6 +83,47 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
         assert res_update_anno.status_code == 200
         assert res_update_anno.json()["data"]["status"] == "RESOLVED"
 
+        # 3.1 验证任意方向箭头 (负值 width/height) 与单击文本批注 (0 宽高) 及删除接口
+        res_arrow = client.post(f"/api/v1/documents/{doc_id}/annotations", json={
+            "doc_revision_id": rev_a_id,
+            "annotation_type": "ARROW",
+            "coord_x": 0.62,
+            "coord_y": 0.55,
+            "width": -0.12,
+            "height": -0.08,
+            "content": "向左上指示孔位倒角",
+            "color": "#F56C6C",
+            "status": "OPEN"
+        }, headers=admin_headers)
+        assert res_arrow.status_code == 200, res_arrow.text
+        arrow_data = res_arrow.json()["data"]
+        assert abs(arrow_data["width"] - (-0.12)) < 1e-6
+        assert abs(arrow_data["height"] - (-0.08)) < 1e-6
+
+        res_text = client.post(f"/api/v1/documents/{doc_id}/annotations", json={
+            "doc_revision_id": rev_a_id,
+            "annotation_type": "TEXT",
+            "coord_x": 0.45,
+            "coord_y": 0.30,
+            "width": 0.0,
+            "height": 0.0,
+            "content": "单击落点纯文本批注",
+            "color": "#E6A23C",
+            "status": "OPEN"
+        }, headers=admin_headers)
+        assert res_text.status_code == 200, res_text.text
+        text_data = res_text.json()["data"]
+        assert text_data["width"] == 0.0
+        assert text_data["height"] == 0.0
+
+        res_del_arrow = client.delete(f"/api/v1/documents/annotations/{arrow_data['id']}", headers=admin_headers)
+        assert res_del_arrow.status_code == 200, res_del_arrow.text
+        res_list_after_del = client.get(f"/api/v1/documents/{doc_id}/annotations?doc_revision_id={rev_a_id}", headers=admin_headers)
+        assert res_list_after_del.status_code == 200
+        remaining_ids = [item["id"] for item in res_list_after_del.json()["data"]]
+        assert arrow_data["id"] not in remaining_ids
+        assert text_data["id"] in remaining_ids
+
         # 4. CAD 客户端独占检出锁定 (Check-out)
         res_checkout = client.post("/api/v1/documents/cad/check-out", json={
             "doc_code": doc_code,
