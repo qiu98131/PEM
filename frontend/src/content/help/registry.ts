@@ -1,3 +1,14 @@
+import base00OverviewAndLogin from './base/00-overview-and-login.md?raw'
+import base01OrganizeAndUsers from './base/01-organize-and-users.md?raw'
+import base02RolesAndPermissions from './base/02-roles-and-permissions.md?raw'
+import base03WorkflowTasks from './base/03-workflow-tasks.md?raw'
+import base04WorkflowDesigner from './base/04-workflow-designer.md?raw'
+import base05Dictionaries from './base/05-dictionaries.md?raw'
+import base06FormDesigner from './base/06-form-designer.md?raw'
+import base07MessagesAndLogs from './base/07-messages-and-logs.md?raw'
+import base08SettingsDatacenterCodegen from './base/08-settings-datacenter-codegen.md?raw'
+import base09AdminPlaybooksAndFaq from './base/09-admin-playbooks-and-faq.md?raw'
+
 import plm00QuickStart from './plm/00-quick-start.md?raw'
 import plm01CodingAndRules from './plm/01-coding-and-rules.md?raw'
 import plm02Materials from './plm/02-materials.md?raw'
@@ -32,9 +43,161 @@ export interface HelpModule {
   description: string
   icon: string
   ready: boolean
+  hotKeywords: string[]
   plannedTopics: string[]
   chapters: HelpChapter[]
 }
+
+export const BASE_CHAPTERS: HelpChapter[] = [
+  {
+    id: 'base-overview',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 0,
+    title: '第 0 章：基础平台总览、登录鉴权与工作台认识',
+    shortTitle: '平台总览与登录',
+    summary: '11 大菜单全景、钉钉免登/扫码与密码登录、PC/手机双端布局、工作台看板与 403 求助。',
+    audience: ['全体员工', '新入职员工', '系统管理员'],
+    icon: 'Compass',
+    targetRoute: '/',
+    targetRouteLabel: '返回工作台',
+    tags: ['登录', '钉钉免登', '初始密码', '工作台', '403'],
+    markdown: base00OverviewAndLogin
+  },
+  {
+    id: 'base-organize',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 1,
+    title: '第 1 章：组织架构、员工档案与岗位管理',
+    shortTitle: '组织、员工与岗位',
+    summary: '多级组织机构树、员工建档与钉钉 UserID 绑定、账号启停、重置密码及岗位字典维护。',
+    audience: ['系统管理员', '人事专员', '部门文员'],
+    icon: 'OfficeBuilding',
+    targetRoute: '/organize',
+    targetRouteLabel: '打开组织与用户管理',
+    tags: ['组织架构', '新增员工', '重置密码', '123456', '钉钉UserID'],
+    markdown: base01OrganizeAndUsers
+  },
+  {
+    id: 'base-roles',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 2,
+    title: '第 2 章：角色体系、RBAC 权限树与数据范围',
+    shortTitle: '角色与 RBAC 权限',
+    summary: '7 大内置角色、菜单/按钮权限树配置（含防级联全选避坑）、批量加成员与生产权限收口。',
+    audience: ['系统管理员', '信息安全员', 'IT 运维'],
+    icon: 'Lock',
+    targetRoute: '/role-permission',
+    targetRouteLabel: '打开角色与权限管理',
+    tags: ['权限分配', 'RBAC', '数据范围', 'ADMIN', 'DEV_OPEN_ALL_PERMISSIONS'],
+    markdown: base02RolesAndPermissions
+  },
+  {
+    id: 'base-workflow-tasks',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 3,
+    title: '第 3 章：流程审批工作台（待办、已办、发起与撤回）',
+    shortTitle: '流程审批工作台',
+    summary: '待办审批办理、同意/驳回/转办/撤回操作、钉钉官方待办联动与全系统审批入口分流表。',
+    audience: ['全体员工', '审批负责人', '部门主管'],
+    icon: 'List',
+    targetRoute: '/workflow/tasks',
+    targetRouteLabel: '打开流程审批工作台',
+    tags: ['审批工作台', '待办审批', '转办', '撤回', '钉钉待办'],
+    markdown: base03WorkflowTasks
+  },
+  {
+    id: 'base-workflow-designer',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 4,
+    title: '第 4 章：工作流引擎与可视化流程设计器',
+    shortTitle: '工作流引擎与设计',
+    summary: '流程列表上线/复制、5 套工业预置模板、7 种节点画布建模、分支条件设置与在途实例保护红线。',
+    audience: ['系统管理员', '流程配置员', '业务骨干'],
+    icon: 'Operation',
+    targetRoute: '/workflow',
+    targetRouteLabel: '打开工作流引擎',
+    tags: ['流程设计', '预置模板', '条件分支', '在途保护', '发起申请'],
+    markdown: base04WorkflowDesigner
+  },
+  {
+    id: 'base-dictionaries',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 5,
+    title: '第 5 章：数据字典管理与系统编码体系',
+    shortTitle: '数据字典管理',
+    summary: '字典分类树与数据项维护、Tag 样式预览及 11 本核心/PLM 编码强依赖字典速查。',
+    audience: ['系统管理员', '标准化人员', '研发工艺配置员'],
+    icon: 'Notebook',
+    targetRoute: '/dictionaries',
+    targetRouteLabel: '打开数据字典管理',
+    tags: ['数据字典', 'plm_standard_material', 'plm_part_family', 'sys_unit'],
+    markdown: base05Dictionaries
+  },
+  {
+    id: 'base-form-designer',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 6,
+    title: '第 6 章：动态表单设计器与在线数据收集',
+    shortTitle: '动态表单设计器',
+    summary: '4 套制造行业表单模板、18 种拖拽控件、JSON/Vue3 源码导出、填报测试、台账与工作流联动。',
+    audience: ['业务配置员', '研发/工艺人员', 'IT 开发'],
+    icon: 'DocumentChecked',
+    targetRoute: '/form-designer',
+    targetRouteLabel: '打开动态表单设计器',
+    tags: ['动态表单', '子表', 'JSON Schema', 'Vue3导出', '收集数据'],
+    markdown: base06FormDesigner
+  },
+  {
+    id: 'base-messages-logs',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 7,
+    title: '第 7 章：消息通知中心与系统操作审计日志',
+    shortTitle: '消息中心与操作日志',
+    summary: '站内收件箱与未读红点、全员公告与钉钉 action_card 双推、今日审计看板与入参脱敏排查。',
+    audience: ['全体员工', '系统管理员', '安全审计员'],
+    icon: 'Bell',
+    targetRoute: '/messages',
+    targetRouteLabel: '打开消息通知中心',
+    tags: ['消息通知', '未读红点', '钉钉工作通知', '操作日志', '登录日志'],
+    markdown: base07MessagesAndLogs
+  },
+  {
+    id: 'base-admin-tools',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 8,
+    title: '第 8 章：平台与钉钉设置、数据中心与代码生成器（管理员进阶）',
+    shortTitle: '钉钉设置 / 数据中心 / 生成器',
+    summary: '钉钉 4 项凭证与 .env 核心参数、PostgreSQL 表浏览与回收站安全红线、4 步代码生成与保护标记。',
+    audience: ['系统管理员', 'IT 运维工程师', '开发人员'],
+    icon: 'Setting',
+    targetRoute: '/settings',
+    targetRouteLabel: '打开平台与钉钉设置',
+    tags: ['钉钉配置', 'AppSecret', '数据中心', '代码生成器', 'CUSTOM-BEGIN'],
+    markdown: base08SettingsDatacenterCodegen
+  },
+  {
+    id: 'base-faq',
+    moduleId: 'base',
+    moduleName: '基础平台底座',
+    order: 9,
+    title: '第 9 章：管理员高频场景串烧 & 基础平台报错 FAQ',
+    shortTitle: '运维场景与报错 FAQ',
+    summary: '新员工入职、离职/调岗降权、表单+流程上线、生产上线 7 项核查清单，以及 10001~10056 FAQ。',
+    audience: ['系统管理员', 'IT 运维', '部门负责人'],
+    icon: 'QuestionFilled',
+    tags: ['FAQ', '10049', '10051', '10053', '上线核查', '入职离职'],
+    markdown: base09AdminPlaybooksAndFaq
+  }
+]
 
 export const PLM_CHAPTERS: HelpChapter[] = [
   {
@@ -187,29 +350,26 @@ export const PLM_CHAPTERS: HelpChapter[] = [
 
 export const HELP_MODULES: HelpModule[] = [
   {
+    id: 'base',
+    name: '基础平台底座',
+    shortName: '基础平台',
+    description: '涵盖登录鉴权与工作台、组织架构与员工档案、角色与 RBAC 权限、工作流引擎与审批工作台、数据字典、动态表单、消息日志及钉钉与运维工具。',
+    icon: 'Management',
+    ready: true,
+    hotKeywords: ['重置密码', '权限分配', '审批工作台', '钉钉配置', '数据字典', '10049'],
+    plannedTopics: [],
+    chapters: BASE_CHAPTERS
+  },
+  {
     id: 'plm',
     name: 'PLM 研发工程',
     shortName: 'PLM 研发工程',
     description: '涵盖主物料编码、图文档与 3D/SolidWorks 插件、多级 BOM、CAPP 工艺路线、ECN 工程变更、技术通知单与出厂一机一码。',
     icon: 'Box',
     ready: true,
+    hotKeywords: ['非标作业号', 'SolidWorks', 'BOM 选配', 'ECN 红线', '20005', '维保雷达'],
     plannedTopics: [],
     chapters: PLM_CHAPTERS
-  },
-  {
-    id: 'base',
-    name: '基础平台底座',
-    shortName: '基础平台',
-    description: '组织架构与员工档案、角色与细粒度权限、数据字典、工作流引擎、消息中心与钉钉集成设置。',
-    icon: 'Management',
-    ready: false,
-    plannedTopics: [
-      '组织架构与钉钉通讯录同步',
-      '角色权限分配与密码重置指南',
-      '流程审批工作台（待办 / 已办 / 转办 / 撤回）',
-      '数据字典与系统日志排查'
-    ],
-    chapters: []
   },
   {
     id: 'erp',
@@ -218,6 +378,7 @@ export const HELP_MODULES: HelpModule[] = [
     description: '非标销售订单、项目立项、作业号全链追踪、MPS/MRP 排产与运算、采购收货质检、委外、仓储与成本损益。',
     icon: 'Tickets',
     ready: false,
+    hotKeywords: [],
     plannedTopics: [
       '非标销售订单立项与作业号下达',
       '作业号全链视图 8 阶段追踪指南',
@@ -234,6 +395,7 @@ export const HELP_MODULES: HelpModule[] = [
     description: '工单派工与齐套检查、工位触屏作业终端、移动扫码报工、现场安灯呼叫、质量门禁、装配谱系与 PLC 试压。',
     icon: 'TrendCharts',
     ready: false,
+    hotKeywords: [],
     plannedTopics: [
       '工单派工与齐套控制台操作',
       '工位触屏终端开工报工与无纸化查图',
@@ -248,6 +410,23 @@ export const HELP_MODULES: HelpModule[] = [
 export const ALL_HELP_CHAPTERS: HelpChapter[] = HELP_MODULES.flatMap((m) => m.chapters)
 
 export const ROUTE_TO_HELP_DOC_MAP: Record<string, string> = {
+  '/': 'base-overview',
+  '/dashboard': 'base-overview',
+  '/403': 'base-overview',
+  '/organize': 'base-organize',
+  '/role-permission': 'base-roles',
+  '/workflow/tasks': 'base-workflow-tasks',
+  '/workflow': 'base-workflow-designer',
+  '/workflow/edit': 'base-workflow-designer',
+  '/dictionaries': 'base-dictionaries',
+  '/form-designer': 'base-form-designer',
+  '/form-designer/edit': 'base-form-designer',
+  '/messages': 'base-messages-logs',
+  '/logs': 'base-messages-logs',
+  '/settings': 'base-admin-tools',
+  '/datacenter': 'base-admin-tools',
+  '/data-center': 'base-admin-tools',
+  '/codegen': 'base-admin-tools',
   '/materials': 'plm-materials',
   '/documents': 'plm-documents',
   '/bom-designer': 'plm-bom',
@@ -259,10 +438,10 @@ export const ROUTE_TO_HELP_DOC_MAP: Record<string, string> = {
 }
 
 export const HOT_SEARCH_KEYWORDS: string[] = [
+  '重置密码',
+  '权限分配',
+  '审批工作台',
   '非标作业号',
   'SolidWorks',
-  'BOM 选配',
-  'ECN 红线',
-  '20005',
-  '维保雷达'
+  'ECN 红线'
 ]

@@ -72,7 +72,7 @@
           >
             <el-input
               v-model="searchQuery"
-              placeholder="搜索操作步骤、按钮名、编码或错误码 (如 T26012、20005)..."
+              placeholder="搜索操作步骤、按钮名、编码或错误码 (如 权限、审批、T26012、10049、20005)..."
               clearable
               prefix-icon="Search"
               @focus="searchPanelOpen = true"
@@ -99,7 +99,7 @@
                 v-if="searchHits.length === 0"
                 class="search-empty"
               >
-                未找到包含「{{ searchQuery }}」的内容，请尝试更换关键词（如：非标作业号、改版、SolidWorks、BOM、红线）。
+                未找到包含「{{ searchQuery }}」的内容，请尝试更换关键词（如：重置密码、权限分配、审批工作台、非标作业号、SolidWorks、ECN）。
               </div>
               <div
                 v-else
@@ -112,6 +112,13 @@
                   @click="openSearchHit(hit)"
                 >
                   <div class="hit-title-row">
+                    <el-tag
+                      size="small"
+                      :type="hit.moduleId === 'base' ? 'success' : 'primary'"
+                      effect="light"
+                    >
+                      {{ hit.moduleName }}
+                    </el-tag>
                     <el-tag
                       size="small"
                       type="primary"
@@ -136,7 +143,7 @@
       <div class="help-hot-row">
         <span class="hot-label">常见检索：</span>
         <el-tag
-          v-for="kw in HOT_SEARCH_KEYWORDS"
+          v-for="kw in activeHotKeywords"
           :key="kw"
           size="small"
           effect="plain"
@@ -197,7 +204,7 @@
           </div>
 
           <div class="sidebar-footer">
-            <div>手册版本：PLM V1.0</div>
+            <div>手册版本：{{ activeModule.shortName }} V1.0</div>
             <div class="sync-tip">
               源文件位于 docs/help/
             </div>
@@ -357,20 +364,24 @@
             </li>
           </ul>
         </div>
-        <el-button
-          type="primary"
-          size="large"
-          @click="selectModule('plm')"
-        >
-          返回阅读 PLM 研发工程手册（已完整上线）
-        </el-button>
+        <div class="planned-actions">
+          <el-button
+            v-for="readyMod in readyModules"
+            :key="readyMod.id"
+            :type="readyMod.id === 'base' ? 'primary' : 'default'"
+            size="large"
+            @click="selectModule(readyMod.id)"
+          >
+            阅读{{ readyMod.shortName }}手册（已完整上线）
+          </el-button>
+        </div>
       </div>
     </el-card>
 
     <!-- 移动端章节抽屉 -->
     <el-drawer
       v-model="mobileTocDrawer"
-      title="PLM 帮助手册目录"
+      :title="`${activeModule.shortName}帮助手册目录`"
       direction="ltr"
       size="82%"
     >
@@ -422,8 +433,11 @@ const route = useRoute()
 const router = useRouter()
 const { isMobile } = useMobile()
 
-const activeModuleId = ref<string>('plm')
-const activeChapterId = ref<string>(ALL_HELP_CHAPTERS[0]?.id || 'plm-quick-start')
+const defaultReadyModule = HELP_MODULES.find((m) => m.ready) || HELP_MODULES[0]
+const activeModuleId = ref<string>(defaultReadyModule?.id || 'base')
+const activeChapterId = ref<string>(
+  defaultReadyModule?.chapters[0]?.id || ALL_HELP_CHAPTERS[0]?.id || 'base-overview'
+)
 const activeTocId = ref<string>('')
 const searchQuery = ref<string>('')
 const searchPanelOpen = ref<boolean>(false)
@@ -436,6 +450,17 @@ const markdownBodyRef = ref<HTMLElement | null>(null)
 
 const activeModule = computed(() => {
   return HELP_MODULES.find((m) => m.id === activeModuleId.value) || HELP_MODULES[0]
+})
+
+const readyModules = computed(() => {
+  return HELP_MODULES.filter((m) => m.ready)
+})
+
+const activeHotKeywords = computed(() => {
+  if (activeModule.value.hotKeywords && activeModule.value.hotKeywords.length > 0) {
+    return activeModule.value.hotKeywords
+  }
+  return HOT_SEARCH_KEYWORDS
 })
 
 const activeChapter = computed<HelpChapter | undefined>(() => {
@@ -1408,6 +1433,13 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: #475569;
   line-height: 1.8;
+}
+
+.planned-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
 }
 
 @media (max-width: 1279px) {
