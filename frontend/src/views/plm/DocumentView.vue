@@ -290,7 +290,7 @@
           >
             📎 {{ doc.file_name }}
             <el-tag
-              v-if="doc.preview_url"
+              v-if="isIframePreviewable(doc.preview_url)"
               size="small"
               type="success"
               effect="plain"
@@ -611,7 +611,7 @@
                 ({{ formatFileSize(row.file_size) }})
               </span>
               <el-tooltip
-                v-if="row.preview_url"
+                v-if="isIframePreviewable(row.preview_url)"
                 content="轻量化伴生 PDF 预览件已就绪，点击在线高清查图"
                 placement="top"
               >
@@ -1176,7 +1176,7 @@
                 </div>
               </el-upload>
               <div
-                v-if="formData.preview_url"
+                v-if="isIframePreviewable(formData.preview_url)"
                 class="uploaded-badge"
               >
                 <el-tag
@@ -1303,11 +1303,11 @@
 
           <!-- 独立标签页全屏查看 -->
           <el-button
-            v-if="currentPreviewDoc?.preview_url || isImageFile(currentPreviewDoc?.file_ext)"
+            v-if="isIframePreviewable(currentPreviewDoc?.preview_url) || isImageFile(currentPreviewDoc?.file_ext)"
             size="small"
             type="success"
             plain
-            @click="openInNewTab(currentPreviewDoc?.preview_url || currentPreviewDoc?.file_path)"
+            @click="openInNewTab(isIframePreviewable(currentPreviewDoc?.preview_url) ? currentPreviewDoc?.preview_url : currentPreviewDoc?.file_path)"
           >
             <el-icon><TopRight /></el-icon> 独立新标签查图
           </el-button>
@@ -1821,9 +1821,9 @@
             </el-button>
           </div>
         </div>
-        <!-- 1. 若有 PDF 预览件，嵌入原生 PDF 高清交互 (全鉴权安全流) -->
+        <!-- 1. 若有有效二维 PDF/图片预览件，嵌入原生高清交互 (全鉴权安全流，严禁把 .glb/.stl 等 3D 文件塞入 iframe) -->
         <div
-          v-if="currentPreviewDoc?.preview_url"
+          v-if="isIframePreviewable(currentPreviewDoc?.preview_url)"
           :class="['pdf-viewer-box', { 'is-fullscreen': isPreviewFullscreen }]"
         >
           <iframe
@@ -1846,41 +1846,50 @@
           />
         </div>
 
-        <!-- 3. 若为 CAD 专有格式 (EXB / SLDPRT) 且尚未上传伴生 PDF -->
+        <!-- 3. 若为 CAD 专有格式 / 仅 3D 模型 / 尚未挂载物理文件与伴生 PDF -->
         <div
           v-else
           class="cad-guide-box"
         >
           <el-result
             icon="info"
-            :title="is3DFormat(currentPreviewDoc?.file_ext) ? 'CAD 三维模型需配套轻量化 3D 或 PDF 查图' : 'CAD 专有图样需配套轻量化 PDF 预览'"
-            :sub-title="`当前文件为 ${currentPreviewDoc?.cad_software || 'CAD'} 格式 [${currentPreviewDoc?.file_name}]。因浏览器原生渲染限制，请在 CAD 软件中导出同名轻量化 3D 模型 (.glb/.stl) 或 PDF 补传，即可在此处免插件高清查图！`"
+            :title="getCadGuideTitle(currentPreviewDoc)"
+            :sub-title="getCadGuideSubTitle(currentPreviewDoc)"
           >
             <template #extra>
               <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
                 <el-upload
-                  v-if="is3DFormat(currentPreviewDoc?.file_ext)"
-                  action="/api/v1/documents/upload"
-                  :headers="uploadHeaders"
+                  v-if="currentPreviewDoc?.lifecycle_state !== 'OBSOLETE' && (is3DFormat(currentPreviewDoc?.file_ext) || currentPreviewDoc?.doc_type === '3D_MODEL')"
+                  action="#"
+                  accept=".glb,.gltf,.stl"
                   :show-file-list="false"
-                  :on-success="handleSupplementPreviewSuccess"
+                  :disabled="supplementUploading"
+                  :http-request="(opt: any) => handleSupplementCompanionUpload(opt, '3d')"
                 >
-                  <el-button type="success">
+                  <el-button
+                    type="success"
+                    :loading="supplementUploading"
+                  >
                     <el-icon><Box /></el-icon> 补传伴生 3D 模型 (.glb/.stl)
                   </el-button>
                 </el-upload>
                 <el-upload
-                  action="/api/v1/documents/upload"
-                  :headers="uploadHeaders"
+                  v-if="currentPreviewDoc?.lifecycle_state !== 'OBSOLETE'"
+                  action="#"
+                  accept=".pdf,.png,.jpg,.jpeg,.svg,.webp"
                   :show-file-list="false"
-                  :on-success="handleSupplementPreviewSuccess"
+                  :disabled="supplementUploading"
+                  :http-request="(opt: any) => handleSupplementCompanionUpload(opt, '2d')"
                 >
-                  <el-button :type="is3DFormat(currentPreviewDoc?.file_ext) ? 'default' : 'success'">
+                  <el-button
+                    :type="is3DFormat(currentPreviewDoc?.file_ext) ? 'default' : 'success'"
+                    :loading="supplementUploading"
+                  >
                     <el-icon><UploadFilled /></el-icon> 补传伴生 PDF 预览件
                   </el-button>
                 </el-upload>
                 <el-button
-                  v-if="currentPreviewDoc?.companion_3d_url || is3DFormat(currentPreviewDoc?.file_ext)"
+                  v-if="currentPreviewDoc?.companion_3d_url || isDirectWeb3DFormat(currentPreviewDoc?.file_ext) || is3DFormat(currentPreviewDoc?.file_ext)"
                   type="warning"
                   plain
                   @click="openThreeDViewer(currentPreviewDoc)"
@@ -1888,6 +1897,7 @@
                   <el-icon><Box /></el-icon> 打开 3D 数字视窗
                 </el-button>
                 <el-button
+                  v-if="currentPreviewDoc?.file_path"
                   type="primary"
                   @click="handleDownload(currentPreviewDoc)"
                 >
@@ -3172,7 +3182,7 @@ const openReviseDialog = (row: any) => workflowModalsRef.value?.openReviseDialog
 const openRevisionsDrawer = (row: any) => workflowModalsRef.value?.openRevisionsDrawer(row)
 
 const onDocumentDistributed = (payload: { docId: number; distributeDepts: string[]; signRecords?: any }) => {
-  if (currentPreviewDoc.value && currentPreviewDoc.value.id === payload.docId) {
+  if (currentPreviewDoc.value && resolvePreviewIds(currentPreviewDoc.value).docId === payload.docId) {
     currentPreviewDoc.value.distribute_depts = payload.distributeDepts
     if (payload.signRecords) {
       currentPreviewDoc.value.sign_records = payload.signRecords
@@ -3277,9 +3287,47 @@ const formatTime = (timeStr: string) => {
   return timeStr.replace('T', ' ').substring(0, 19)
 }
 
-const isImageFile = (ext: string) => {
+const PREVIEW_2D_EXT_LIST = ['.pdf', '.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif']
+const MODEL_3D_EXT_LIST = ['.glb', '.gltf', '.stl']
+
+const extractPathExt = (urlOrPath?: string) => {
+  if (!urlOrPath) return ''
+  const clean = urlOrPath.split('?')[0].trim().toLowerCase()
+  const dotIdx = clean.lastIndexOf('.')
+  return dotIdx >= 0 ? clean.slice(dotIdx) : ''
+}
+
+const isIframePreviewable = (url?: string) => {
+  const ext = extractPathExt(url)
+  return PREVIEW_2D_EXT_LIST.includes(ext)
+}
+
+const isDirectWeb3DFormat = (ext?: string) => {
   if (!ext) return false
-  return ['.png', '.jpg', '.jpeg', '.svg', '.gif'].includes(ext.toLowerCase())
+  return MODEL_3D_EXT_LIST.includes(ext.toLowerCase())
+}
+
+const isImageFile = (ext?: string) => {
+  if (!ext) return false
+  return ['.png', '.jpg', '.jpeg', '.svg', '.webp', '.gif'].includes(ext.toLowerCase())
+}
+
+const getCadGuideTitle = (doc: any) => {
+  if (!doc?.file_path) return '该图文档尚未挂载物理图纸与预览件'
+  if (is3DFormat(doc?.file_ext) || doc?.companion_3d_url) {
+    return '当前三维模型尚未配置二维 PDF 平面图'
+  }
+  return 'CAD 专有图样需配套轻量化 PDF 预览'
+}
+
+const getCadGuideSubTitle = (doc: any) => {
+  if (!doc?.file_path) {
+    return `图文档 [${doc?.doc_code || ''} ${doc?.doc_name || ''}] (Rev ${doc?.revision || 'A'}) 暂无物理源文件，点击下方按钮可直接补传伴生 PDF 预览件或 3D 模型并持久保存！`
+  }
+  if (is3DFormat(doc?.file_ext) || doc?.companion_3d_url) {
+    return `当前主文件为 [${doc?.file_name}]，可点击“打开 3D 数字视窗”交互查看三维结构；如需二维平面工程图线上查阅与审图标注，请点击下方补传伴生 PDF 预览件！`
+  }
+  return `当前文件为 ${doc?.cad_software || 'CAD'} 格式 [${doc?.file_name}]。因浏览器原生渲染限制，请在 CAD 软件中导出同名轻量化 3D 模型 (.glb/.stl) 或 PDF 补传，即可在此处免插件高清查图！`
 }
 
 // 获取带身份鉴权与密级校验的安全文件访问 URL (支持在线查图与文件下载)
@@ -3352,11 +3400,11 @@ const handleUploadSuccess = (res: any) => {
   if (!formData.value.doc_code && data.suggested_doc_code) {
     formData.value.doc_code = data.suggested_doc_code
   }
-  if (data.file_ext === '.pdf' || data.preview_url) {
+  const extLower = (data.file_ext || '').toLowerCase()
+  if (MODEL_3D_EXT_LIST.includes(extLower)) {
+    formData.value.companion_3d_url = data.companion_3d_url || data.file_path
+  } else if (extLower === '.pdf' || data.is_previewable) {
     formData.value.preview_url = data.preview_url || data.file_path
-  }
-  if (data.file_ext === '.glb' || data.file_ext === '.gltf' || data.file_ext === '.stl') {
-    formData.value.companion_3d_url = data.preview_url || data.file_path
   }
   ElMessage.success('图纸文件入库规范校验通过，上传就绪！')
 }
@@ -3367,15 +3415,20 @@ const handlePreviewUploadSuccess = (res: any) => {
     return
   }
   const data = res?.data || res
-  formData.value.preview_url = data.file_path
-  // 若主源文件尚未挂载，直接以该 PDF 作为主图纸
+  const extLower = (data.file_ext || '').toLowerCase()
+  if (!['.pdf', '.png', '.jpg', '.jpeg', '.svg', '.webp'].includes(extLower)) {
+    ElMessage.warning('伴生预览件仅支持 PDF 或图片格式，请勿在此处上传 3D 模型或 CAD 源文件')
+    return
+  }
+  formData.value.preview_url = data.preview_url || data.file_path
+  // 若主源文件尚未挂载，直接以该 PDF/图片作为主图纸
   if (!formData.value.file_path) {
     formData.value.file_name = data.file_name
     formData.value.file_path = data.file_path
     formData.value.file_size = data.file_size
     formData.value.file_ext = data.file_ext
     formData.value.file_hash = data.file_hash
-    formData.value.cad_software = 'PDF'
+    formData.value.cad_software = extLower === '.pdf' ? 'PDF' : 'IMAGE'
     if (!formData.value.doc_code && data.suggested_doc_code) {
       formData.value.doc_code = data.suggested_doc_code
     }
@@ -3387,43 +3440,72 @@ const handleUploadError = (err: any) => {
   ElMessage.error(err.message || '文件上传失败，请检查网络或后端服务')
 }
 
-const handleSupplementPreviewSuccess = async (res: any) => {
-  if (res?.code && res.code !== 0 && res.code !== 200) {
-    ElMessage.error(res.msg || '补传失败')
+const supplementUploading = ref(false)
+
+const handleSupplementCompanionUpload = async (options: any, kind: '2d' | '3d') => {
+  const file: File | undefined = options?.file
+  if (!file || !currentPreviewDoc.value) {
+    options?.onError?.(new Error('缺少待上传文件或当前图文档上下文'))
     return
   }
-  const data = res?.data || res
-  if (!currentPreviewDoc.value) return
+  const { docId, revId } = resolvePreviewIds(currentPreviewDoc.value)
+  if (!docId || !revId) {
+    ElMessage.error('未识别到图文档主档或版本 ID，请关闭重开后再试')
+    options?.onError?.(new Error('Missing docId or revId'))
+    return
+  }
+  const ext = extractPathExt(file.name)
+  const allowedExts = kind === '3d' ? MODEL_3D_EXT_LIST : ['.pdf', '.png', '.jpg', '.jpeg', '.svg', '.webp']
+  if (!allowedExts.includes(ext)) {
+    const msg = kind === '3d'
+      ? '伴生 3D 模型仅支持 .glb, .gltf, .stl 格式'
+      : '伴生二维预览件仅支持 .pdf, .png, .jpg, .jpeg, .svg, .webp 格式'
+    ElMessage.warning(msg)
+    options?.onError?.(new Error(msg))
+    return
+  }
+
+  supplementUploading.value = true
   try {
-    const is3D = ['.glb', '.gltf', '.stl'].includes(data.file_ext)
-    const updatePayload: any = {}
-    if (is3D) {
-      updatePayload.companion_3d_url = data.preview_url || data.file_path
-      currentPreviewDoc.value.companion_3d_url = updatePayload.companion_3d_url
-    } else {
-      updatePayload.preview_url = data.file_path
-      currentPreviewDoc.value.preview_url = data.file_path
+    const fd = new FormData()
+    fd.append('file', file)
+    const endpoint = kind === '3d'
+      ? `/documents/${docId}/revisions/${revId}/companion-3d`
+      : `/documents/${docId}/revisions/${revId}/companion-preview`
+    const res: any = await api.post(endpoint, fd)
+
+    // 仅在后端确认落库后同步更新前端当前预览状态与列表行
+    currentPreviewDoc.value = {
+      ...currentPreviewDoc.value,
+      preview_url: res?.preview_url ?? currentPreviewDoc.value.preview_url,
+      companion_3d_url: res?.companion_3d_url ?? currentPreviewDoc.value.companion_3d_url,
+      file_name: res?.file_name ?? currentPreviewDoc.value.file_name,
+      file_path: res?.file_path ?? currentPreviewDoc.value.file_path,
+      file_size: res?.file_size ?? currentPreviewDoc.value.file_size,
+      file_ext: res?.file_ext ?? currentPreviewDoc.value.file_ext,
+      file_hash: res?.file_hash ?? currentPreviewDoc.value.file_hash
     }
-    if (!currentPreviewDoc.value.file_path) {
-      updatePayload.file_path = data.file_path
-      updatePayload.file_name = data.file_name
-      updatePayload.file_size = data.file_size
-      updatePayload.file_ext = data.file_ext
+
+    if (res?.document && res?.is_current !== false) {
+      const idx = documents.value.findIndex((item: any) => item.id === docId)
+      if (idx >= 0) {
+        documents.value[idx] = res.document
+      }
     }
-    const { docId } = resolvePreviewIds(currentPreviewDoc.value)
-    if (!docId) {
-      ElMessage.error('未识别到图文档主档ID')
-      return
-    }
-    await api.put(`/documents/${docId}`, updatePayload)
-    if (!currentPreviewDoc.value.file_path) {
-      currentPreviewDoc.value.file_path = data.file_path
-      currentPreviewDoc.value.file_name = data.file_name
-    }
-    ElMessage.success(is3D ? '伴生 3D 模型补传成功！可直接点击“打开 3D 数字视窗”查看' : '伴生 PDF 预览件补传成功，已自动加载！')
-    fetchDocuments()
+    await fetchDocuments()
+
+    ElMessage.success(
+      kind === '3d'
+        ? '伴生 3D 模型补传并保存成功！可直接点击“打开 3D 数字视窗”查看'
+        : '伴生 PDF 预览件补传并保存成功，已自动加载！'
+    )
+    options?.onSuccess?.(res)
   } catch (e: any) {
-    ElMessage.error('更新预览件失败')
+    const errMsg = e?.response?.data?.detail || e?.response?.data?.msg || e?.message || '更新预览件失败'
+    ElMessage.error(errMsg)
+    options?.onError?.(e)
+  } finally {
+    supplementUploading.value = false
   }
 }
 
@@ -3464,7 +3546,7 @@ const togglePreviewFullscreen = () => {
 
 const openInNewTab = (url: string) => {
   if (!url) return
-  if (currentPreviewDoc.value && !currentPreviewDoc.value.preview_url && !isImageFile(currentPreviewDoc.value.file_ext)) {
+  if (currentPreviewDoc.value && !isIframePreviewable(currentPreviewDoc.value.preview_url) && !isImageFile(currentPreviewDoc.value.file_ext)) {
     ElMessage.info('CAD 专有图样需先补传伴生 PDF 预览件后方可在浏览器独立标签页查图')
     return
   }

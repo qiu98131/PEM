@@ -1061,6 +1061,7 @@ def get_bom_tree(
         is_cycle = material.id in visited_path
 
         # 关联图文档检测 (doc_code == material.code)
+        from app.services.document_service import DocumentService
         doc = db.query(Document).filter(
             Document.doc_code == material.code,
             Document.is_deleted == False
@@ -1073,7 +1074,10 @@ def get_bom_tree(
             "revision": doc_rev.revision if doc_rev else "A",
             "preview_url": doc_rev.preview_url if doc_rev else None,
             "file_path": doc_rev.file_path if doc_rev else None,
-            "is_previewable": bool(doc_rev.preview_url or (doc_rev.file_ext in [".pdf", ".png", ".jpg"])) if doc_rev else False
+            "is_previewable": bool(
+                DocumentService.is_2d_preview_url(doc_rev.preview_url)
+                or ((doc_rev.file_ext or "").lower() in DocumentService.PREVIEW_2D_EXTS)
+            ) if doc_rev else False
         } if doc else None
 
         node = {

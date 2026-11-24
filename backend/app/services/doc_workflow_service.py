@@ -1,3 +1,4 @@
+import uuid
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -15,6 +16,45 @@ class DocWorkflowServiceMixin:
     """PLM 图文档多级会签审批流、钉钉官方待办闭环与单图受控分发服务"""
 
     DOC_FLOW_CODE = "FLOW_PLM_DOC_RELEASE"
+    FAST_TRACK_ALLOWED_STAGES = {"TEMPORARY", "PROTOTYPE"}
+
+    @classmethod
+    def assert_fast_track_allowed(cls, doc: Document, rev: Optional[DocumentRevision] = None) -> str:
+        """
+        校验图文档是否允许走小改快审通道：
+        仅允许试制图纸 (PROTOTYPE) 与临时非标图纸 (TEMPORARY)，
+        定型图纸 (STANDARD / REGULAR) 严禁走快审通道。
+        """
+        doc_stage = (doc.drawing_stage or "STANDARD").strip().upper()
+        rev_stage = (rev.drawing_stage or doc_stage).strip().upper() if rev else doc_stage
+        if doc_stage not in cls.FAST_TRACK_ALLOWED_STAGES or rev_stage not in cls.FAST_TRACK_ALLOWED_STAGES:
+            raise PLMException(
+                20016,
+                "定型图纸（量产标准图）禁止走小改快审通道，仅试制图纸与临时非标图纸支持快审！请走标准会签审批流或 ECN 工程变更流程。"
+            )
+        return rev_stage
+
+    @classmethod
+    def _resolve_previous_distribute_depts(
+        cls,
+        db: Session,
+        doc_id: int,
+        exclude_rev_id: Optional[int] = None
+    ) -> List[str]:
+        """从同图文档历史已发放版本中提取最近一次受控发放车间/部门列表"""
+        query = db.query(DocumentRevision).filter(
+            DocumentRevision.document_id == doc_id,
+            DocumentRevision.is_deleted == False
+        )
+        if exclude_rev_id is not None:
+            query = query.filter(DocumentRevision.id != exclude_rev_id)
+
+        for prev_rev in query.order_by(DocumentRevision.id.desc()).all():
+            depts = prev_rev.distribute_depts or []
+            cleaned = list(dict.fromkeys([str(d).strip() for d in depts if str(d).strip()]))
+            if cleaned:
+                return cleaned
+        return []
 
     @classmethod
     def ensure_preset_doc_workflow(cls, db: Session, operator_name: str = "系统管理员") -> ProcessDefinition:
@@ -174,15 +214,22 @@ class DocWorkflowServiceMixin:
         user: User,
         notes: Optional[str] = None,
         reviewer_ids: Optional[List[int]] = None,
-        approver_id: Optional[int] = None
+        approver_id: Optional[int] = None,
+        fast_track: bool = False,
+        auto_redistribute: bool = True,
+        redistribute_depts: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """
         发起图文档版本审批流接入工作流引擎：
-        1. 检查版本是否为草稿 DRAFT
-        2. 确保预设流程已存在
-        3. 解析首个待办节点处理人（支持发起人指定多人会签）与通知渠道 (站内信/钉钉)
-        4. 启动流程实例并将版本状态置为 IN_REVIEW 并派发通知
+        1. 若 fast_track=True，先严格校验仅试制/临时非标图纸可用（定型图拦截 20016），并跳过多人会签直达主管终审
+        2. 检查版本是否为草稿 DRAFT 且已上传物理图纸
+        3. 确保预设流程已存在并解析处理人与通知渠道 (站内信/钉钉)
+        4. 启动流程实例并将版本状态置为 IN_REVIEW 并派发待办与通知
         """
+        stage = (rev.drawing_stage or doc.drawing_stage or "STANDARD").strip().upper()
+        if fast_track:
+            stage = cls.assert_fast_track_allowed(doc, rev)
+
         if rev.lifecycle_state != "DRAFT":
             raise PLMException(
                 20011,
@@ -198,29 +245,56 @@ class DocWorkflowServiceMixin:
         # 获取预设流程
         proc = cls.ensure_preset_doc_workflow(db, user.name)
 
-        # 解析指定的多人会签审核人
-        first_node_id = "node_review_craft"
-        first_node_name = "工艺与标准化审查"
+        effective_depts: List[str] = []
+        if fast_track and auto_redistribute:
+            if redistribute_depts:
+                effective_depts = list(dict.fromkeys([str(d).strip() for d in redistribute_depts if str(d).strip()]))
+            else:
+                effective_depts = cls._resolve_previous_distribute_depts(db, doc.id, exclude_rev_id=rev.id)
 
-        assignees = []
-        if reviewer_ids:
-            selected_users = db.query(User).filter(
-                User.id.in_(reviewer_ids),
-                User.is_deleted == False,
-                User.is_active == True
-            ).all()
-            user_dict = {u.id: u for u in selected_users}
-            for rid in reviewer_ids:
-                if rid in user_dict:
-                    assignees.append((user_dict[rid].id, user_dict[rid].name))
+        assignees: List[Tuple[int, str]] = []
+        props: Dict[str, Any] = {}
 
-        if not assignees:
-            assignees, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+        if fast_track:
+            # 小改快审：跳过 node_review_craft 多人会签，直达技术部主管终审批准
+            first_node_id = "node_approve_lead"
+            first_node_name = "技术部主管快审批准"
+            if approver_id:
+                app_u = db.query(User).filter(
+                    User.id == approver_id,
+                    User.is_deleted == False,
+                    User.is_active == True
+                ).first()
+                if app_u:
+                    assignees = [(app_u.id, app_u.name)]
+            if not assignees:
+                assignees, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+            else:
+                _, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+            is_all_review = False
         else:
-            _, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+            # 标准审批流：工艺与标准化审查 (支持多人并行会签)
+            first_node_id = "node_review_craft"
+            first_node_name = "工艺与标准化审查"
+
+            if reviewer_ids:
+                selected_users = db.query(User).filter(
+                    User.id.in_(reviewer_ids),
+                    User.is_deleted == False,
+                    User.is_active == True
+                ).all()
+                user_dict = {u.id: u for u in selected_users}
+                for rid in reviewer_ids:
+                    if rid in user_dict:
+                        assignees.append((user_dict[rid].id, user_dict[rid].name))
+
+            if not assignees:
+                assignees, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+            else:
+                _, props = cls._resolve_flow_node_info(db, first_node_id, proc.flow_schema, user)
+            is_all_review = bool(reviewer_ids and len(reviewer_ids) > 1)
 
         # 构造流程实例上下文数据
-        is_all_review = bool(reviewer_ids and len(reviewer_ids) > 1)
         form_snapshot = {
             "doc_id": doc.id,
             "doc_code": doc.doc_code,
@@ -231,12 +305,17 @@ class DocWorkflowServiceMixin:
             "file_ext": rev.file_ext,
             "cad_software": rev.cad_software or "CAXA",
             "security_level": doc.security_level,
+            "drawing_stage": stage,
             "submitter": user.name,
             "submit_time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            "submit_notes": notes or rev.notes or "发起图纸正式发布审批",
+            "submit_notes": notes or rev.notes or ("图纸轻微勘误小改快审" if fast_track else "发起图纸正式发布审批"),
             "is_all_review": is_all_review,
-            "reviewer_ids": [uid for uid, _ in assignees],
-            "reviewer_names": [uname for _, uname in assignees]
+            "reviewer_ids": [] if fast_track else [uid for uid, _ in assignees],
+            "reviewer_names": [] if fast_track else [uname for _, uname in assignees],
+            "fast_track": bool(fast_track),
+            "approval_mode": "FAST_TRACK_MINOR" if fast_track else "STANDARD",
+            "auto_redistribute": bool(fast_track and auto_redistribute),
+            "redistribute_depts": effective_depts,
         }
 
         if approver_id:
@@ -245,8 +324,13 @@ class DocWorkflowServiceMixin:
                 form_snapshot["approver_id"] = approver_user.id
                 form_snapshot["approver_name"] = approver_user.name
 
-        # 启动工作流实例
-        instance_code = f"FLOW_DOC_{doc.doc_code}_REV{rev.revision}_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        # 启动工作流实例（追加 4 位随机后缀避免同版本被驳回后同一秒内重提交触发 instance_code 唯一约束冲突）
+        instance_code = f"FLOW_DOC_{doc.doc_code}_REV{rev.revision}_{datetime.now().strftime('%Y%m%d%H%M%S')}_{uuid.uuid4().hex[:4]}"
+        instance_title = (
+            f"⚡[小改快审] {user.name} 提请快审图纸《{doc.doc_name}》[Rev {rev.revision}]"
+            if fast_track
+            else f"{user.name} 送审图纸《{doc.doc_name}》[Rev {rev.revision}]"
+        )
         instance = ProcessInstance(
             instance_code=instance_code,
             process_id=proc.id,
@@ -254,7 +338,7 @@ class DocWorkflowServiceMixin:
             process_name=proc.process_name,
             category="PLM",
             form_data=form_snapshot,
-            title=f"{user.name} 送审图纸《{doc.doc_name}》[Rev {rev.revision}]",
+            title=instance_title,
             initiator_id=user.id,
             initiator_name=user.name,
             initiator_dept=user.dept.dept_name if getattr(user, "dept", None) else "技术部",
@@ -266,7 +350,7 @@ class DocWorkflowServiceMixin:
         db.add(instance)
         db.flush()
 
-        # 生成首个待办任务节点 (多人并行会签)
+        # 生成首个待办任务节点
         created_tasks = []
         for uid, uname in assignees:
             task = ProcessTask(
@@ -285,17 +369,18 @@ class DocWorkflowServiceMixin:
         db.flush()
 
         # 同步派发钉钉官方待办任务 (DingTalk Todo OpenAPI)
+        todo_subject_prefix = "⚡图纸小改快审待办" if fast_track else "图纸会签审查待办"
         for t in created_tasks:
             a_union_id = cls._get_user_union_id(db, t.assignee_id)
             if a_union_id:
                 todo_id = dingtalk_service.create_todo_task_sync(
                     operator_union_id=user.dingtalk_unionid or a_union_id,
                     executor_union_ids=[a_union_id],
-                    subject=f"图纸会签审查待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    subject=f"{todo_subject_prefix}：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
                     description=f"送审人员：{user.name}\n送审时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n审查环节：{first_node_name}\n送审说明：{notes or rev.notes or '发起图纸正式发布审批'}",
                     detail_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=approval",
                     source_id=f"plm_doc_task_{t.id}",
-                    priority=30
+                    priority=30 if fast_track else 20
                 )
                 if todo_id:
                     t.dingtalk_todo_id = todo_id
@@ -316,18 +401,30 @@ class DocWorkflowServiceMixin:
 
         if notice_station and target_uids:
             try:
+                notify_title = (
+                    f"⚡【图纸小改快审】[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})"
+                    if fast_track
+                    else f"图纸会签审批待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})"
+                )
+                redist_line = (
+                    f"- 核准后自动重发：{', '.join(effective_depts)}\n"
+                    if (fast_track and effective_depts)
+                    else ""
+                )
                 message_service.send_notification(
                     db=db,
-                    title=f"图纸会签审批待办：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    title=notify_title,
                     content=(
-                        f"您有一笔图纸会签审查待办任务【{first_node_name}】需要处理。\n\n"
+                        f"您有一笔{'图纸小改快审直批' if fast_track else '图纸会签审查'}待办任务【{first_node_name}】需要处理。\n\n"
                         f"- 图纸代号：{doc.doc_code}\n"
                         f"- 图纸名称：{doc.doc_name}\n"
+                        f"- 图样阶段：{stage}\n"
                         f"- 设计版本：Rev {rev.revision}\n"
                         f"- 送审人员：{user.name}\n"
                         f"- 送审时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n"
-                        f"- 送审说明：{notes or rev.notes or '发起图纸正式发布审批'}\n\n"
-                        f"请点击下方按钮直接进入图文档中心查阅并签署意见。"
+                        f"{redist_line}"
+                        f"- 勘误/送审说明：{notes or rev.notes or '发起图纸正式发布审批'}\n\n"
+                        f"请点击下方按钮直接进入图文档中心查阅并{'核准发布' if fast_track else '签署意见'}。"
                     ),
                     user_ids=target_uids,
                     msg_type="TASK",
@@ -336,7 +433,7 @@ class DocWorkflowServiceMixin:
                     push_dingtalk=bool(notice_dingtalk),
                     sender_name="PLM图文档引擎"
                 )
-            except Exception as e:
+            except Exception:
                 pass
 
         return {
@@ -345,7 +442,10 @@ class DocWorkflowServiceMixin:
             "title": instance.title,
             "initiator_name": instance.initiator_name,
             "current_node": instance.current_node_name,
-            "status": "RUNNING"
+            "status": "RUNNING",
+            "fast_track": bool(fast_track),
+            "auto_redistribute": bool(fast_track and auto_redistribute),
+            "redistribute_depts": effective_depts,
         }
 
     @classmethod
@@ -404,13 +504,22 @@ class DocWorkflowServiceMixin:
                 }
 
         # 缺省兜底
+        is_fast_track = bool(instance and (instance.form_data or {}).get("fast_track"))
         if not reviewers:
-            reviewers.append({
-                "name": rev.updated_by or "工艺会签组",
-                "status": "AGREED",
-                "comment": "会签审查合格",
-                "date": rev.updated_at.strftime("%Y-%m-%d %H:%M:%S") if rev.updated_at else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            })
+            if is_fast_track:
+                reviewers.append({
+                    "name": "小改快审通道",
+                    "status": "SKIPPED",
+                    "comment": "试制/临时图轻微勘误，免会签直达主管终审",
+                    "date": designer_date,
+                })
+            else:
+                reviewers.append({
+                    "name": rev.updated_by or "工艺会签组",
+                    "status": "AGREED",
+                    "comment": "会签审查合格",
+                    "date": rev.updated_at.strftime("%Y-%m-%d %H:%M:%S") if rev.updated_at else datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                })
 
         if not approver:
             approver = {
@@ -447,7 +556,8 @@ class DocWorkflowServiceMixin:
             "reviewers": reviewers,
             "approver": approver,
             "distribute": distributor,
-            "stamp": stamp
+            "stamp": stamp,
+            "fast_track": is_fast_track,
         }
 
     @classmethod
@@ -462,6 +572,9 @@ class DocWorkflowServiceMixin:
                 "distribute_depts": rev.distribute_depts or [],
                 "sign_records": rev.sign_records,
                 "can_distribute": False,
+                "fast_track": False,
+                "auto_redistribute": False,
+                "redistribute_depts": [],
                 "instance": None,
                 "tasks": []
             }
@@ -474,6 +587,9 @@ class DocWorkflowServiceMixin:
                 "distribute_depts": rev.distribute_depts or [],
                 "sign_records": rev.sign_records,
                 "can_distribute": False,
+                "fast_track": False,
+                "auto_redistribute": False,
+                "redistribute_depts": [],
                 "instance": None,
                 "tasks": []
             }
@@ -574,6 +690,7 @@ class DocWorkflowServiceMixin:
 
         has_pending_dist = any(t.node_id == "node_distribute" and t.status == "PENDING" for t in tasks)
         can_distribute = (instance.current_node_id == "node_distribute") or has_pending_dist
+        inst_form = instance.form_data or {}
 
         return {
             "has_workflow": True,
@@ -581,6 +698,9 @@ class DocWorkflowServiceMixin:
             "distribute_depts": rev.distribute_depts or [],
             "sign_records": rev.sign_records,
             "can_distribute": can_distribute,
+            "fast_track": bool(inst_form.get("fast_track")),
+            "auto_redistribute": bool(inst_form.get("auto_redistribute")),
+            "redistribute_depts": inst_form.get("redistribute_depts") or [],
             "instance": {
                 "id": instance.id,
                 "instance_code": instance.instance_code,
@@ -885,7 +1005,16 @@ class DocWorkflowServiceMixin:
             }
 
         elif task.node_id == "node_approve_lead":
-            # 终审批准通过 -> 图纸正式发布锁定 (RELEASED)，并创建发起人受控发放任务 (node_distribute)
+            # 终审批准通过 -> 图纸正式发布锁定 (RELEASED)
+            form_data = instance.form_data or {}
+            is_fast_track = bool(form_data.get("fast_track"))
+            auto_redistribute = bool(form_data.get("auto_redistribute"))
+            auto_depts = [
+                str(d).strip()
+                for d in (form_data.get("redistribute_depts") or [])
+                if str(d).strip()
+            ]
+
             next_node_id = "node_distribute"
             next_node_name = "发起人图纸受控发放"
             instance.current_node_id = next_node_id
@@ -916,7 +1045,7 @@ class DocWorkflowServiceMixin:
                 doc=doc,
                 rev=rev,
                 instance=instance,
-                distributor_name=instance.initiator_name
+                distributor_name=user.name if (is_fast_track and auto_redistribute and auto_depts) else instance.initiator_name
             )
 
             dist_task = ProcessTask(
@@ -933,7 +1062,60 @@ class DocWorkflowServiceMixin:
             db.add(dist_task)
             db.flush()
 
-            # 派发钉钉待办给发起人
+            # 若为试制/临时图小改快审且配置了自动重发原车间，立即完成受控重发并归档闭环，免去二次发放待办
+            if is_fast_track and auto_redistribute and auto_depts:
+                dist_res = cls.distribute_document_revision(
+                    db=db,
+                    doc_id=doc.id,
+                    rev_id=rev.id,
+                    distribute_depts=auto_depts,
+                    user=user,
+                    notes=f"小改快审批准自动重发（主管：{user.name}，意见：{comment or '核准生效'}）",
+                    is_fast_track_auto=True,
+                )
+                if instance.initiator_id:
+                    try:
+                        message_service.send_notification(
+                            db=db,
+                            title=f"⚡【小改快审已核准并自动重发】[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                            content=(
+                                f"您发起的小改快审图纸【{doc.doc_code}】《{doc.doc_name}》[Rev {rev.revision}] 已由主管【{user.name}】核准生效，"
+                                f"系统已同步自动重发至原车间 [{', '.join(auto_depts)}]。\n\n"
+                                f"- 审批意见：{comment or '同意受控发布'}\n"
+                                f"- 受控编号：{(dist_res.get('sign_records') or {}).get('stamp', {}).get('stamp_no', '-')}\n"
+                                f"- 发放流水：{dist_res.get('dist_no') or '-'}"
+                            ),
+                            user_ids=[instance.initiator_id],
+                            msg_type="NOTICE",
+                            priority="HIGH",
+                            link_url=f"/documents?doc_id={doc.id}&rev_id={rev.id}&tab=preview",
+                            push_dingtalk=True,
+                            sender_name="PLM图文档引擎",
+                        )
+                    except Exception:
+                        pass
+
+                return {
+                    "instance_id": instance.id,
+                    "status": "PASSED",
+                    "current_node": "发布归档生效",
+                    "current_node_name": "发布归档生效",
+                    "revision": rev.revision,
+                    "lifecycle_state": "RELEASED",
+                    "doc_id": doc.id,
+                    "doc_code": doc.doc_code,
+                    "doc_name": doc.doc_name,
+                    "effective_date": rev.effective_date.strftime("%Y-%m-%d %H:%M:%S") if rev.effective_date else None,
+                    "distribute_depts": auto_depts,
+                    "sign_records": dist_res.get("sign_records"),
+                    "dist_no": dist_res.get("dist_no"),
+                    "fast_track": True,
+                    "auto_distributed": True,
+                    "can_distribute": False,
+                    "msg": f"⚡ 小改快审已核准生效，并已自动重发至原车间 [{', '.join(auto_depts)}]！",
+                }
+
+            # 标准分支（或快审未勾选/无原车间可自动重发）：创建发起人受控发放待办任务
             init_union_id = cls._get_user_union_id(db, instance.initiator_id)
             if init_union_id:
                 todo_id = dingtalk_service.create_todo_task_sync(
@@ -970,7 +1152,7 @@ class DocWorkflowServiceMixin:
                         push_dingtalk=True,
                         sender_name="PLM图文档引擎"
                     )
-                except Exception as e:
+                except Exception:
                     pass
 
             return {
@@ -986,6 +1168,9 @@ class DocWorkflowServiceMixin:
                 "effective_date": rev.effective_date.strftime("%Y-%m-%d %H:%M:%S") if rev.effective_date else None,
                 "distribute_depts": rev.distribute_depts or [],
                 "sign_records": rev.sign_records,
+                "fast_track": is_fast_track,
+                "auto_distributed": False,
+                "can_distribute": True,
                 "msg": "技术部主管终审已批准！图纸已发布锁定，流程已转由发起人进行图纸受控发放部门勾选与通知。"
             }
 
@@ -1026,7 +1211,8 @@ class DocWorkflowServiceMixin:
         rev_id: int,
         distribute_depts: List[str],
         user: User,
-        notes: Optional[str] = None
+        notes: Optional[str] = None,
+        is_fast_track_auto: bool = False
     ) -> Dict[str, Any]:
         """
         发起人确认图纸受控发放目标部门并完成发布生效闭环：
@@ -1067,7 +1253,7 @@ class DocWorkflowServiceMixin:
             ).all()
 
             for dist_task in dist_tasks:
-                dist_task.action = "DISTRIBUTE"
+                dist_task.action = "AUTO_REDISTRIBUTE" if is_fast_track_auto else "DISTRIBUTE"
                 dist_task.comment = f"已受控发放至：{', '.join(distribute_depts)}" + (f" ({notes})" if notes else "")
                 dist_task.finish_time = datetime.utcnow()
                 dist_task.status = "AGREED"
@@ -1142,19 +1328,26 @@ class DocWorkflowServiceMixin:
                     target_user_ids.add(du.id)
 
             if target_user_ids:
+                dist_title = (
+                    f"⚡【图纸小改快审勘误更新】[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})"
+                    if is_fast_track_auto
+                    else f"【图纸受控发放通知】[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})"
+                )
+                errata_line = f"- 勘误说明：{rev.notes or notes or '轻微勘误更新'}\n" if is_fast_track_auto else ""
                 message_service.send_notification(
                     db=db,
-                    title=f"【图纸受控发放通知】[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                    title=dist_title,
                     content=(
                         f"各相关车间/部门负责人注意：\n\n"
-                        f"技术中心已正式下发最新受控工程图样，请遵照执行并安排生产/工艺/质检。\n\n"
+                        f"{'试制/临时图纸经技术主管小改快审批准更新，原旧版本已作废，请立即改用新版受控图样！' if is_fast_track_auto else '技术中心已正式下发最新受控工程图样，请遵照执行并安排生产/工艺/质检。'}\n\n"
                         f"- 图纸代号：{doc.doc_code}\n"
                         f"- 图纸名称：{doc.doc_name}\n"
                         f"- 受控版本：Rev {rev.revision}\n"
                         f"- 图样阶段：{rev.drawing_stage or '定型图纸'}\n"
                         f"- 发放部门：{', '.join(distribute_depts)}\n"
-                        f"- 发放人员：{user.name}\n"
+                        f"- 核准/发放人：{user.name}\n"
                         f"- 受控编号：{sign_records['stamp']['stamp_no']}\n"
+                        f"{errata_line}"
                         f"- 发放时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n\n"
                         f"请点击下方进入图文档中心查阅带受控防伪红印的官方图纸。严禁私自复印扩散或使用作废旧版！"
                     ),
@@ -1178,10 +1371,11 @@ class DocWorkflowServiceMixin:
 
             _job_no = (rev.project_no or doc.project_no or "STD").strip().upper()
             _dist_no = DocPackageServiceMixin.get_next_dist_no(db, _job_no)
+            _ledger_prefix = "小改快审自动重发" if is_fast_track_auto else "单图受控发放"
             _ledger = DocDistribution(
                 dist_no=_dist_no,
                 job_no=_job_no,
-                title=f"单图受控发放：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
+                title=f"{_ledger_prefix}：[{doc.doc_code}] {doc.doc_name} (Rev {rev.revision})",
                 distribute_type="SINGLE",
                 target_depts=list(distribute_depts),
                 target_user_ids=sorted(target_user_ids),

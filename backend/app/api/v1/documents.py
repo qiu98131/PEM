@@ -455,7 +455,7 @@ def update_document(
     return success_response(data=_serialize_document(doc), msg="图文档数据更新成功")
 
 
-@router.post("/{doc_id}/revise", summary="图文档改版派生新版本")
+@router.post("/{doc_id}/revise", summary="图文档改版派生新版本 (支持试制/临时图纸小改快审直达)")
 def revise_document(
     doc_id: int,
     req: DocumentReviseRequest,
@@ -479,6 +479,15 @@ def revise_document(
 
     base_rev = doc.current_revision
 
+    # 小改快审红线校验：仅试制 (PROTOTYPE) 与临时非标 (TEMPORARY) 允许，定型图 (STANDARD) 拦截 20016
+    if req.is_fast_track:
+        DocumentService.assert_fast_track_allowed(doc, base_rev)
+        if req.auto_submit_approval:
+            effective_file_path = req.file_path if req.file_path is not None else (base_rev.file_path if base_rev else None)
+            if not effective_file_path:
+                raise PLMException(20012, "发起小改快审前请先上传新版物理图纸文件（CAD 或 PDF）。")
+
+    default_order_prefix = "ERRATA" if req.is_fast_track else "ECO"
     new_rev = DocumentRevision(
         document_id=doc.id,
         revision=new_rev_code,
@@ -496,8 +505,8 @@ def revise_document(
         cad_drawing_type=req.cad_drawing_type if req.cad_drawing_type is not None else (base_rev.cad_drawing_type if base_rev else "PART_DRAWING"),
         preview_url=req.preview_url if req.preview_url is not None else (base_rev.preview_url if base_rev else None),
         companion_3d_url=req.companion_3d_url if req.companion_3d_url is not None else (base_rev.companion_3d_url if base_rev else None),
-        change_order_no=req.change_order_no or f"ECO-{datetime.now().strftime('%Y%m%d%H%M')}",
-        notes=req.notes or f"基于版本 Rev {base_rev.revision if base_rev else 'A'} 改版派生",
+        change_order_no=req.change_order_no or f"{default_order_prefix}-{datetime.now().strftime('%Y%m%d%H%M')}",
+        notes=req.notes or f"基于版本 Rev {base_rev.revision if base_rev else 'A'} {'轻微勘误派生' if req.is_fast_track else '改版派生'}",
         is_current=True,
         created_by=current_user.name
     )
@@ -515,9 +524,36 @@ def revise_document(
     doc.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(doc)
+    db.refresh(new_rev)
 
+    if req.is_fast_track and req.auto_submit_approval:
+        target_depts = req.redistribute_depts
+        if target_depts is None and req.auto_redistribute and base_rev and base_rev.distribute_depts:
+            target_depts = list(base_rev.distribute_depts)
+        flow_res = DocumentService.submit_for_approval(
+            db=db,
+            doc=doc,
+            rev=new_rev,
+            user=current_user,
+            notes=req.notes,
+            approver_id=req.approver_id,
+            fast_track=True,
+            auto_redistribute=req.auto_redistribute,
+            redistribute_depts=target_depts
+        )
+        db.refresh(doc)
+        payload = _serialize_document(doc)
+        payload["fast_track_submitted"] = True
+        payload["flow_result"] = flow_res
+        return success_response(
+            data=payload,
+            msg=f"⚡ 已派生小版本 [Rev {new_rev_code}] 并直达技术部主管小改快审！"
+        )
+
+    payload = _serialize_document(doc)
+    payload["fast_track_submitted"] = False
     return success_response(
-        data=_serialize_document(doc),
+        data=payload,
         msg=f"成功派生新图纸版本 [Rev {new_rev_code}]！新版本当前处于草稿状态，上传新图纸后可发布生效。"
     )
 
@@ -717,7 +753,9 @@ async def upload_document_file(
         "suggested_doc_type": inspect_info["suggested_doc_type"],
         "suggested_doc_code": inspect_info["suggested_doc_code"],
         "preview_url": secure_file_url if inspect_info["is_previewable"] else None,
+        "companion_3d_url": secure_file_url if inspect_info["is_3d_model"] else None,
         "is_previewable": inspect_info["is_previewable"],
+        "is_3d_model": inspect_info["is_3d_model"],
         "is_cad": inspect_info["is_cad"]
     }, msg="图纸文件规范校验通过，上传成功")
 
@@ -836,13 +874,19 @@ async def upload_companion_3d_model(
     if not rev:
         raise PLMException(20007, "指定的图文档版本未找到")
 
-    if rev.lifecycle_state == "RELEASED":
-        raise PLMException(20005, f"图文档版本 [Rev {rev.revision}] 已发布锁定，禁止更改伴生模型！")
+    if rev.lifecycle_state == "OBSOLETE":
+        raise PLMException(20005, f"图文档版本 [Rev {rev.revision}] 已废弃归档，禁止补传伴生模型！")
+
+    if rev.lifecycle_state == "RELEASED" and rev.companion_3d_url:
+        raise PLMException(
+            20005,
+            f"图文档版本 [Rev {rev.revision}] 已发布锁定且已有伴生 3D 模型，禁止原地覆盖！请使用'改版'派生新版本。"
+        )
 
     original_name = file.filename or "model.glb"
     _, ext = os.path.splitext(original_name)
     ext = ext.lower()
-    if ext not in [".glb", ".gltf", ".stl"]:
+    if ext not in DocumentService.MODEL_3D_EXTS:
         raise PLMException(20010, "伴生 3D 轻量化模型格式不合规，仅支持 .glb, .gltf 或 .stl")
 
     unique_name = f"3d_{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:8]}{ext}"
@@ -861,24 +905,135 @@ async def upload_companion_3d_model(
         raise
 
     file_size = os.path.getsize(dest_path)
+    file_hash = DocumentService.calculate_file_hash(dest_path)
     secure_url = f"/api/v1/documents/file/{unique_name}"
 
     rev.companion_3d_url = secure_url
-    if not rev.preview_url:
-        rev.preview_url = secure_url
+    # 若该版本尚未绑定任何主物理文件，则一并补齐基础文件元数据；已有主 CAD 文件时严禁篡改主文件
+    if not rev.file_path:
+        rev.file_path = f"/uploads/documents/{unique_name}"
+        rev.file_name = original_name
+        rev.file_size = file_size
+        rev.file_ext = ext
+        rev.file_hash = file_hash
+        if rev.is_current:
+            DocumentService.auto_link_material_by_code(db, doc, rev)
+
+    now = datetime.utcnow()
     rev.updated_by = current_user.name
-    rev.updated_at = datetime.utcnow()
+    rev.updated_at = now
+    doc.updated_by = current_user.name
+    doc.updated_at = now
     db.commit()
+    db.refresh(rev)
+    db.refresh(doc)
 
     return success_response(
         data={
             "doc_id": doc.id,
             "rev_id": rev.id,
-            "companion_3d_url": secure_url,
-            "file_name": original_name,
-            "file_size": file_size,
+            "is_current": rev.is_current,
+            "preview_url": rev.preview_url,
+            "companion_3d_url": rev.companion_3d_url,
+            "file_name": rev.file_name,
+            "file_path": rev.file_path,
+            "file_size": rev.file_size,
+            "file_ext": rev.file_ext,
+            "file_hash": rev.file_hash,
+            "document": _serialize_document(doc),
         },
         msg="伴生 3D 轻量化模型上传并关联成功！"
+    )
+
+
+@router.post("/{doc_id}/revisions/{rev_id}/companion-preview", summary="补传并绑定伴生二维在线预览件 (.pdf/图片)")
+async def upload_companion_preview(
+    doc_id: int,
+    rev_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("plm:doc:edit"))
+):
+    doc = db.query(Document).filter(Document.id == doc_id, Document.is_deleted == False).first()
+    if not doc:
+        raise PLMException(20002, "指定的图文档未找到或已被删除")
+
+    rev = db.query(DocumentRevision).filter(
+        DocumentRevision.id == rev_id,
+        DocumentRevision.document_id == doc_id,
+        DocumentRevision.is_deleted == False
+    ).first()
+    if not rev:
+        raise PLMException(20007, "指定的图文档版本未找到")
+
+    if rev.lifecycle_state == "OBSOLETE":
+        raise PLMException(20005, f"图文档版本 [Rev {rev.revision}] 已废弃归档，禁止补传伴生预览件！")
+
+    # 已发布版本允许首次补传缺失（或被 .glb/.stl 等 3D 地址误占）的伴生二维预览件，但不允许覆盖已有受控 2D 预览件
+    if rev.lifecycle_state == "RELEASED" and DocumentService.is_2d_preview_url(rev.preview_url):
+        raise PLMException(
+            20005,
+            f"图文档版本 [Rev {rev.revision}] 已发布锁定且已有受控预览件，禁止原地覆盖！请使用'改版'派生新版本。"
+        )
+
+    original_name = file.filename or "preview.pdf"
+    _, ext = os.path.splitext(original_name)
+    ext = ext.lower()
+    if ext not in DocumentService.PREVIEW_2D_EXTS:
+        raise PLMException(
+            20010,
+            "伴生二维预览件格式不合规，仅支持 .pdf, .png, .jpg, .jpeg, .svg, .webp"
+        )
+
+    unique_name = f"{datetime.now().strftime('%Y%m%d')}_{uuid.uuid4().hex[:8]}{ext}"
+    dest_path = os.path.join(UPLOAD_DIR, unique_name)
+    with open(dest_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    if ext == ".pdf":
+        DocumentService.sanitize_pdf_local_paths(dest_path, original_name)
+
+    file_size = os.path.getsize(dest_path)
+    file_hash = DocumentService.calculate_file_hash(dest_path)
+    secure_url = f"/api/v1/documents/file/{unique_name}"
+
+    rev.preview_url = secure_url
+    # 若该版本尚未绑定任何主物理文件（如存量待补传历史图纸），同步回填基础主文件信息；已有主 CAD 文件时严禁篡改主文件
+    if not rev.file_path:
+        rev.file_path = f"/uploads/documents/{unique_name}"
+        rev.file_name = original_name
+        rev.file_size = file_size
+        rev.file_ext = ext
+        rev.file_hash = file_hash
+        if not rev.cad_software or rev.cad_software == "OTHER":
+            rev.cad_software = "PDF" if ext == ".pdf" else "IMAGE"
+        if rev.is_current:
+            DocumentService.auto_link_material_by_code(db, doc, rev)
+
+    now = datetime.utcnow()
+    rev.updated_by = current_user.name
+    rev.updated_at = now
+    doc.updated_by = current_user.name
+    doc.updated_at = now
+    db.commit()
+    db.refresh(rev)
+    db.refresh(doc)
+
+    return success_response(
+        data={
+            "doc_id": doc.id,
+            "rev_id": rev.id,
+            "is_current": rev.is_current,
+            "preview_url": rev.preview_url,
+            "companion_3d_url": rev.companion_3d_url,
+            "file_name": rev.file_name,
+            "file_path": rev.file_path,
+            "file_size": rev.file_size,
+            "file_ext": rev.file_ext,
+            "file_hash": rev.file_hash,
+            "document": _serialize_document(doc),
+        },
+        msg="伴生二维预览件补传并关联成功！"
     )
 
 
@@ -909,9 +1064,17 @@ def submit_document_approval(
         user=current_user,
         notes=req.notes,
         reviewer_ids=req.reviewer_ids,
-        approver_id=req.approver_id
+        approver_id=req.approver_id,
+        fast_track=req.fast_track,
+        auto_redistribute=req.auto_redistribute,
+        redistribute_depts=req.redistribute_depts
     )
-    return success_response(data=flow_res, msg=f"图文档版本 [Rev {rev.revision}] 审批流发起成功，当前处于工艺与设计多人会签阶段")
+    msg = (
+        f"⚡ 图文档版本 [Rev {rev.revision}] 已进入小改快审通道，直达技术部主管审批！"
+        if req.fast_track
+        else f"图文档版本 [Rev {rev.revision}] 审批流发起成功，当前处于工艺与设计多人会签阶段"
+    )
+    return success_response(data=flow_res, msg=msg)
 
 
 

@@ -175,7 +175,7 @@ class DocumentUpdate(BaseModel):
 
 class DocumentReviseRequest(BaseModel):
     """图文档改版派生请求 (Revise Request)"""
-    new_revision: str  # e.g. "B", "C", "V2.0"
+    new_revision: str  # e.g. "B", "C", "V2.0", "A.1"
     change_order_no: Optional[str] = None
     notes: Optional[str] = None
     file_name: Optional[str] = None
@@ -187,6 +187,12 @@ class DocumentReviseRequest(BaseModel):
     cad_drawing_type: Optional[str] = None
     preview_url: Optional[str] = None
     companion_3d_url: Optional[str] = None
+    # 小改快审通道参数（仅允许试制/临时非标图纸使用，定型图禁止）
+    is_fast_track: bool = False
+    auto_submit_approval: bool = False
+    approver_id: Optional[int] = None
+    auto_redistribute: bool = True
+    redistribute_depts: Optional[List[str]] = None
 
 
 class DocumentReleaseRequest(BaseModel):
@@ -200,6 +206,10 @@ class DocumentApprovalRequest(BaseModel):
     reviewer_ids: Optional[List[int]] = None  # 会签审核人列表 (支持多人并行会签)
     approver_id: Optional[int] = None         # 技术主管终审批准人 (单选)
     notes: Optional[str] = None
+    # 小改快审通道参数（仅允许试制/临时非标图纸使用，定型图禁止）
+    fast_track: bool = False
+    auto_redistribute: bool = True
+    redistribute_depts: Optional[List[str]] = None
 
 
 class DocumentDistributeRequest(BaseModel):

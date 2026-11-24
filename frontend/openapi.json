@@ -8042,7 +8042,7 @@
         "tags": [
           "PLM 图文档一等公民管理"
         ],
-        "summary": "图文档改版派生新版本",
+        "summary": "图文档改版派生新版本 (支持试制/临时图纸小改快审直达)",
         "operationId": "revise_document_api_v1_documents__doc_id__revise_post",
         "security": [
           {
@@ -8642,6 +8642,70 @@
         }
       }
     },
+    "/api/v1/documents/{doc_id}/revisions/{rev_id}/companion-preview": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "补传并绑定伴生二维在线预览件 (.pdf/图片)",
+        "operationId": "upload_companion_preview_api_v1_documents__doc_id__revisions__rev_id__companion_preview_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "rev_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_companion_preview_api_v1_documents__doc_id__revisions__rev_id__companion_preview_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/documents/{doc_id}/revisions/{rev_id}/submit-approval": {
       "post": {
         "tags": [
@@ -8679,7 +8743,10 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DocumentApprovalRequest",
-                "default": {}
+                "default": {
+                  "fast_track": false,
+                  "auto_redistribute": true
+                }
               }
             }
           }
@@ -8887,6 +8954,297 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/distributions/list": {
+      "get": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "分页查询单图受控发放台账",
+        "operationId": "list_doc_distributions_api_v1_documents_distributions_list_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "job_no",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Job No"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/borrow/list": {
+      "get": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "分页查询图文档借阅台账",
+        "operationId": "list_doc_borrows_api_v1_documents_borrow_list_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "document_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Document Id"
+            }
+          },
+          {
+            "name": "borrower_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Borrower Id"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/{doc_id}/revisions/{rev_id}/borrow": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "借阅已发布生效的图文档版本",
+        "operationId": "borrow_document_revision_api_v1_documents__doc_id__revisions__rev_id__borrow_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "rev_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Rev Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentBorrowCreate",
+                "default": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/documents/borrow/{borrow_id}/return": {
+      "post": {
+        "tags": [
+          "PLM 图文档一等公民管理"
+        ],
+        "summary": "归还借阅的图文档",
+        "operationId": "return_doc_borrow_api_v1_documents_borrow__borrow_id__return_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "borrow_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Borrow Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -27721,6 +28079,20 @@
         ],
         "title": "Body_upload_companion_3d_model_api_v1_documents__doc_id__revisions__rev_id__companion_3d_post"
       },
+      "Body_upload_companion_preview_api_v1_documents__doc_id__revisions__rev_id__companion_preview_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_companion_preview_api_v1_documents__doc_id__revisions__rev_id__companion_preview_post"
+      },
       "Body_upload_document_file_api_v1_documents_upload_post": {
         "properties": {
           "file": {
@@ -30817,11 +31189,76 @@
               }
             ],
             "title": "Notes"
+          },
+          "fast_track": {
+            "type": "boolean",
+            "title": "Fast Track",
+            "default": false
+          },
+          "auto_redistribute": {
+            "type": "boolean",
+            "title": "Auto Redistribute",
+            "default": true
+          },
+          "redistribute_depts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redistribute Depts"
           }
         },
         "type": "object",
         "title": "DocumentApprovalRequest",
         "description": "发起图文档会签与发布审批流请求"
+      },
+      "DocumentBorrowCreate": {
+        "properties": {
+          "borrow_purpose": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Borrow Purpose"
+          },
+          "expected_return_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Return Date"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "title": "DocumentBorrowCreate",
+        "description": "图文档借阅申请请求"
       },
       "DocumentCloneForProjectRequest": {
         "properties": {
@@ -31510,6 +31947,46 @@
               }
             ],
             "title": "Companion 3D Url"
+          },
+          "is_fast_track": {
+            "type": "boolean",
+            "title": "Is Fast Track",
+            "default": false
+          },
+          "auto_submit_approval": {
+            "type": "boolean",
+            "title": "Auto Submit Approval",
+            "default": false
+          },
+          "approver_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approver Id"
+          },
+          "auto_redistribute": {
+            "type": "boolean",
+            "title": "Auto Redistribute",
+            "default": true
+          },
+          "redistribute_depts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redistribute Depts"
           }
         },
         "type": "object",

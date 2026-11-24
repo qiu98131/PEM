@@ -819,6 +819,16 @@ export type BodyUploadCompanion3dModelApiV1DocumentsDocIdRevisionsRevIdCompanion
 };
 
 /**
+ * Body_upload_companion_preview_api_v1_documents__doc_id__revisions__rev_id__companion_preview_post
+ */
+export type BodyUploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPost = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_upload_document_file_api_v1_documents_upload_post
  */
 export type BodyUploadDocumentFileApiV1DocumentsUploadPost = {
@@ -2336,6 +2346,38 @@ export type DocumentApprovalRequest = {
      * Notes
      */
     notes?: string | null;
+    /**
+     * Fast Track
+     */
+    fast_track?: boolean;
+    /**
+     * Auto Redistribute
+     */
+    auto_redistribute?: boolean;
+    /**
+     * Redistribute Depts
+     */
+    redistribute_depts?: Array<string> | null;
+};
+
+/**
+ * DocumentBorrowCreate
+ *
+ * 图文档借阅申请请求
+ */
+export type DocumentBorrowCreate = {
+    /**
+     * Borrow Purpose
+     */
+    borrow_purpose?: string | null;
+    /**
+     * Expected Return Date
+     */
+    expected_return_date?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
 };
 
 /**
@@ -2634,6 +2676,26 @@ export type DocumentReviseRequest = {
      * Companion 3D Url
      */
     companion_3d_url?: string | null;
+    /**
+     * Is Fast Track
+     */
+    is_fast_track?: boolean;
+    /**
+     * Auto Submit Approval
+     */
+    auto_submit_approval?: boolean;
+    /**
+     * Approver Id
+     */
+    approver_id?: number | null;
+    /**
+     * Auto Redistribute
+     */
+    auto_redistribute?: boolean;
+    /**
+     * Redistribute Depts
+     */
+    redistribute_depts?: Array<string> | null;
 };
 
 /**
@@ -14122,6 +14184,38 @@ export type UploadCompanion3dModelApiV1DocumentsDocIdRevisionsRevIdCompanion3dPo
     200: unknown;
 };
 
+export type UploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPostData = {
+    body: BodyUploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPost;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+        /**
+         * Rev Id
+         */
+        rev_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/revisions/{rev_id}/companion-preview';
+};
+
+export type UploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPostError = UploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPostErrors[keyof UploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPostErrors];
+
+export type UploadCompanionPreviewApiV1DocumentsDocIdRevisionsRevIdCompanionPreviewPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type SubmitDocumentApprovalApiV1DocumentsDocIdRevisionsRevIdSubmitApprovalPostData = {
     body?: DocumentApprovalRequest;
     path: {
@@ -14257,6 +14351,146 @@ export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistribut
 export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostError = DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostErrors[keyof DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostErrors];
 
 export type DistributeDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdDistributePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListDocDistributionsApiV1DocumentsDistributionsListGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Job No
+         */
+        job_no?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/documents/distributions/list';
+};
+
+export type ListDocDistributionsApiV1DocumentsDistributionsListGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListDocDistributionsApiV1DocumentsDistributionsListGetError = ListDocDistributionsApiV1DocumentsDistributionsListGetErrors[keyof ListDocDistributionsApiV1DocumentsDistributionsListGetErrors];
+
+export type ListDocDistributionsApiV1DocumentsDistributionsListGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListDocBorrowsApiV1DocumentsBorrowListGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Status
+         */
+        status?: string | null;
+        /**
+         * Document Id
+         */
+        document_id?: number | null;
+        /**
+         * Borrower Id
+         */
+        borrower_id?: number | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/documents/borrow/list';
+};
+
+export type ListDocBorrowsApiV1DocumentsBorrowListGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListDocBorrowsApiV1DocumentsBorrowListGetError = ListDocBorrowsApiV1DocumentsBorrowListGetErrors[keyof ListDocBorrowsApiV1DocumentsBorrowListGetErrors];
+
+export type ListDocBorrowsApiV1DocumentsBorrowListGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type BorrowDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdBorrowPostData = {
+    body?: DocumentBorrowCreate;
+    path: {
+        /**
+         * Doc Id
+         */
+        doc_id: number;
+        /**
+         * Rev Id
+         */
+        rev_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/{doc_id}/revisions/{rev_id}/borrow';
+};
+
+export type BorrowDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdBorrowPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type BorrowDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdBorrowPostError = BorrowDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdBorrowPostErrors[keyof BorrowDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdBorrowPostErrors];
+
+export type BorrowDocumentRevisionApiV1DocumentsDocIdRevisionsRevIdBorrowPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ReturnDocBorrowApiV1DocumentsBorrowBorrowIdReturnPostData = {
+    body?: never;
+    path: {
+        /**
+         * Borrow Id
+         */
+        borrow_id: number;
+    };
+    query?: never;
+    url: '/api/v1/documents/borrow/{borrow_id}/return';
+};
+
+export type ReturnDocBorrowApiV1DocumentsBorrowBorrowIdReturnPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ReturnDocBorrowApiV1DocumentsBorrowBorrowIdReturnPostError = ReturnDocBorrowApiV1DocumentsBorrowBorrowIdReturnPostErrors[keyof ReturnDocBorrowApiV1DocumentsBorrowBorrowIdReturnPostErrors];
+
+export type ReturnDocBorrowApiV1DocumentsBorrowBorrowIdReturnPostResponses = {
     /**
      * Successful Response
      */

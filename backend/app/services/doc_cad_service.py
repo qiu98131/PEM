@@ -34,8 +34,23 @@ class DocCadServiceMixin:
         ".gltf": ("GLTF", "PART_DRAWING", "3D_MODEL"),
     }
 
+    # 二维伴生预览允许格式（浏览器 iframe / 图片查图）与三维轻量化模型允许格式（3D 视界）严格隔离
+    PREVIEW_2D_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".svg", ".webp"}
+    MODEL_3D_EXTS = {".glb", ".gltf", ".stl"}
+
     # 预置图文档会签与发布审批流编码
     DOC_FLOW_CODE = "FLOW_PLM_DOC_RELEASE"
+
+    @classmethod
+    def is_2d_preview_url(cls, url: Optional[str]) -> bool:
+        """判断给定文件地址/路径是否为有效二维在线预览格式（严禁将 .glb/.stl 等 3D 文件误判为 2D 预览）"""
+        if not url or not isinstance(url, str):
+            return False
+        clean_path = url.split("?", 1)[0].strip().lower()
+        if not clean_path:
+            return False
+        _, ext = os.path.splitext(clean_path)
+        return ext in cls.PREVIEW_2D_EXTS
 
     @staticmethod
     def _get_user_union_id(db: Session, user_id: int) -> Optional[str]:
@@ -86,7 +101,8 @@ class DocCadServiceMixin:
             "suggested_doc_type": doc_type,
             "suggested_doc_code": base_name.upper().strip(),
             "is_cad": ext_lower in cls.CAD_EXT_MAP,
-            "is_previewable": ext_lower in [".pdf", ".png", ".jpg", ".jpeg", ".svg", ".glb", ".gltf", ".stl"]
+            "is_previewable": ext_lower in cls.PREVIEW_2D_EXTS,
+            "is_3d_model": ext_lower in cls.MODEL_3D_EXTS,
         }
 
     @staticmethod

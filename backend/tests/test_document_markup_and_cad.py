@@ -277,3 +277,442 @@ def test_document_markup_cad_lock_and_compare_flow(client, admin_headers, test_d
 
     finally:
         db.close()
+
+
+def test_companion_preview_supplement_and_3d_separation(client, admin_headers, test_db):
+    """
+    验证伴生二维预览件补传持久化闭环，以及 3D 模型 (.glb/.stl) 与 2D 预览 (preview_url) 严格隔离：
+    1. /upload 上传 .glb 时 is_previewable=False, preview_url=None, companion_3d_url 非空
+    2. companion-3d 上传后不污染 preview_url
+    3. DRAFT 版本误存 .glb 在 preview_url 时，可通过 companion-preview 替换为 PDF 并持久落库，且保留主文件与 companion_3d_url
+    4. 存量无实体 RELEASED 版本允许首次补传 PDF 并回填 file_path/file_name/file_hash，且重查持久存在
+    5. 已有受控 2D 预览的 RELEASED 版本严禁通过 companion-preview 原地覆盖 (拦截 20005)
+    6. 已有主 CAD 文件但无 2D 预览的 RELEASED 版本补传 PDF 时，仅写入 preview_url 且不篡改主 CAD 文件元数据
+    7. OBSOLETE 版本禁止补传 (20005)、非法扩展名拦截 (20010)、历史非当前版本精准补传不影响当前版本
+    """
+    import io
+    import os
+
+    from app.core.config import settings
+
+    db = test_db
+    created_files = []
+    doc_upload_dir = os.path.join(settings.UPLOAD_DIR, "documents")
+
+    def _track_uploaded(url_or_path: str | None):
+        if not url_or_path:
+            return
+        fname = os.path.basename(url_or_path.split("?")[0])
+        if fname:
+            created_files.append(os.path.join(doc_upload_dir, fname))
+
+    try:
+        # 1. /upload 上传 .glb 不再污染 preview_url
+        fake_glb = b"glTF\x02\x00\x00\x00mock_3d_binary_content"
+        res_up_glb = client.post(
+            "/api/v1/documents/upload",
+            files={"file": ("valve_body_part.glb", io.BytesIO(fake_glb), "model/gltf-binary")},
+            headers=admin_headers,
+        )
+        assert res_up_glb.status_code == 200, res_up_glb.text
+        up_glb_data = res_up_glb.json()["data"]
+        _track_uploaded(up_glb_data["file_path"])
+        assert up_glb_data["is_previewable"] is False
+        assert up_glb_data["is_3d_model"] is True
+        assert up_glb_data["preview_url"] is None
+        assert up_glb_data["companion_3d_url"].endswith(".glb")
+
+        # 2. 创建主文件为 .glb 且历史上误把 .glb 写入 preview_url 的 DRAFT 文档（复现 3DY1500.1-13 Rev B 场景）
+        suffix = uuid.uuid4().hex[:6].upper()
+        res_doc_3d = client.post("/api/v1/documents", json={
+            "doc_code": f"DWG-3D-PDF-{suffix}",
+            "doc_name": "带3D误占preview_url的阀体",
+            "doc_type": "3D_MODEL",
+            "revision": "B",
+            "lifecycle_state": "DRAFT",
+            "file_name": "valve_body_part.glb",
+            "file_path": up_glb_data["file_path"],
+            "file_ext": ".glb",
+            "file_size": up_glb_data["file_size"],
+            "file_hash": up_glb_data["file_hash"],
+            "preview_url": up_glb_data["companion_3d_url"],
+            "companion_3d_url": up_glb_data["companion_3d_url"],
+        }, headers=admin_headers)
+        assert res_doc_3d.status_code == 200, res_doc_3d.text
+        doc_3d_id = res_doc_3d.json()["data"]["id"]
+        rev_3d_id = res_doc_3d.json()["data"]["current_revision_id"]
+
+        # 上传 companion-3d 后清空预览测试，确保 companion-3d 不回写 preview_url
+        res_comp3d = client.post(
+            f"/api/v1/documents/{doc_3d_id}/revisions/{rev_3d_id}/companion-3d",
+            files={"file": ("valve_body_v2.glb", io.BytesIO(fake_glb), "model/gltf-binary")},
+            headers=admin_headers,
+        )
+        assert res_comp3d.status_code == 200, res_comp3d.text
+        _track_uploaded(res_comp3d.json()["data"]["companion_3d_url"])
+
+        # 3. DRAFT 通过 companion-preview 补传 PDF，替换误占的 .glb 并保留主文件与 companion_3d_url
+        pdf_bytes = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n%%EOF"
+        res_sup_draft = client.post(
+            f"/api/v1/documents/{doc_3d_id}/revisions/{rev_3d_id}/companion-preview",
+            files={"file": ("valve_body_part.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert res_sup_draft.status_code == 200, res_sup_draft.text
+        sup_draft = res_sup_draft.json()["data"]
+        _track_uploaded(sup_draft["preview_url"])
+        assert sup_draft["preview_url"].endswith(".pdf")
+        assert sup_draft["file_path"] == up_glb_data["file_path"]
+        assert sup_draft["companion_3d_url"].endswith(".glb")
+
+        # 退出后重查 GET /documents/{doc_id}，确认持久存在
+        res_get_draft = client.get(f"/api/v1/documents/{doc_3d_id}", headers=admin_headers)
+        assert res_get_draft.status_code == 200
+        assert res_get_draft.json()["data"]["preview_url"] == sup_draft["preview_url"]
+        assert res_get_draft.json()["data"]["file_path"] == up_glb_data["file_path"]
+
+        # 4. 存量无实体 RELEASED 版本（file_path=None, preview_url=None）首次补传 PDF（复现 3DY1500.1-15 Rev A 场景）
+        res_doc_legacy = client.post("/api/v1/documents", json={
+            "doc_code": f"DWG-LEG-{suffix}",
+            "doc_name": "存量无实体已发布堵头",
+            "doc_type": "2D_CAD",
+            "revision": "A",
+            "lifecycle_state": "RELEASED",
+        }, headers=admin_headers)
+        assert res_doc_legacy.status_code == 200, res_doc_legacy.text
+        leg_id = res_doc_legacy.json()["data"]["id"]
+        leg_rev_id = res_doc_legacy.json()["data"]["current_revision_id"]
+
+        res_sup_legacy = client.post(
+            f"/api/v1/documents/{leg_id}/revisions/{leg_rev_id}/companion-preview",
+            files={"file": ("plug_drawing.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert res_sup_legacy.status_code == 200, res_sup_legacy.text
+        sup_legacy = res_sup_legacy.json()["data"]
+        _track_uploaded(sup_legacy["preview_url"])
+        assert sup_legacy["preview_url"].endswith(".pdf")
+        assert sup_legacy["file_path"].startswith("/uploads/documents/")
+        assert sup_legacy["file_name"] == "plug_drawing.pdf"
+        assert sup_legacy["file_hash"]
+
+        # 重查持久化
+        res_get_leg = client.get(f"/api/v1/documents/{leg_id}", headers=admin_headers)
+        assert res_get_leg.status_code == 200
+        assert res_get_leg.json()["data"]["preview_url"] == sup_legacy["preview_url"]
+
+        # 5. 已发布版本已有受控 2D 预览后，禁止原地覆盖 -> 拦截 20005
+        res_overwrite_locked = client.post(
+            f"/api/v1/documents/{leg_id}/revisions/{leg_rev_id}/companion-preview",
+            files={"file": ("plug_tamper.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert res_overwrite_locked.json()["code"] == 20005
+
+        # 6. 已有主 CAD 文件但无 2D 预览的 RELEASED 版本补传 PDF，不得篡改主文件元数据
+        res_doc_cad_rel = client.post("/api/v1/documents", json={
+            "doc_code": f"DWG-CAD-REL-{suffix}",
+            "doc_name": "已发布缺PDF的CAD图纸",
+            "doc_type": "2D_CAD",
+            "revision": "A",
+            "lifecycle_state": "RELEASED",
+            "file_name": "master_part.exb",
+            "file_path": f"/uploads/documents/master_{suffix}.exb",
+            "file_ext": ".exb",
+            "file_size": 12345,
+            "file_hash": "hash_master_exb",
+        }, headers=admin_headers)
+        assert res_doc_cad_rel.status_code == 200, res_doc_cad_rel.text
+        cad_rel_id = res_doc_cad_rel.json()["data"]["id"]
+        cad_rel_rev_id = res_doc_cad_rel.json()["data"]["current_revision_id"]
+
+        res_sup_cad_rel = client.post(
+            f"/api/v1/documents/{cad_rel_id}/revisions/{cad_rel_rev_id}/companion-preview",
+            files={"file": ("master_part.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert res_sup_cad_rel.status_code == 200, res_sup_cad_rel.text
+        sup_cad_rel = res_sup_cad_rel.json()["data"]
+        _track_uploaded(sup_cad_rel["preview_url"])
+        assert sup_cad_rel["preview_url"].endswith(".pdf")
+        assert sup_cad_rel["file_path"] == f"/uploads/documents/master_{suffix}.exb"
+        assert sup_cad_rel["file_name"] == "master_part.exb"
+        assert sup_cad_rel["file_hash"] == "hash_master_exb"
+
+        # 非法扩展名校验 (20010)
+        res_bad_ext = client.post(
+            f"/api/v1/documents/{doc_3d_id}/revisions/{rev_3d_id}/companion-preview",
+            files={"file": ("bad_model.glb", io.BytesIO(fake_glb), "model/gltf-binary")},
+            headers=admin_headers,
+        )
+        assert res_bad_ext.json()["code"] == 20010
+
+        # 7. 历史非当前版本精准补传不影响当前版本，OBSOLETE 版本禁止补传
+        res_revise = client.post(f"/api/v1/documents/{cad_rel_id}/revise", json={
+            "new_revision": "B",
+            "change_order_no": f"ECO-{suffix}",
+            "notes": "升级 Rev B",
+        }, headers=admin_headers)
+        assert res_revise.status_code == 200
+        rev_b_id = res_revise.json()["data"]["current_revision_id"]
+
+        # 把历史 Rev A 设为缺 preview 的 RELEASED，把当前 Rev B 置空 preview 测试隔离，再设为 OBSOLETE 测试拦截
+        rev_a_obj = db.query(DocumentRevision).filter(DocumentRevision.id == cad_rel_rev_id).first()
+        rev_b_obj = db.query(DocumentRevision).filter(DocumentRevision.id == rev_b_id).first()
+        rev_a_obj.preview_url = None
+        rev_b_obj.preview_url = None
+        db.commit()
+
+        res_sup_hist = client.post(
+            f"/api/v1/documents/{cad_rel_id}/revisions/{cad_rel_rev_id}/companion-preview",
+            files={"file": ("hist_a.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert res_sup_hist.status_code == 200, res_sup_hist.text
+        assert res_sup_hist.json()["data"]["is_current"] is False
+        _track_uploaded(res_sup_hist.json()["data"]["preview_url"])
+
+        db.expire_all()
+        assert db.query(DocumentRevision).filter(DocumentRevision.id == rev_b_id).first().preview_url is None
+
+        rev_b_obj = db.query(DocumentRevision).filter(DocumentRevision.id == rev_b_id).first()
+        rev_b_obj.lifecycle_state = "OBSOLETE"
+        db.commit()
+        res_obs = client.post(
+            f"/api/v1/documents/{cad_rel_id}/revisions/{rev_b_id}/companion-preview",
+            files={"file": ("obs_b.pdf", io.BytesIO(pdf_bytes), "application/pdf")},
+            headers=admin_headers,
+        )
+        assert res_obs.json()["code"] == 20005
+
+    finally:
+        for p in created_files:
+            if p and os.path.exists(p):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+        db.close()
+
+
+def test_document_minor_fast_track_workflow(client, admin_headers, test_db):
+    """
+    验证「小改快审通道」完整工程逻辑与阶段红线：
+    1. 定型图纸 (STANDARD / REGULAR) 禁止走小改快审：revise(is_fast_track=True) 与 submit-approval(fast_track=True) 均返回 20016 且不产生新版本
+    2. 临时非标图纸 (TEMPORARY) 先正常发布并受控发放到 ["金工车间", "质保部"]；
+       随后通过 revise(new_revision="A.1", is_fast_track=True, auto_submit_approval=True, auto_redistribute=True)
+       一键派生小版本并跳过多人会签直达主管审批，且自动继承上版 ["金工车间", "质保部"]；
+       主管单次 PASS 即自动发布并重发原车间、工作流归档 PASSED、sign_records 标记 fast_track 且写发放台账
+    3. 试制图纸 (PROTOTYPE) 草稿支持通过 submit-approval(fast_track=True, auto_redistribute=False) 走快审，
+       支持驳回退草稿，再重提交快审后主管核准进入待手动发放状态 (auto_distributed=False, can_distribute=True)
+    """
+    from app.models.doc_distribution import DocDistribution
+    from app.models.workflow import ProcessInstance, ProcessTask
+
+    db = test_db
+    suffix = uuid.uuid4().hex[:6].upper()
+
+    try:
+        # 1. 定型图纸 (STANDARD) 禁止小改快审
+        res_std = client.post("/api/v1/documents", json={
+            "doc_code": f"DWG-STD-FT-{suffix}",
+            "doc_name": "定型高压泵体图",
+            "doc_type": "2D_CAD",
+            "drawing_stage": "STANDARD",
+            "file_name": "std_body.dwg",
+            "file_path": f"/uploads/documents/std_{suffix}.dwg",
+            "preview_url": f"/api/v1/documents/file/std_{suffix}.pdf",
+        }, headers=admin_headers)
+        assert res_std.status_code == 200, res_std.text
+        std_doc = res_std.json()["data"]
+        std_doc_id = std_doc["id"]
+        std_rev_id = std_doc["current_revision_id"]
+
+        # 1.1 定型草稿直接调用 submit-approval(fast_track=True) -> 20016
+        res_std_submit_ft = client.post(
+            f"/api/v1/documents/{std_doc_id}/revisions/{std_rev_id}/submit-approval",
+            json={"notes": "尝试定型图走快审", "fast_track": True},
+            headers=admin_headers,
+        )
+        assert res_std_submit_ft.json()["code"] == 20016
+        assert "定型图纸" in res_std_submit_ft.json()["msg"]
+
+        # 发布定型图后再尝试 revise(is_fast_track=True) -> 20016 且不创建 A.1 版本
+        res_std_rel = client.post(
+            f"/api/v1/documents/{std_doc_id}/revisions/{std_rev_id}/release",
+            json={},
+            headers=admin_headers,
+        )
+        assert res_std_rel.status_code == 200
+
+        res_std_rev_ft = client.post(
+            f"/api/v1/documents/{std_doc_id}/revise",
+            json={
+                "new_revision": "A.1",
+                "notes": "尝试定型图快审改版",
+                "is_fast_track": True,
+                "auto_submit_approval": True,
+            },
+            headers=admin_headers,
+        )
+        assert res_std_rev_ft.json()["code"] == 20016
+        revs_std = client.get(f"/api/v1/documents/{std_doc_id}/revisions", headers=admin_headers).json()["data"]
+        assert len(revs_std) == 1
+
+        # 2. 临时非标图纸 (TEMPORARY)：发布发放到指定车间 -> 一键小改快审改版 -> 主管单次批准自动重发
+        res_tmp = client.post("/api/v1/documents", json={
+            "doc_code": f"T26999-JT-{suffix}",
+            "doc_name": "非标定制过渡接头",
+            "doc_type": "2D_CAD",
+            "drawing_stage": "TEMPORARY",
+            "project_no": "T26999",
+            "file_name": "tmp_joint.exb",
+            "file_path": f"/uploads/documents/tmp_{suffix}.exb",
+            "preview_url": f"/api/v1/documents/file/tmp_{suffix}.pdf",
+        }, headers=admin_headers)
+        assert res_tmp.status_code == 200, res_tmp.text
+        tmp_doc = res_tmp.json()["data"]
+        tmp_doc_id = tmp_doc["id"]
+        tmp_rev_a_id = tmp_doc["current_revision_id"]
+
+        # 先发布并受控发放到 ["金工车间", "质保部"]
+        assert client.post(
+            f"/api/v1/documents/{tmp_doc_id}/revisions/{tmp_rev_a_id}/release",
+            json={},
+            headers=admin_headers,
+        ).status_code == 200
+        res_dist_a = client.post(
+            f"/api/v1/documents/{tmp_doc_id}/revisions/{tmp_rev_a_id}/distribute",
+            json={"distribute_depts": ["金工车间", "质保部"], "notes": "初版发放"},
+            headers=admin_headers,
+        )
+        assert res_dist_a.status_code == 200, res_dist_a.text
+
+        # 执行小改快审一键改版 (A -> A.1)
+        res_tmp_ft = client.post(
+            f"/api/v1/documents/{tmp_doc_id}/revise",
+            json={
+                "new_revision": "A.1",
+                "notes": "倒角C0.5修正为C1.0（轻微勘误）",
+                "file_name": "tmp_joint.exb",
+                "file_path": f"/uploads/documents/tmp_{suffix}_a1.exb",
+                "preview_url": f"/api/v1/documents/file/tmp_{suffix}_a1.pdf",
+                "is_fast_track": True,
+                "auto_submit_approval": True,
+                "auto_redistribute": True,
+            },
+            headers=admin_headers,
+        )
+        assert res_tmp_ft.status_code == 200, res_tmp_ft.text
+        ft_data = res_tmp_ft.json()["data"]
+        assert ft_data["revision"] == "A.1"
+        assert ft_data["lifecycle_state"] == "IN_REVIEW"
+        assert ft_data["fast_track_submitted"] is True
+        assert ft_data["flow_result"]["fast_track"] is True
+        assert ft_data["flow_result"]["redistribute_depts"] == ["金工车间", "质保部"]
+        tmp_rev_a1_id = ft_data["current_revision_id"]
+
+        # 核对 approval-status：只有 node_approve_lead，跳过了 node_review_craft
+        res_ft_status = client.get(
+            f"/api/v1/documents/{tmp_doc_id}/revisions/{tmp_rev_a1_id}/approval-status",
+            headers=admin_headers,
+        )
+        assert res_ft_status.status_code == 200
+        status_payload = res_ft_status.json()["data"]
+        assert status_payload["fast_track"] is True
+        assert status_payload["auto_redistribute"] is True
+        assert status_payload["redistribute_depts"] == ["金工车间", "质保部"]
+        assert status_payload["instance"]["current_node_id"] == "node_approve_lead"
+        assert [t["node_id"] for t in status_payload["tasks"]] == ["node_approve_lead"]
+
+        # 主管单次 PASS -> 自动发布并自动重发至 ["金工车间", "质保部"]，流程一次 PASSED
+        res_ft_pass = client.post(
+            f"/api/v1/documents/{tmp_doc_id}/revisions/{tmp_rev_a1_id}/approve-flow",
+            params={"action": "PASS", "comment": "勘误确认无误，核准立即重发"},
+            headers=admin_headers,
+        )
+        assert res_ft_pass.status_code == 200, res_ft_pass.text
+        pass_data = res_ft_pass.json()["data"]
+        assert pass_data["lifecycle_state"] == "RELEASED"
+        assert pass_data["fast_track"] is True
+        assert pass_data["auto_distributed"] is True
+        assert pass_data["can_distribute"] is False
+        assert pass_data["distribute_depts"] == ["金工车间", "质保部"]
+        assert pass_data["sign_records"]["fast_track"] is True
+        assert pass_data["sign_records"]["reviewers"][0]["status"] == "SKIPPED"
+
+        db.expire_all()
+        inst_a1 = db.query(ProcessInstance).filter(ProcessInstance.id == status_payload["instance"]["id"]).first()
+        assert inst_a1.status == "PASSED"
+        assert inst_a1.current_node_id == "node_end"
+        tasks_a1 = db.query(ProcessTask).filter(ProcessTask.instance_id == inst_a1.id).all()
+        assert all(t.status == "AGREED" for t in tasks_a1)
+        assert any(t.node_id == "node_distribute" and t.action == "AUTO_REDISTRIBUTE" for t in tasks_a1)
+
+        ledger_row = db.query(DocDistribution).filter(
+            DocDistribution.dist_no == pass_data["dist_no"]
+        ).first()
+        assert ledger_row is not None
+        assert "小改快审自动重发" in ledger_row.title
+
+        # 3. 试制图纸 (PROTOTYPE) 草稿支持快审，且不勾选自动重发时批准后进入待手动发放
+        res_proto = client.post("/api/v1/documents", json={
+            "doc_code": f"PROTO-FT-{suffix}",
+            "doc_name": "试制样机密封环",
+            "doc_type": "2D_CAD",
+            "drawing_stage": "PROTOTYPE",
+            "file_name": "proto_ring.dwg",
+            "file_path": f"/uploads/documents/proto_{suffix}.dwg",
+            "preview_url": f"/api/v1/documents/file/proto_{suffix}.pdf",
+        }, headers=admin_headers)
+        assert res_proto.status_code == 200, res_proto.text
+        proto_doc_id = res_proto.json()["data"]["id"]
+        proto_rev_id = res_proto.json()["data"]["current_revision_id"]
+
+        res_proto_ft = client.post(
+            f"/api/v1/documents/{proto_doc_id}/revisions/{proto_rev_id}/submit-approval",
+            json={
+                "notes": "试制件孔径公差微调快审",
+                "fast_track": True,
+                "auto_redistribute": False,
+            },
+            headers=admin_headers,
+        )
+        assert res_proto_ft.status_code == 200, res_proto_ft.text
+        assert res_proto_ft.json()["data"]["fast_track"] is True
+
+        # 主管驳回 -> 退回 DRAFT
+        res_proto_rej = client.post(
+            f"/api/v1/documents/{proto_doc_id}/revisions/{proto_rev_id}/approve-flow",
+            params={"action": "REJECT", "comment": "公差标注需补充基准面"},
+            headers=admin_headers,
+        )
+        assert res_proto_rej.status_code == 200
+        assert res_proto_rej.json()["data"]["lifecycle_state"] == "DRAFT"
+
+        # 重提交快审（不自动重发） -> 主管通过 -> 进入待手动发放 (can_distribute=True, auto_distributed=False)
+        res_proto_ft2 = client.post(
+            f"/api/v1/documents/{proto_doc_id}/revisions/{proto_rev_id}/submit-approval",
+            json={
+                "notes": "已补充基准面，重新快审",
+                "fast_track": True,
+                "auto_redistribute": False,
+            },
+            headers=admin_headers,
+        )
+        assert res_proto_ft2.status_code == 200, res_proto_ft2.text
+
+        res_proto_pass = client.post(
+            f"/api/v1/documents/{proto_doc_id}/revisions/{proto_rev_id}/approve-flow",
+            params={"action": "PASS", "comment": "试制图快审通过"},
+            headers=admin_headers,
+        )
+        assert res_proto_pass.status_code == 200, res_proto_pass.text
+        proto_pass_data = res_proto_pass.json()["data"]
+        assert proto_pass_data["lifecycle_state"] == "RELEASED"
+        assert proto_pass_data["fast_track"] is True
+        assert proto_pass_data["auto_distributed"] is False
+        assert proto_pass_data["can_distribute"] is True
+
+    finally:
+        db.close()

@@ -199,6 +199,7 @@ class BOMService:
                 Document.doc_code.in_(all_codes),
                 Document.is_deleted == False
             ).all()
+            from app.services.document_service import DocumentService
             for d in docs:
                 rev = d.current_revision
                 doc_map[d.doc_code] = {
@@ -211,7 +212,10 @@ class BOMService:
                     "file_name": rev.file_name if rev else None,
                     "preview_url": rev.preview_url if rev else None,
                     "file_path": rev.file_path if rev else None,
-                    "is_previewable": bool(rev.preview_url or (rev.file_ext in [".pdf", ".png", ".jpg"])) if rev else False
+                    "is_previewable": bool(
+                        DocumentService.is_2d_preview_url(rev.preview_url)
+                        or ((rev.file_ext or "").lower() in DocumentService.PREVIEW_2D_EXTS)
+                    ) if rev else False
                 }
 
         items: List[Dict[str, Any]] = []
