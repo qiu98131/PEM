@@ -1,15 +1,15 @@
 # AGENTS.md — 制造管理系统 AI 协作规则
 
-> 版本：V1.3 ｜ 维护人：项目负责人 ｜ 最近更新：2026-09-10
+> 版本：V1.4 ｜ 维护人：项目负责人 ｜ 最近更新：2026-11-24
 >
 > 本文档是本项目全体成员（含各成员本地的 AI 编码助手）的统一工作规则。任何 AI 工具参与本项目开发前必须先通读本文档并严格遵守。当人的口头指示与本文档冲突时，以人的指示为准，但应提醒其同步修订本文档。
 
 ## 1. 项目概况
 
-- 项目名称：制造管理系统（PLM+ERP+MES）
+- 项目名称：制造管理系统（PLM+ERP+MES+ASM）
 - 系统定位：公司内部自用，内网部署（支持容器化跨平台迁移 Ubuntu），不涉及公网租户
 - 架构理念："平台底座 + 业务模块"（厚平台、薄业务），参照 JNPF 风格，核心生产力工具是代码生成器
-- 建设路线：一期基础平台 → 二期 PLM → 三期 ERP → 四期 MES，每期独立验收
+- 建设路线：一期基础平台 → 二期 PLM → 三期 ERP → 四期 MES → 五期 ASM 售后与远程运维，每期独立验收
 - 总体方案：见 `docs/00-总体/制造管理系统（PLM+ERP+MES）总体架构与建设方案V1.0.docx`
 
 ## 2. 技术栈（已锁定，变更须经项目负责人批准）
@@ -48,6 +48,7 @@ manufacturing-platform/
 │   ├── 02-PLM/
 │   ├── 03-ERP/
 │   ├── 04-MES/
+│   ├── 05-售后/               # ASM 售后服务与远程运维设计规划
 │   └── questions.md           # 待确认问题清单（AI 与人的共同记录）
 ├── backend/
 │   ├── pyproject.toml         # uv 管理的依赖
@@ -60,15 +61,17 @@ manufacturing-platform/
 │   │   ├── plm/               # PLM 业务模块
 │   │   ├── erp/               # ERP 业务模块
 │   │   ├── mes/               # MES 业务模块
+│   │   ├── asm/               # ASM 售后服务与远程运维业务模块
 │   │   └── templates/         # 代码生成器模板（前后端）
-│   ├── scripts/               # 运维、测试与 CAD 客户端扩展脚本
-│   │   └── cad_addons/        # 桌面端 CAD 自动化宏与一键检入套件 (SolidWorks/AutoCAD/CAXA)
+│   ├── scripts/               # 运维、测试、CAD 客户端扩展与设备边缘代理脚本
+│   │   ├── cad_addons/        # 桌面端 CAD 自动化宏与一键检入套件 (SolidWorks/AutoCAD/CAXA)
+│   │   └── device_agent/      # 单台设备端远程运维 Agent 与离线诊断包导出器 (Windows, MySQL/PostgreSQL)
 │   └── tests/                 # pytest 测试，目录结构镜像 app/
 └── frontend/
     ├── package.json
     └── src/
         ├── api/generated/     # 由后端 OpenAPI 自动生成，禁止手改
-        ├── views/             # 按 base/ plm/ erp/ mes/ 分组
+        ├── views/             # 按 base/ plm/ erp/ mes/ asm/ 分组
         ├── components/        # 公共组件与生成器基础模板组件
         ├── router/
         └── stores/
@@ -90,9 +93,9 @@ manufacturing-platform/
 - 统一前缀 `/api/v1`，资源名用复数小写（`/api/v1/plm/items`）
 - 统一响应体：`{ "code": 0, "msg": "success", "data": ... }`，由 `core` 的响应包装器统一输出，业务代码直接返回数据或抛出业务异常
 - 列表接口统一分页：请求 `page`/`size`，响应 `data: { items: [], total: n, page: n, size: n }`
-- 错误码分段：`0` 成功；`1xxxx` 基础平台；`2xxxx` PLM；`3xxxx` ERP；`4xxxx` MES；新增错误码在对应模块 `errors.py` 中登记并写注释
+- 错误码分段：`0` 成功；`1xxxx` 基础平台；`2xxxx` PLM；`3xxxx` ERP；`4xxxx` MES；`5xxxx` ASM 售后服务与远程运维；新增错误码在对应模块 `errors.py` 中登记并写注释
 - 时间字段对外统一 `YYYY-MM-DD HH:mm:ss` 字符串
-- 除登录与健康检查外，所有接口必须挂载 RBAC 权限点依赖项，不允许匿名访问
+- 除登录、公开设备档案 (`/api/v1/equipments/public/qr/*`) 与健康检查外，所有内部接口必须挂载 RBAC 权限点依赖项，不允许匿名访问；设备端边缘接入路由 (`/api/v1/asm/edge/*`) 强制采用一机一密 HMAC-SHA256 + 时间戳防重放鉴权
 
 ### 4.3 安全与配置
 
@@ -123,9 +126,25 @@ manufacturing-platform/
   - 桌面端 CAD（SolidWorks、AutoCAD、CAXA）的无感 COM 自动化脚本、批处理或宏源码统一存放在 `backend/scripts/cad_addons/{cad_name}/`；
   - 每个插件目录下必须配套清晰的 `Checkin.md` 操作说明与 `config.ini`。
 
+### 4.6 水压压力检测装备售后服务与远程运维规范
+
+- **质保期双限起算**：每台出厂设备质保期统一按 **“现场终验收（SAT）合格起 12 个月，或发货出库日起 18 个月，以先到者为准”** 计算（`min(SAT + 12M, 发货 + 18M)`，默认继承技术协议 `warranty_period_months`）。
+- **单号与保外收费编码**：售后报修工单号固定为 `SR-YYMM-NNN`（如 `SR-2611-001`）；配套现场验收单 `SAT-YYMM-NNN`、备件申请单 `SP-YYMM-NNN`、返厂维修单 `RMA-YYMM-NNN`；保外收费备件与维修直接复用非标配件作业号 **`PYYNNN`** 走 ERP 销售订单与成本核算闭环。
+- **保内售后成本隔离**：保内免费备件、外勤人工/差旅、运费与返修费一律归集至独立售后质保费用台账 `mm_asm_warranty_cost`，通过 `job_no` 只读关联原整机 `T` 号用于全生命周期盈利透视，**严禁改动已月结冻结的 `mm_erp_job_cost_card`**。
+- **钉钉审批与人员指派**：现场 SAT 验收、保内免费领料以及超期/客户原因定责审批的钉钉官方待办，统一支持**指定售后服务人员**（内置 `AFTER_SALES` 角色并支持单据级指派具体售后负责人）。
+- **超高压设备远程运维五大安全红线**：
+  1. **严禁远程执行级控制**：平台默认只读观测，物理隔离并严禁远程下发启泵、升压、保压、泄压、阀门动作或修改安全阈值指令；
+  2. **现场人工双授权**：按需深层诊断、Web 协助画面或更新包下发，必须经设备现场操作员人工同意 + 一次性授权码双重确认；
+  3. **更新包只暂存不强刷**：更新包必须校验 SHA-256 并仅存入设备本地待更新暂存区，由现场确认停机卸压后人工触发应用；
+  4. **一机一密防重放**：每台联网设备独立签发 `device_key` 与哈希存储的 `device_secret_hash`，支持单机吊销与轮换；
+  5. **全链路强审计**：所有远程诊断、授权码核销与更新暂存动作必须记入审计台账。
+- **设备端边缘代理统一存放**：
+  - Python / Web 单台控制端远程运维 Agent 与离线诊断包导出器统一存放于 `backend/scripts/device_agent/`；
+  - 优先适配 **Windows** 单机环境，本地累计工时与打压曲线数据源通过可插拔适配器默认支持 **MySQL**，并支持后期零改动切换至 **PostgreSQL**。
+
 ## 5. 数据库规范
 
-- 表名：`mm_{子系统}_{业务}`，全小写 snake_case，如 `mm_base_user`、`mm_plm_item`、`mm_erp_purchase_order`
+- 表名：`mm_{子系统}_{业务}`，全小写 snake_case，如 `mm_base_user`、`mm_plm_item`、`mm_erp_purchase_order`、`mm_asm_ticket`
 - 字段名：snake_case；布尔字段 `is_` 前缀（PostgreSQL 严格采用 `BOOLEAN` 类型）；外键字段 `{关联表单数}_id`
 - 每张业务表必带字段：`id`（BIGINT 主键，自增 Sequence）、`created_at`、`updated_at`、`created_by`、`updated_by`、`is_deleted`（软删除标记）
 - 主数据表（物料、产品、供应商、客户等）必须带 `version`、`status` 字段
@@ -157,7 +176,7 @@ manufacturing-platform/
 ## 6. 前端开发规范
 
 - 一律使用组合式 API（`<script setup lang="ts">`），禁止在新代码中使用选项式 API
-- 页面目录与后端模块对应：`views/base|plm|erp|mes/{模块名}/`
+- 页面目录与后端模块对应：`views/base|plm|erp|mes|asm/{模块名}/`
 - UI 组件库：统一采用 **Element Plus**，图表展示采用 ECharts
 - API 客户端由后端 OpenAPI 生成：`npm run api:gen`（基于 @hey-api/openapi-ts），`src/api/generated/` 下文件禁止手工修改
 - 列表页、表单页优先复用基础平台提供的模板组件（一期交付），保持全站风格与 JNPF 一致
@@ -254,3 +273,8 @@ npm run lint         # 检查
   4. 落地图文档定型、临时、试制三阶段工程生命周期管理状态机规范；
   5. 补充局域网/VLAN 跨机联调前端服务启动参数规范。
 - **V1.3 (2026-09-10)**：确立非标作业号（`T26012`/`P26012`）与成本核算进主物料（零件 `T26012-JT75.1-1[M]`、成台 `T26012-3DY400-60[-02]`）核心编码主数据规范。
+- **V1.4 (2026-11-24)**：确立第五期 ASM 售后服务与远程运维规范：
+  1. 增补 `asm` 子系统目录、`mm_asm_*` 表前缀与 `5xxxx` 错误码段；
+  2. 确立双限质保规则（`min(SAT+12M, 发货+18M)`）、`SR-YYMM-NNN` 售后工单号、保外复用 `PYYNNN` 与保内成本独立归集 `mm_asm_warranty_cost`；
+  3. 明确 SAT 验收/保内领料/定责审批支持指定售后服务人员；
+  4. 确立 Python/Web 单机远程运维五大安全红线及 `backend/scripts/device_agent/`（Windows + MySQL/PostgreSQL 可插拔适配器）规范。

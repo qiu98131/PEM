@@ -12,7 +12,7 @@ from app.models.user import User
 from app.services.log_service import log_service
 
 # 敏感字段黑名单（自动脱敏为 ***）
-SENSITIVE_KEYS = {"password", "new_password", "old_password", "token", "app_secret", "access_token"}
+SENSITIVE_KEYS = {"password", "new_password", "old_password", "token", "app_secret", "access_token", "device_secret", "auth_code"}
 
 # 路由到业务模块与中文动作的映射规则
 MODULE_MAP = {
@@ -30,6 +30,7 @@ MODULE_MAP = {
     "/pressure-tests": ("MES车间", "PLC打压质检"),
     "/mobile-report": ("MES车间", "移动扫码报工"),
     "/dingtalk": ("基础平台", "钉钉通讯录集成"),
+    "/asm/": ("售后服务", "售后与远程运维"),
 }
 
 METHOD_TYPE_MAP = {
@@ -70,6 +71,7 @@ class AuditLogMiddleware(BaseHTTPMiddleware):
             path.startswith("/api/v1/logs") or  # 避免日志查询自身死循环
             path.startswith("/api/v1/auth/login") or
             path.startswith("/api/v1/auth/dingtalk-login") or
+            path.startswith("/api/v1/asm/edge/") or
             request.method == "GET"  # 默认仅审计写操作 POST/PUT/DELETE
         ):
             return await call_next(request)

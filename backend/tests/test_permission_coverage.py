@@ -12,19 +12,27 @@ def test_api_route_permissions_subset_of_seed_permissions():
     数学关系断言：API 路由依赖权限点 ⊆ 数据库种子权限点 (Route Permissions ⊆ Seeded Permissions)
     杜绝任何新接口上线后因未在 permission_service 中播种导致非超管用户 403 的问题。
     """
-    api_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "app", "api", "v1")
+    # 1. 静态深度扫描 app/api/v1 及 app/asm 目录下所有接口路由声明的权限字符串
+    base_app_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "app")
+    scan_dirs = [
+        os.path.join(base_app_dir, "api", "v1"),
+        os.path.join(base_app_dir, "asm"),
+    ]
     route_permissions = set()
     file_perm_map = {}
 
-    # 1. 静态深度扫描 app/api/v1 目录下所有接口路由声明的 require_permission 权限字符串
-    for fname in os.listdir(api_dir):
-        if fname.endswith(".py"):
-            fpath = os.path.join(api_dir, fname)
-            content = open(fpath, encoding="utf-8").read()
-            matches = re.findall(r"require_permission\(['\"]([^'\"]+)['\"]\)", content)
-            for m in matches:
-                route_permissions.add(m)
-                file_perm_map.setdefault(m, []).append(fname)
+    for scan_dir in scan_dirs:
+        if not os.path.isdir(scan_dir):
+            continue
+        for fname in os.listdir(scan_dir):
+            if fname.endswith(".py"):
+                fpath = os.path.join(scan_dir, fname)
+                content = open(fpath, encoding="utf-8").read()
+                for call_match in re.finditer(r"require(?:_any)?_permission\(([^)]+)\)", content):
+                    args_str = call_match.group(1)
+                    for perm in re.findall(r"['\"]([^'\"]+)['\"]", args_str):
+                        route_permissions.add(perm)
+                        file_perm_map.setdefault(perm, []).append(f"{os.path.basename(scan_dir)}/{fname}")
 
     assert len(route_permissions) > 0, "未能从 API 路由层扫描到任何 require_permission 权限声明，请检查扫描路径"
 

@@ -428,6 +428,42 @@ const routes: RouteRecordRaw[] = [
       },
       { path: 'mobile/report', redirect: '/mobile-report' },
       {
+        path: 'asm/dashboard',
+        name: 'AsmDashboard',
+        component: () => import('@/views/asm/AsmDashboardView.vue'),
+        meta: {
+          title: '售后与运维驾驶舱',
+          permissions: ['asm:dashboard:menu', 'asm:dashboard:view']
+        }
+      },
+      {
+        path: 'asm/installations',
+        name: 'AsmInstallations',
+        component: () => import('@/views/asm/InstallationSatView.vue'),
+        meta: {
+          title: '现场安调与终验收',
+          permissions: ['asm:install:menu', 'asm:install:view']
+        }
+      },
+      {
+        path: 'asm/tickets',
+        name: 'AsmTickets',
+        component: () => import('@/views/asm/ServiceTicketView.vue'),
+        meta: {
+          title: '售后报修工单',
+          permissions: ['asm:ticket:menu', 'asm:ticket:view']
+        }
+      },
+      {
+        path: 'asm/remote',
+        name: 'AsmRemoteOps',
+        component: () => import('@/views/asm/RemoteOpsConsoleView.vue'),
+        meta: {
+          title: '设备远程监控台',
+          permissions: ['asm:remote:menu', 'asm:remote:view']
+        }
+      },
+      {
         path: 'settings',
         name: 'Settings',
         component: () => import('@/views/SettingsView.vue'),

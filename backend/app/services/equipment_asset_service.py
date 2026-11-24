@@ -96,6 +96,18 @@ class EquipmentAssetService:
             contact_person=data.contact_person,
             contact_phone=data.contact_phone,
             notes=data.notes,
+            job_no=data.job_no.strip().upper() if data.job_no else None,
+            sales_order_id=data.sales_order_id,
+            customer_id=data.customer_id,
+            shipping_order_id=data.shipping_order_id,
+            technical_agreement_id=data.technical_agreement_id,
+            install_address=data.install_address,
+            ship_date=data.ship_date,
+            warranty_months=data.warranty_months if data.warranty_months is not None else 12,
+            warranty_ship_cap_months=data.warranty_ship_cap_months if data.warranty_ship_cap_months is not None else 18,
+            control_mode=data.control_mode,
+            control_os=data.control_os or "WINDOWS",
+            local_db_type=data.local_db_type or "MYSQL",
             created_by=user_id,
         )
         db.add(asset)

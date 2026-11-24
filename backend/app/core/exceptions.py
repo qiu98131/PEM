@@ -35,6 +35,11 @@ class MESException(AppException):
     def __init__(self, code: int = 40001, msg: str = "MES 业务处理异常", data: any = None):
         super().__init__(code=code, msg=msg, data=data)
 
+class ASMException(AppException):
+    """ASM 售后服务与远程运维异常 5xxxx"""
+    def __init__(self, code: int = 50001, msg: str = "ASM 售后服务处理异常", data: any = None, message: str = None):
+        super().__init__(code=code, msg=msg, data=data, message=message)
+
 def setup_exception_handlers(app: FastAPI):
     """注册全局统一异常拦截处理器"""
 

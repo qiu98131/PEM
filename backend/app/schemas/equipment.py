@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,6 +20,18 @@ class EquipmentAssetBase(BaseModel):
     contact_person: Optional[str] = None
     contact_phone: Optional[str] = None
     notes: Optional[str] = None
+    job_no: Optional[str] = None
+    sales_order_id: Optional[int] = None
+    customer_id: Optional[int] = None
+    shipping_order_id: Optional[int] = None
+    technical_agreement_id: Optional[int] = None
+    install_address: Optional[str] = None
+    ship_date: Optional[date] = None
+    warranty_months: Optional[int] = 12
+    warranty_ship_cap_months: Optional[int] = 18
+    control_mode: Optional[str] = None
+    control_os: Optional[str] = "WINDOWS"
+    local_db_type: Optional[str] = "MYSQL"
 
 
 class EquipmentAssetCreate(EquipmentAssetBase):
@@ -35,6 +47,15 @@ class EquipmentAssetUpdate(BaseModel):
     contact_person: Optional[str] = None
     contact_phone: Optional[str] = None
     notes: Optional[str] = None
+    job_no: Optional[str] = None
+    install_address: Optional[str] = None
+    ship_date: Optional[date] = None
+    warranty_months: Optional[int] = None
+    warranty_ship_cap_months: Optional[int] = None
+    calibration_instruments: Optional[List[Dict[str, Any]]] = None
+    control_mode: Optional[str] = None
+    control_os: Optional[str] = None
+    local_db_type: Optional[str] = None
 
 
 class EquipmentRunningHoursUpdate(BaseModel):
@@ -45,6 +66,17 @@ class EquipmentRunningHoursUpdate(BaseModel):
 class EquipmentAssetOut(EquipmentAssetBase):
     id: int
     qr_token: str
+    warranty_start_date: Optional[date] = None
+    warranty_end_date: Optional[date] = None
+    warranty_status: str = "PRE_ACTIVATED"
+    calibration_instruments: Optional[List[Dict[str, Any]]] = []
+    remote_enabled: bool = False
+    device_key: Optional[str] = None
+    agent_version: Optional[str] = None
+    control_sw_version: Optional[str] = None
+    online_status: str = "OFFLINE"
+    last_heartbeat_at: Optional[datetime] = None
+    last_telemetry_snapshot: Optional[Dict[str, Any]] = None
     material: Optional[MaterialOut] = None
     bom_code: Optional[str] = None
     created_at: datetime

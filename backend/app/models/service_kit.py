@@ -1,12 +1,15 @@
 from typing import Optional
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     Column,
     Date,
+    DateTime,
     Float,
     ForeignKey,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -77,8 +80,40 @@ class EquipmentAsset(BaseModel):
     contact_phone = Column(String(30), nullable=True, comment="联系电话")
     notes = Column(Text, nullable=True, comment="特型工况说明与备注")
 
+    # ================= ASM 第五期扩充：交付溯源、双限质保、强检与远程运维 =================
+    job_no = Column(String(20), nullable=True, index=True, comment="所属非标作业号 (如 T26012)")
+    sales_order_id = Column(BigInteger, ForeignKey("mm_erp_sales_order.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联销售订单ID")
+    customer_id = Column(BigInteger, ForeignKey("mm_erp_customer.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联客户主档ID")
+    shipping_order_id = Column(BigInteger, ForeignKey("mm_erp_shipping_order.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联包装发货单ID")
+    technical_agreement_id = Column(BigInteger, ForeignKey("mm_erp_technical_agreement.id", ondelete="SET NULL"), nullable=True, index=True, comment="关联合同技术协议ID")
+    install_address = Column(String(255), nullable=True, comment="现场实际安装地址")
+
+    ship_date = Column(Date, nullable=True, comment="出厂发货基准日期")
+    warranty_months = Column(Integer, default=12, server_default="12", nullable=False, comment="现场验收合格后质保月数")
+    warranty_ship_cap_months = Column(Integer, default=18, server_default="18", nullable=False, comment="发货出库起算质保上限月数")
+    warranty_start_date = Column(Date, nullable=True, comment="质保正式起算日期")
+    warranty_end_date = Column(Date, nullable=True, index=True, comment="质保到期日期: min(SAT+12M, 发货+18M)")
+    warranty_status = Column(String(30), default="PRE_ACTIVATED", server_default="PRE_ACTIVATED", nullable=False, comment="质保状态: PRE_ACTIVATED, IN_WARRANTY, EXPIRING_SOON, OUT_OF_WARRANTY")
+    calibration_instruments = Column(JSON, default=list, nullable=True, comment="强检计量器件清单(压力表/传感器/安全阀)")
+
+    remote_enabled = Column(Boolean, default=False, server_default="false", nullable=False, comment="是否启用远程运维")
+    device_key = Column(String(64), unique=True, index=True, nullable=True, comment="设备端一机一密接入标识")
+    device_secret_hash = Column(String(128), nullable=True, comment="设备密钥SHA-256哈希")
+    control_mode = Column(String(30), nullable=True, comment="控制端形态: PYTHON_DESKTOP, WEB_APP, OFFLINE_ONLY")
+    control_os = Column(String(30), default="WINDOWS", server_default="WINDOWS", nullable=True, comment="控制机操作系统: WINDOWS / UBUNTU")
+    local_db_type = Column(String(20), default="MYSQL", server_default="MYSQL", nullable=True, comment="控制端本地落盘数据库: MYSQL / POSTGRESQL")
+    agent_version = Column(String(30), nullable=True, comment="Edge Agent 版本号")
+    control_sw_version = Column(String(50), nullable=True, comment="单台控制软件版本号")
+    online_status = Column(String(20), default="OFFLINE", server_default="OFFLINE", nullable=False, comment="远程在线状态: ONLINE, OFFLINE, DIAGNOSING, DISABLED")
+    last_heartbeat_at = Column(DateTime, nullable=True, comment="最近一次心跳上报时间")
+    last_telemetry_snapshot = Column(JSON, nullable=True, comment="最新一次运行状态与传感器快照JSONB")
+
     material = relationship("Material", foreign_keys=[material_id])
     bom = relationship("BOMHeader", foreign_keys=[bom_id])
+    sales_order = relationship("SalesOrder", foreign_keys=[sales_order_id])
+    customer = relationship("Customer", foreign_keys=[customer_id])
+    shipping_order = relationship("ShippingOrder", foreign_keys=[shipping_order_id])
+    technical_agreement = relationship("TechnicalAgreement", foreign_keys=[technical_agreement_id])
 
     @property
     def bom_code(self) -> Optional[str]:

@@ -13,19 +13,22 @@ from main import app
 @pytest.fixture(autouse=True)
 def cleanup_test_uploaded_files():
     """
-    自动清理测试期间上传到 uploads/documents 的临时模拟文件，
+    自动清理测试期间上传到 uploads/documents 与 uploads/asm/offline_packages 的临时模拟文件，
     防止 pytest 执行后在物理目录残留微型假文件。
     """
-    upload_dir = "uploads/documents"
-    os.makedirs(upload_dir, exist_ok=True)
-    before_files = set(os.listdir(upload_dir))
+    watch_dirs = ["uploads/documents", os.path.join("uploads", "asm", "offline_packages")]
+    before_map = {}
+    for d in watch_dirs:
+        os.makedirs(d, exist_ok=True)
+        before_map[d] = set(os.listdir(d))
     yield
-    after_files = set(os.listdir(upload_dir))
-    for new_file in after_files - before_files:
-        try:
-            os.remove(os.path.join(upload_dir, new_file))
-        except OSError:
-            pass
+    for d in watch_dirs:
+        after_files = set(os.listdir(d))
+        for new_file in after_files - before_map[d]:
+            try:
+                os.remove(os.path.join(d, new_file))
+            except OSError:
+                pass
 
 
 @pytest.fixture(scope="session", autouse=True)

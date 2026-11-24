@@ -611,15 +611,16 @@ backend/scripts/device_agent/
 
 ---
 
-## 第八章：开工前同步与确认事项
+## 第八章：开工前同步与已确认事项
 
-### 8.1 文档同步提醒
-在正式启动 M1 代码开发时，需由项目负责人批准同步将根目录 [AGENTS.md](file:///c:/Users/Bincoo/Desktop/PEM/AGENTS.md) 升级至 **V1.4**：
+### 8.1 文档同步状态
+根目录 [AGENTS.md](file:///c:/Users/Bincoo/Desktop/PEM/AGENTS.md) 已获项目负责人批准同步升级至 **V1.4**：
 - 在第 1 节建设路线补入“五期 ASM 售后与远程运维”；
 - 在第 3 节目录树补入 `docs/05-售后/`、`backend/app/asm/`、`backend/scripts/device_agent/`、`frontend/src/views/asm/`；
-- 在第 4.2 节错误码分段补入 `5xxxx` ASM 售后服务；
-- 在第 5 节补入 `mm_asm_*` 表前缀与质保/远程安全约束说明。
+- 在第 4.2 节错误码分段补入 `5xxxx` ASM 售后服务与远程运维；
+- 新增第 4.6 节水压压力检测装备售后服务与远程运维规范；
+- 在第 5 节补入 `mm_asm_*` 表前缀，第 6 节补入 `views/asm/`。
 
-### 8.2 M1 启动开发前待确认的 2 个实现细节
-1. **单台设备 Python / Web 控制程序运行形态与本地数据存放**：设备端工控机系统（Windows / Ubuntu）及打压曲线/累计工时当前在本地是如何存储的（如 SQLite、JSON 文件或本地 HTTP API），以便定制 `backend/scripts/device_agent/` 的读取适配器；
-2. **默认审批流人选**：现场 SAT 验收复核、保内免费备件/定责（尤其是判定 `CUSTOMER_MISUSE` 或超额质保支出）的默认钉钉审批岗位/人员配置。
+### 8.2 M1 启动开发前已确认的 2 项实现细节
+1. **单台设备 Python / Web 控制程序运行形态与本地落盘（已定案）**：设备端当前运行在 **Windows** 操作系统，累计工时与打压曲线在本地落盘于 **MySQL**（后期可平滑切换至与平台一致的 **PostgreSQL**）；`backend/scripts/device_agent/` 通过可插拔 `MySQLAdapter` / `PostgreSQLAdapter` / `LocalHttpAdapter` / `MockDemoAdapter` 适配器支持零改动切换；
+2. **默认审批人/岗位指定规则（已定案）**：现场 SAT 验收、保内免费领料以及超期/客户原因定责的默认钉钉审批，均支持**指定售后服务人员**（系统内置 `AFTER_SALES` 售后服务工程师角色，并在单据中支持指定审批人与钉钉待办直达）。

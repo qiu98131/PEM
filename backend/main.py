@@ -16,6 +16,7 @@ from app.api.v1 import (
     users,
     workflow,
 )
+from app.asm.router import router as asm_router
 from app.core.audit_middleware import AuditLogMiddleware
 from app.core.config import settings
 from app.core.exceptions import setup_exception_handlers
@@ -59,10 +60,11 @@ app.include_router(messages.router, prefix=settings.API_V1_STR)
 app.include_router(data_center.router, prefix=settings.API_V1_STR)
 app.include_router(dingtalk.router, prefix=settings.API_V1_STR)
 
-# 注册业务子系统聚合路由 (PLM / ERP / MES 渐进式分包)
+# 注册业务子系统聚合路由 (PLM / ERP / MES / ASM 渐进式分包)
 app.include_router(plm_router, prefix=settings.API_V1_STR)
 app.include_router(erp_router, prefix=settings.API_V1_STR)
 app.include_router(mes_router, prefix=settings.API_V1_STR)
+app.include_router(asm_router, prefix=settings.API_V1_STR)
 
 @app.get("/")
 def root():

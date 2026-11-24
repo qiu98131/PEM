@@ -15,7 +15,7 @@ FRONTEND_SPEC = REPO_ROOT / "frontend" / "openapi.json"
 
 _PLACEHOLDER_ENV = {
     "SECRET_KEY": "openapi-export-placeholder-key-32ch",
-    "DATABASE_URL": "postgresql://openapi:openapi@127.0.0.1:5432/openapi_export",
+    "DATABASE_URL": "postgresql+psycopg2://openapi:openapi@127.0.0.1:5432/openapi_export",
     "DINGTALK_APP_KEY": "openapi-export",
     "DINGTALK_APP_SECRET": "openapi-export",
     "DINGTALK_AGENT_ID": "0",

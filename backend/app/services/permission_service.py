@@ -298,6 +298,23 @@ class PermissionService:
             ("plm:doc:approve", "送审发起图文档审批", "BUTTON", None, None, "plm:doc:menu"),
             ("plm:doc:release", "跳过审批直接发布", "BUTTON", None, None, "plm:doc:menu"),
             ("plm:doc:revise", "图文档改版派生新版", "BUTTON", None, None, "plm:doc:menu"),
+            ("asm:dir", "售后与远程运维", "DIR", None, None, None),
+            ("asm:dashboard:menu", "售后与运维驾驶舱", "MENU", "/asm/dashboard", "AsmDashboardView", "asm:dir"),
+            ("asm:dashboard:view", "查看售后与运维驾驶舱", "BUTTON", None, None, "asm:dashboard:menu"),
+            ("asm:install:menu", "现场安调与终验收", "MENU", "/asm/installations", "InstallationSatView", "asm:dir"),
+            ("asm:install:view", "查看现场安调验收单", "BUTTON", None, None, "asm:install:menu"),
+            ("asm:install:create", "建档与编制终验收单", "BUTTON", None, None, "asm:install:menu"),
+            ("asm:install:approve", "核准终验收与锁定质保", "BUTTON", None, None, "asm:install:menu"),
+            ("asm:ticket:menu", "售后报修工单", "MENU", "/asm/tickets", "ServiceTicketView", "asm:dir"),
+            ("asm:ticket:view", "查看售后工单与出生证明", "BUTTON", None, None, "asm:ticket:menu"),
+            ("asm:ticket:create", "受理与新建售后工单", "BUTTON", None, None, "asm:ticket:menu"),
+            ("asm:ticket:dispatch", "指派售后人员与定责", "BUTTON", None, None, "asm:ticket:menu"),
+            ("asm:ticket:handle", "登记轨迹/复测/派车联动", "BUTTON", None, None, "asm:ticket:menu"),
+            ("asm:ticket:close", "关闭售后工单", "BUTTON", None, None, "asm:ticket:menu"),
+            ("asm:remote:menu", "设备远程监控台", "MENU", "/asm/remote", "RemoteOpsConsoleView", "asm:dir"),
+            ("asm:remote:view", "查看设备远程态势与报警", "BUTTON", None, None, "asm:remote:menu"),
+            ("asm:remote:diagnose", "指令安全校验与离线包导入", "BUTTON", None, None, "asm:remote:menu"),
+            ("asm:remote:secret_manage", "签发/吊销设备接入密钥", "BUTTON", None, None, "asm:remote:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
@@ -306,15 +323,37 @@ class PermissionService:
         op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
         pdm_admin_role = db.query(Role).filter(Role.code == "PDM_DOC_ADMIN").first()
         pdm_reader_role = db.query(Role).filter(Role.code == "PDM_DOC_READER").first()
+        after_sales_role = db.query(Role).filter(Role.code == "AFTER_SALES", Role.is_deleted == False).first()
 
         added = False
+        if not after_sales_role:
+            after_sales_role = Role(
+                code="AFTER_SALES",
+                name="售后服务工程师",
+                category="业务角色",
+                data_scope="ALL",
+                description="具备ASM现场终验收审批、售后工单处理定责与远程诊断运维全部权限",
+                sort_order=8,
+            )
+            db.add(after_sales_role)
+            db.flush()
+            added = True
+
         code_perm_map = {p.code: p for p in db.query(Permission).all()}
+        asm_icon_map = {
+            "asm:dir": ("Service", 65),
+            "asm:dashboard:menu": ("DataAnalysis", 66),
+            "asm:install:menu": ("Checked", 67),
+            "asm:ticket:menu": ("Headset", 68),
+            "asm:remote:menu": ("Monitor", 69),
+        }
 
         for code, name, ptype, path, comp, parent_code in new_perms:
             if code not in code_perm_map:
                 parent_id = code_perm_map[parent_code].id if parent_code in code_perm_map else None
-                icon_val = "Van" if code == "erp:vehicle:menu" else None
-                sort_val = 5 if code == "erp:vehicle:menu" else 0
+                icon_val, sort_val = asm_icon_map.get(
+                    code, ("Van" if code == "erp:vehicle:menu" else None, 5 if code == "erp:vehicle:menu" else 0)
+                )
                 p = Permission(
                     name=name,
                     code=code,
@@ -347,7 +386,7 @@ class PermissionService:
                     if sales_role:
                         db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
                     if code in ("erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply"):
-                        for r in (eng_role, qc_role, op_role):
+                        for r in (eng_role, qc_role, op_role, after_sales_role):
                             if r:
                                 db.add(RolePermission(role_id=r.id, permission_id=p.id))
                 if code == "plm:doc:distribute":
@@ -367,6 +406,47 @@ class PermissionService:
                 if code == "plm:doc:release":
                     if pdm_admin_role:
                         db.add(RolePermission(role_id=pdm_admin_role.id, permission_id=p.id))
+                if code.startswith("asm:"):
+                    if after_sales_role:
+                        db.add(RolePermission(role_id=after_sales_role.id, permission_id=p.id))
+                    if sales_role and code in (
+                        "asm:dashboard:menu", "asm:dashboard:view",
+                        "asm:install:menu", "asm:install:view",
+                        "asm:ticket:menu", "asm:ticket:view", "asm:ticket:create",
+                    ):
+                        db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
+                    if eng_role and code in (
+                        "asm:dashboard:menu", "asm:dashboard:view",
+                        "asm:ticket:menu", "asm:ticket:view",
+                        "asm:remote:menu", "asm:remote:view", "asm:remote:diagnose",
+                    ):
+                        db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
+                    if qc_role and code in ("asm:install:menu", "asm:install:view", "asm:ticket:menu", "asm:ticket:view"):
+                        db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
+
+        # 确保 AFTER_SALES 角色已绑定基础看图/看BOM/派车权限
+        if after_sales_role:
+            existing_as_pids = {
+                r[0]
+                for r in db.query(RolePermission.permission_id)
+                .filter(RolePermission.role_id == after_sales_role.id)
+                .all()
+            }
+            for base_code in (
+                "dashboard:view",
+                "plm:equip:menu",
+                "plm:bom:view",
+                "plm:item:view",
+                "plm:doc:view",
+                "mes:pressure:view",
+                "erp:vehicle:menu",
+                "erp:vehicle:view",
+                "erp:vehicle:apply",
+            ):
+                p_obj = code_perm_map.get(base_code)
+                if p_obj and p_obj.id not in existing_as_pids:
+                    db.add(RolePermission(role_id=after_sales_role.id, permission_id=p_obj.id))
+                    added = True
 
         if added:
             db.commit()
@@ -872,6 +952,45 @@ class PermissionService:
         b_analytics_view = Permission(parent_id=m_cockpit.id, name="查看OEE与机台停机帕累托", code="mes:analytics:view", type="BUTTON", sort_order=2)
         db.add_all([b_cockpit_view, b_analytics_view])
 
+        # 5.11 五期 ASM 售后与远程运维 (DIR)
+        dir_asm = Permission(name="售后与远程运维", code="asm:dir", type="DIR", icon="Service", sort_order=65)
+        db.add(dir_asm)
+        db.flush()
+
+        m_asm_dash = Permission(parent_id=dir_asm.id, name="售后与运维驾驶舱", code="asm:dashboard:menu", type="MENU", path="/asm/dashboard", component="AsmDashboardView", icon="DataAnalysis", sort_order=66)
+        db.add(m_asm_dash)
+        db.flush()
+        db.add(Permission(parent_id=m_asm_dash.id, name="查看售后与运维驾驶舱", code="asm:dashboard:view", type="BUTTON", sort_order=1))
+
+        m_asm_sat = Permission(parent_id=dir_asm.id, name="现场安调与终验收", code="asm:install:menu", type="MENU", path="/asm/installations", component="InstallationSatView", icon="Checked", sort_order=67)
+        db.add(m_asm_sat)
+        db.flush()
+        db.add_all([
+            Permission(parent_id=m_asm_sat.id, name="查看现场安调验收单", code="asm:install:view", type="BUTTON", sort_order=1),
+            Permission(parent_id=m_asm_sat.id, name="建档与编制终验收单", code="asm:install:create", type="BUTTON", sort_order=2),
+            Permission(parent_id=m_asm_sat.id, name="核准终验收与锁定质保", code="asm:install:approve", type="BUTTON", sort_order=3),
+        ])
+
+        m_asm_ticket = Permission(parent_id=dir_asm.id, name="售后报修工单", code="asm:ticket:menu", type="MENU", path="/asm/tickets", component="ServiceTicketView", icon="Headset", sort_order=68)
+        db.add(m_asm_ticket)
+        db.flush()
+        db.add_all([
+            Permission(parent_id=m_asm_ticket.id, name="查看售后工单与出生证明", code="asm:ticket:view", type="BUTTON", sort_order=1),
+            Permission(parent_id=m_asm_ticket.id, name="受理与新建售后工单", code="asm:ticket:create", type="BUTTON", sort_order=2),
+            Permission(parent_id=m_asm_ticket.id, name="指派售后人员与定责", code="asm:ticket:dispatch", type="BUTTON", sort_order=3),
+            Permission(parent_id=m_asm_ticket.id, name="登记轨迹/复测/派车联动", code="asm:ticket:handle", type="BUTTON", sort_order=4),
+            Permission(parent_id=m_asm_ticket.id, name="关闭售后工单", code="asm:ticket:close", type="BUTTON", sort_order=5),
+        ])
+
+        m_asm_remote = Permission(parent_id=dir_asm.id, name="设备远程监控台", code="asm:remote:menu", type="MENU", path="/asm/remote", component="RemoteOpsConsoleView", icon="Monitor", sort_order=69)
+        db.add(m_asm_remote)
+        db.flush()
+        db.add_all([
+            Permission(parent_id=m_asm_remote.id, name="查看设备远程态势与报警", code="asm:remote:view", type="BUTTON", sort_order=1),
+            Permission(parent_id=m_asm_remote.id, name="指令安全校验与离线包导入", code="asm:remote:diagnose", type="BUTTON", sort_order=2),
+            Permission(parent_id=m_asm_remote.id, name="签发/吊销设备接入密钥", code="asm:remote:secret_manage", type="BUTTON", sort_order=3),
+        ])
+
         db.commit()
 
         # 6. 为系统各内置业务角色精准授权 (100% 覆盖全部路由权限点)
@@ -880,6 +999,18 @@ class PermissionService:
         op_role = db.query(Role).filter(Role.code == "OPERATOR").first()
         qc_role = db.query(Role).filter(Role.code == "QC").first()
         sales_role = db.query(Role).filter(Role.code == "SALES").first()
+        after_sales_role = db.query(Role).filter(Role.code == "AFTER_SALES", Role.is_deleted == False).first()
+        if not after_sales_role:
+            after_sales_role = Role(
+                code="AFTER_SALES",
+                name="售后服务工程师",
+                category="业务角色",
+                data_scope="ALL",
+                description="具备ASM现场终验收审批、售后工单处理定责与远程诊断运维全部权限",
+                sort_order=8,
+            )
+            db.add(after_sales_role)
+            db.flush()
 
         all_perms = db.query(Permission).all()
 
@@ -911,6 +1042,9 @@ class PermissionService:
                         "mes:quality:view",
                         "mes:cockpit:view", "mes:cockpit:menu",
                         "mes:analytics:view",
+                        "asm:dashboard:menu", "asm:dashboard:view",
+                        "asm:ticket:menu", "asm:ticket:view",
+                        "asm:remote:menu", "asm:remote:view", "asm:remote:diagnose",
                     )
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
@@ -981,6 +1115,8 @@ class PermissionService:
                         "erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply",
                         "erp:purchase:view", "erp:purchase:qc",
                         "erp:subcontract:view", "erp:subcontract:inspect",
+                        "asm:install:menu", "asm:install:view",
+                        "asm:ticket:menu", "asm:ticket:view",
                     )
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
@@ -998,6 +1134,9 @@ class PermissionService:
                         "plm:doc:view", "plm:doc:menu", "plm:doc:borrow",
                         "plm:ecn:view", "plm:ecn:menu",
                         "plm:routing:view", "plm:routing:menu",
+                        "asm:dashboard:menu", "asm:dashboard:view",
+                        "asm:install:menu", "asm:install:view",
+                        "asm:ticket:menu", "asm:ticket:view", "asm:ticket:create",
                     )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
@@ -1024,6 +1163,20 @@ class PermissionService:
                     "plm:doc:menu", "plm:doc:view", "plm:doc:borrow",
                 ):
                     db.add(RolePermission(role_id=pdm_reader_role.id, permission_id=p.id))
+
+        # 8) 售后服务工程师 (AFTER_SALES)：工作台 + 全部 ASM + 出厂机台/BOM/物料/图文档/打压查看 + 派车申请
+        if after_sales_role:
+            for p in all_perms:
+                if (
+                    p.code.startswith("asm:") or
+                    p.code in (
+                        "dashboard:view",
+                        "plm:equip:menu", "plm:bom:view", "plm:item:view", "plm:doc:view",
+                        "mes:pressure:view",
+                        "erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply",
+                    )
+                ):
+                    db.add(RolePermission(role_id=after_sales_role.id, permission_id=p.id))
 
         db.commit()
         print("系统标准权限点树与四大业务角色精确授权全部完成！")

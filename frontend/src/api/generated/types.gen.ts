@@ -177,6 +177,490 @@ export type AsBuiltAssembleRequest = {
 };
 
 /**
+ * AsmInstallationCreate
+ */
+export type AsmInstallationCreate = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Shipping Order Id
+     */
+    shipping_order_id?: number | null;
+    /**
+     * Engineer Id
+     */
+    engineer_id?: number | null;
+    /**
+     * Approver Id
+     *
+     * 指定售后服务审批人ID
+     */
+    approver_id?: number | null;
+    /**
+     * Arrival Date
+     */
+    arrival_date?: string | null;
+    /**
+     * Install Start Date
+     */
+    install_start_date?: string | null;
+    /**
+     * Site Conditions
+     */
+    site_conditions?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Commissioning Items
+     */
+    commissioning_items?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Pressure Retest Data
+     */
+    pressure_retest_data?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Training Completed
+     */
+    training_completed?: boolean;
+    /**
+     * Trainee Names
+     */
+    trainee_names?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AsmInstallationPassRequest
+ */
+export type AsmInstallationPassRequest = {
+    /**
+     * Sat Pass Date
+     *
+     * 终验收合格日期，默认今日
+     */
+    sat_pass_date?: string | null;
+    /**
+     * Approver Id
+     *
+     * 指定售后服务审批人ID
+     */
+    approver_id?: number | null;
+    /**
+     * Pressure Retest Data
+     */
+    pressure_retest_data?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Training Completed
+     */
+    training_completed?: boolean | null;
+    /**
+     * Trainee Names
+     */
+    trainee_names?: string | null;
+    /**
+     * Customer Sign Image
+     */
+    customer_sign_image?: string | null;
+    /**
+     * Acceptance Report Files
+     */
+    acceptance_report_files?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AsmInstallationUpdate
+ */
+export type AsmInstallationUpdate = {
+    /**
+     * Engineer Id
+     */
+    engineer_id?: number | null;
+    /**
+     * Approver Id
+     */
+    approver_id?: number | null;
+    /**
+     * Arrival Date
+     */
+    arrival_date?: string | null;
+    /**
+     * Install Start Date
+     */
+    install_start_date?: string | null;
+    /**
+     * Site Conditions
+     */
+    site_conditions?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Commissioning Items
+     */
+    commissioning_items?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Pressure Retest Data
+     */
+    pressure_retest_data?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Training Completed
+     */
+    training_completed?: boolean | null;
+    /**
+     * Trainee Names
+     */
+    trainee_names?: string | null;
+    /**
+     * Customer Sign Image
+     */
+    customer_sign_image?: string | null;
+    /**
+     * Acceptance Report Files
+     */
+    acceptance_report_files?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AsmTicketCloseRequest
+ */
+export type AsmTicketCloseRequest = {
+    /**
+     * Root Cause
+     */
+    root_cause: string;
+    /**
+     * Solution Summary
+     */
+    solution_summary: string;
+    /**
+     * Satisfaction Score
+     */
+    satisfaction_score?: number | null;
+    /**
+     * Satisfaction Comment
+     */
+    satisfaction_comment?: string | null;
+};
+
+/**
+ * AsmTicketCreate
+ */
+export type AsmTicketCreate = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Source Channel
+     */
+    source_channel?: string;
+    /**
+     * Reporter Name
+     */
+    reporter_name: string;
+    /**
+     * Reporter Phone
+     */
+    reporter_phone?: string | null;
+    /**
+     * Fault Category
+     */
+    fault_category?: string;
+    /**
+     * Fault Sub Type
+     */
+    fault_sub_type?: string | null;
+    /**
+     * Fault Desc
+     */
+    fault_desc: string;
+    /**
+     * Fault Attachments
+     */
+    fault_attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Running Hours At Report
+     */
+    running_hours_at_report?: number | null;
+    /**
+     * Urgency Level
+     */
+    urgency_level?: string;
+    /**
+     * Service Mode
+     */
+    service_mode?: string;
+    /**
+     * Assignee Id
+     *
+     * 建单时直接指派售后服务人员ID(选填)
+     */
+    assignee_id?: number | null;
+    /**
+     * Liability Approver Id
+     *
+     * 指定售后服务定责人ID(选填)
+     */
+    liability_approver_id?: number | null;
+};
+
+/**
+ * AsmTicketDispatchRequest
+ */
+export type AsmTicketDispatchRequest = {
+    /**
+     * Assignee Id
+     *
+     * 指派的售后服务工程师ID
+     */
+    assignee_id: number;
+    /**
+     * Service Mode
+     */
+    service_mode?: string | null;
+    /**
+     * Urgency Level
+     */
+    urgency_level?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AsmTicketLiabilityRequest
+ */
+export type AsmTicketLiabilityRequest = {
+    /**
+     * Liability Type
+     *
+     * MANUFACTURER_WARRANTY / WEAR_PART_NORMAL / CUSTOMER_MISUSE / OUT_OF_WARRANTY
+     */
+    liability_type: string;
+    /**
+     * Liability Approver Id
+     *
+     * 指定售后服务定责审批人ID
+     */
+    liability_approver_id?: number | null;
+    /**
+     * Paid Job No
+     *
+     * 保外关联非标配件作业号 (PYYNNN)
+     */
+    paid_job_no?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AsmTicketLogCreate
+ */
+export type AsmTicketLogCreate = {
+    /**
+     * Action Type
+     */
+    action_type?: string;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Location Text
+     */
+    location_text?: string | null;
+    /**
+     * Work Hours
+     */
+    work_hours?: number;
+    /**
+     * Attachments
+     */
+    attachments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+};
+
+/**
+ * AsmTicketRetestRequest
+ */
+export type AsmTicketRetestRequest = {
+    /**
+     * Target Pressure Mpa
+     */
+    target_pressure_mpa: number;
+    /**
+     * Actual Max Pressure
+     */
+    actual_max_pressure: number;
+    /**
+     * Hold Time Seconds
+     */
+    hold_time_seconds?: number;
+    /**
+     * Allow Drop Mpa
+     */
+    allow_drop_mpa?: number;
+    /**
+     * Actual Drop Mpa
+     */
+    actual_drop_mpa?: number;
+    /**
+     * Result
+     */
+    result?: string;
+    /**
+     * Curve Data
+     */
+    curve_data?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AsmTicketVehicleRequest
+ */
+export type AsmTicketVehicleRequest = {
+    /**
+     * Requested Car Type
+     */
+    requested_car_type?: string;
+    /**
+     * Planned Start Time
+     */
+    planned_start_time: string;
+    /**
+     * Planned Return Time
+     */
+    planned_return_time?: string | null;
+    /**
+     * Trip Type
+     */
+    trip_type?: string;
+    /**
+     * Passenger Count
+     */
+    passenger_count?: string;
+    /**
+     * Companions
+     */
+    companions?: Array<unknown>;
+    /**
+     * Destination Region
+     */
+    destination_region?: string | null;
+    /**
+     * Detailed Address
+     */
+    detailed_address: string;
+    /**
+     * Urgency Level
+     */
+    urgency_level?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
+ * AssetFromShippingCreate
+ */
+export type AssetFromShippingCreate = {
+    /**
+     * Serial No
+     *
+     * 出厂序列号，留空自动按发货单生成
+     */
+    serial_no?: string | null;
+    /**
+     * Asset Name
+     *
+     * 设备资产名称，留空取订单首行产品名称
+     */
+    asset_name?: string | null;
+    /**
+     * Material Id
+     *
+     * 整机物料ID，留空自动从作业号/订单匹配
+     */
+    material_id?: number | null;
+    /**
+     * Bom Id
+     *
+     * 出厂制造MBOM ID，留空自动匹配生效MBOM
+     */
+    bom_id?: number | null;
+    /**
+     * Manufacture Date
+     */
+    manufacture_date?: string | null;
+    /**
+     * Install Address
+     */
+    install_address?: string | null;
+    /**
+     * Contact Person
+     */
+    contact_person?: string | null;
+    /**
+     * Contact Phone
+     */
+    contact_phone?: string | null;
+    /**
+     * Control Mode
+     */
+    control_mode?: string | null;
+    /**
+     * Control Os
+     */
+    control_os?: string | null;
+    /**
+     * Local Db Type
+     */
+    local_db_type?: string | null;
+    /**
+     * Notes
+     */
+    notes?: string | null;
+};
+
+/**
  * AttachmentItem
  */
 export type AttachmentItem = {
@@ -766,6 +1250,16 @@ export type BodyCancelVehicleApplyApiV1ErpVehiclesAppliesApplyIdCancelPost = {
      * Reason
      */
     reason?: string;
+};
+
+/**
+ * Body_import_offline_package_api_v1_asm_remote_offline_packages_import_post
+ */
+export type BodyImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPost = {
+    /**
+     * File
+     */
+    file: Blob | File;
 };
 
 /**
@@ -1784,6 +2278,30 @@ export type DeptApproveRequest = {
      * 用车等级: 常规用车（预约固定，按时发车）/ 紧急用车（及时响应，优先安排）/ 弹性用车（可拼可改，灵活调配）
      */
     urgency_level: string;
+};
+
+/**
+ * DeviceSecretIssueRequest
+ */
+export type DeviceSecretIssueRequest = {
+    /**
+     * Control Mode
+     *
+     * PYTHON_DESKTOP / WEB_APP / OFFLINE_ONLY
+     */
+    control_mode?: string;
+    /**
+     * Control Os
+     *
+     * WINDOWS / UBUNTU
+     */
+    control_os?: string;
+    /**
+     * Local Db Type
+     *
+     * MYSQL / POSTGRESQL
+     */
+    local_db_type?: string;
 };
 
 /**
@@ -3210,6 +3728,54 @@ export type EquipmentAssetCreate = {
      * Notes
      */
     notes?: string | null;
+    /**
+     * Job No
+     */
+    job_no?: string | null;
+    /**
+     * Sales Order Id
+     */
+    sales_order_id?: number | null;
+    /**
+     * Customer Id
+     */
+    customer_id?: number | null;
+    /**
+     * Shipping Order Id
+     */
+    shipping_order_id?: number | null;
+    /**
+     * Technical Agreement Id
+     */
+    technical_agreement_id?: number | null;
+    /**
+     * Install Address
+     */
+    install_address?: string | null;
+    /**
+     * Ship Date
+     */
+    ship_date?: string | null;
+    /**
+     * Warranty Months
+     */
+    warranty_months?: number | null;
+    /**
+     * Warranty Ship Cap Months
+     */
+    warranty_ship_cap_months?: number | null;
+    /**
+     * Control Mode
+     */
+    control_mode?: string | null;
+    /**
+     * Control Os
+     */
+    control_os?: string | null;
+    /**
+     * Local Db Type
+     */
+    local_db_type?: string | null;
 };
 
 /**
@@ -3248,6 +3814,44 @@ export type EquipmentAssetUpdate = {
      * Notes
      */
     notes?: string | null;
+    /**
+     * Job No
+     */
+    job_no?: string | null;
+    /**
+     * Install Address
+     */
+    install_address?: string | null;
+    /**
+     * Ship Date
+     */
+    ship_date?: string | null;
+    /**
+     * Warranty Months
+     */
+    warranty_months?: number | null;
+    /**
+     * Warranty Ship Cap Months
+     */
+    warranty_ship_cap_months?: number | null;
+    /**
+     * Calibration Instruments
+     */
+    calibration_instruments?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Control Mode
+     */
+    control_mode?: string | null;
+    /**
+     * Control Os
+     */
+    control_os?: string | null;
+    /**
+     * Local Db Type
+     */
+    local_db_type?: string | null;
 };
 
 /**
@@ -5914,6 +6518,20 @@ export type QuotationUpdate = {
      * Notes
      */
     notes?: string | null;
+};
+
+/**
+ * RemoteCommandValidateRequest
+ */
+export type RemoteCommandValidateRequest = {
+    /**
+     * Asset Id
+     */
+    asset_id: number;
+    /**
+     * Command Code
+     */
+    command_code: string;
 };
 
 /**
@@ -23561,6 +24179,832 @@ export type GetCockpitSummaryApiV1MesAnalyticsCockpitGetData = {
 };
 
 export type GetCockpitSummaryApiV1MesAnalyticsCockpitGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetAsmDashboardApiV1AsmDashboardGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/dashboard';
+};
+
+export type GetAsmDashboardApiV1AsmDashboardGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListServiceStaffApiV1AsmServiceStaffGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/service-staff';
+};
+
+export type ListServiceStaffApiV1AsmServiceStaffGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateAssetFromShippingApiV1AsmAssetsFromShippingShippingIdPostData = {
+    body?: AssetFromShippingCreate;
+    path: {
+        /**
+         * Shipping Id
+         */
+        shipping_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/assets/from-shipping/{shipping_id}';
+};
+
+export type CreateAssetFromShippingApiV1AsmAssetsFromShippingShippingIdPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateAssetFromShippingApiV1AsmAssetsFromShippingShippingIdPostError = CreateAssetFromShippingApiV1AsmAssetsFromShippingShippingIdPostErrors[keyof CreateAssetFromShippingApiV1AsmAssetsFromShippingShippingIdPostErrors];
+
+export type CreateAssetFromShippingApiV1AsmAssetsFromShippingShippingIdPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListInstallationsApiV1AsmInstallationsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         */
+        status?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/asm/installations';
+};
+
+export type ListInstallationsApiV1AsmInstallationsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListInstallationsApiV1AsmInstallationsGetError = ListInstallationsApiV1AsmInstallationsGetErrors[keyof ListInstallationsApiV1AsmInstallationsGetErrors];
+
+export type ListInstallationsApiV1AsmInstallationsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateInstallationApiV1AsmInstallationsPostData = {
+    body: AsmInstallationCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/installations';
+};
+
+export type CreateInstallationApiV1AsmInstallationsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateInstallationApiV1AsmInstallationsPostError = CreateInstallationApiV1AsmInstallationsPostErrors[keyof CreateInstallationApiV1AsmInstallationsPostErrors];
+
+export type CreateInstallationApiV1AsmInstallationsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetInstallationApiV1AsmInstallationsInstIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Inst Id
+         */
+        inst_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/installations/{inst_id}';
+};
+
+export type GetInstallationApiV1AsmInstallationsInstIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetInstallationApiV1AsmInstallationsInstIdGetError = GetInstallationApiV1AsmInstallationsInstIdGetErrors[keyof GetInstallationApiV1AsmInstallationsInstIdGetErrors];
+
+export type GetInstallationApiV1AsmInstallationsInstIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateInstallationApiV1AsmInstallationsInstIdPutData = {
+    body: AsmInstallationUpdate;
+    path: {
+        /**
+         * Inst Id
+         */
+        inst_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/installations/{inst_id}';
+};
+
+export type UpdateInstallationApiV1AsmInstallationsInstIdPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateInstallationApiV1AsmInstallationsInstIdPutError = UpdateInstallationApiV1AsmInstallationsInstIdPutErrors[keyof UpdateInstallationApiV1AsmInstallationsInstIdPutErrors];
+
+export type UpdateInstallationApiV1AsmInstallationsInstIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type SubmitInstallationApiV1AsmInstallationsInstIdSubmitPostData = {
+    body?: never;
+    path: {
+        /**
+         * Inst Id
+         */
+        inst_id: number;
+    };
+    query?: {
+        /**
+         * Approver Id
+         *
+         * 指定售后服务审批人ID
+         */
+        approver_id?: number | null;
+    };
+    url: '/api/v1/asm/installations/{inst_id}/submit';
+};
+
+export type SubmitInstallationApiV1AsmInstallationsInstIdSubmitPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SubmitInstallationApiV1AsmInstallationsInstIdSubmitPostError = SubmitInstallationApiV1AsmInstallationsInstIdSubmitPostErrors[keyof SubmitInstallationApiV1AsmInstallationsInstIdSubmitPostErrors];
+
+export type SubmitInstallationApiV1AsmInstallationsInstIdSubmitPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type PassInstallationApiV1AsmInstallationsInstIdPassPostData = {
+    body?: AsmInstallationPassRequest;
+    path: {
+        /**
+         * Inst Id
+         */
+        inst_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/installations/{inst_id}/pass';
+};
+
+export type PassInstallationApiV1AsmInstallationsInstIdPassPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PassInstallationApiV1AsmInstallationsInstIdPassPostError = PassInstallationApiV1AsmInstallationsInstIdPassPostErrors[keyof PassInstallationApiV1AsmInstallationsInstIdPassPostErrors];
+
+export type PassInstallationApiV1AsmInstallationsInstIdPassPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListTicketsApiV1AsmTicketsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         */
+        keyword?: string | null;
+        /**
+         * Status
+         */
+        status?: string | null;
+        /**
+         * Fault Category
+         */
+        fault_category?: string | null;
+        /**
+         * Assignee Id
+         */
+        assignee_id?: number | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/asm/tickets';
+};
+
+export type ListTicketsApiV1AsmTicketsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListTicketsApiV1AsmTicketsGetError = ListTicketsApiV1AsmTicketsGetErrors[keyof ListTicketsApiV1AsmTicketsGetErrors];
+
+export type ListTicketsApiV1AsmTicketsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateTicketApiV1AsmTicketsPostData = {
+    body: AsmTicketCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/tickets';
+};
+
+export type CreateTicketApiV1AsmTicketsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateTicketApiV1AsmTicketsPostError = CreateTicketApiV1AsmTicketsPostErrors[keyof CreateTicketApiV1AsmTicketsPostErrors];
+
+export type CreateTicketApiV1AsmTicketsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetTicketApiV1AsmTicketsTicketIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}';
+};
+
+export type GetTicketApiV1AsmTicketsTicketIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTicketApiV1AsmTicketsTicketIdGetError = GetTicketApiV1AsmTicketsTicketIdGetErrors[keyof GetTicketApiV1AsmTicketsTicketIdGetErrors];
+
+export type GetTicketApiV1AsmTicketsTicketIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetTicketContextApiV1AsmTicketsTicketIdContextGetData = {
+    body?: never;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/context';
+};
+
+export type GetTicketContextApiV1AsmTicketsTicketIdContextGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTicketContextApiV1AsmTicketsTicketIdContextGetError = GetTicketContextApiV1AsmTicketsTicketIdContextGetErrors[keyof GetTicketContextApiV1AsmTicketsTicketIdContextGetErrors];
+
+export type GetTicketContextApiV1AsmTicketsTicketIdContextGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DispatchTicketApiV1AsmTicketsTicketIdDispatchPostData = {
+    body: AsmTicketDispatchRequest;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/dispatch';
+};
+
+export type DispatchTicketApiV1AsmTicketsTicketIdDispatchPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DispatchTicketApiV1AsmTicketsTicketIdDispatchPostError = DispatchTicketApiV1AsmTicketsTicketIdDispatchPostErrors[keyof DispatchTicketApiV1AsmTicketsTicketIdDispatchPostErrors];
+
+export type DispatchTicketApiV1AsmTicketsTicketIdDispatchPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AddTicketLogApiV1AsmTicketsTicketIdLogsPostData = {
+    body: AsmTicketLogCreate;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/logs';
+};
+
+export type AddTicketLogApiV1AsmTicketsTicketIdLogsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddTicketLogApiV1AsmTicketsTicketIdLogsPostError = AddTicketLogApiV1AsmTicketsTicketIdLogsPostErrors[keyof AddTicketLogApiV1AsmTicketsTicketIdLogsPostErrors];
+
+export type AddTicketLogApiV1AsmTicketsTicketIdLogsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UploadSiteRetestApiV1AsmTicketsTicketIdRetestPostData = {
+    body: AsmTicketRetestRequest;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/retest';
+};
+
+export type UploadSiteRetestApiV1AsmTicketsTicketIdRetestPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadSiteRetestApiV1AsmTicketsTicketIdRetestPostError = UploadSiteRetestApiV1AsmTicketsTicketIdRetestPostErrors[keyof UploadSiteRetestApiV1AsmTicketsTicketIdRetestPostErrors];
+
+export type UploadSiteRetestApiV1AsmTicketsTicketIdRetestPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UpdateTicketLiabilityApiV1AsmTicketsTicketIdLiabilityPostData = {
+    body: AsmTicketLiabilityRequest;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/liability';
+};
+
+export type UpdateTicketLiabilityApiV1AsmTicketsTicketIdLiabilityPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateTicketLiabilityApiV1AsmTicketsTicketIdLiabilityPostError = UpdateTicketLiabilityApiV1AsmTicketsTicketIdLiabilityPostErrors[keyof UpdateTicketLiabilityApiV1AsmTicketsTicketIdLiabilityPostErrors];
+
+export type UpdateTicketLiabilityApiV1AsmTicketsTicketIdLiabilityPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateTicketVehicleApplyApiV1AsmTicketsTicketIdVehicleApplyPostData = {
+    body: AsmTicketVehicleRequest;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/vehicle-apply';
+};
+
+export type CreateTicketVehicleApplyApiV1AsmTicketsTicketIdVehicleApplyPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateTicketVehicleApplyApiV1AsmTicketsTicketIdVehicleApplyPostError = CreateTicketVehicleApplyApiV1AsmTicketsTicketIdVehicleApplyPostErrors[keyof CreateTicketVehicleApplyApiV1AsmTicketsTicketIdVehicleApplyPostErrors];
+
+export type CreateTicketVehicleApplyApiV1AsmTicketsTicketIdVehicleApplyPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CloseTicketApiV1AsmTicketsTicketIdClosePostData = {
+    body: AsmTicketCloseRequest;
+    path: {
+        /**
+         * Ticket Id
+         */
+        ticket_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/tickets/{ticket_id}/close';
+};
+
+export type CloseTicketApiV1AsmTicketsTicketIdClosePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CloseTicketApiV1AsmTicketsTicketIdClosePostError = CloseTicketApiV1AsmTicketsTicketIdClosePostErrors[keyof CloseTicketApiV1AsmTicketsTicketIdClosePostErrors];
+
+export type CloseTicketApiV1AsmTicketsTicketIdClosePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListRemoteDevicesApiV1AsmRemoteDevicesGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Keyword
+         */
+        keyword?: string | null;
+        /**
+         * Online Status
+         */
+        online_status?: string | null;
+    };
+    url: '/api/v1/asm/remote/devices';
+};
+
+export type ListRemoteDevicesApiV1AsmRemoteDevicesGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListRemoteDevicesApiV1AsmRemoteDevicesGetError = ListRemoteDevicesApiV1AsmRemoteDevicesGetErrors[keyof ListRemoteDevicesApiV1AsmRemoteDevicesGetErrors];
+
+export type ListRemoteDevicesApiV1AsmRemoteDevicesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListRemoteEventsApiV1AsmRemoteEventsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Asset Id
+         */
+        asset_id?: number | null;
+        /**
+         * Ticket Id
+         */
+        ticket_id?: number | null;
+        /**
+         * Ingest Channel
+         */
+        ingest_channel?: string | null;
+        /**
+         * Severity
+         */
+        severity?: string | null;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/asm/remote/events';
+};
+
+export type ListRemoteEventsApiV1AsmRemoteEventsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListRemoteEventsApiV1AsmRemoteEventsGetError = ListRemoteEventsApiV1AsmRemoteEventsGetErrors[keyof ListRemoteEventsApiV1AsmRemoteEventsGetErrors];
+
+export type ListRemoteEventsApiV1AsmRemoteEventsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type IssueDeviceSecretApiV1AsmRemoteAssetsAssetIdSecretPostData = {
+    body?: DeviceSecretIssueRequest;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/remote/assets/{asset_id}/secret';
+};
+
+export type IssueDeviceSecretApiV1AsmRemoteAssetsAssetIdSecretPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type IssueDeviceSecretApiV1AsmRemoteAssetsAssetIdSecretPostError = IssueDeviceSecretApiV1AsmRemoteAssetsAssetIdSecretPostErrors[keyof IssueDeviceSecretApiV1AsmRemoteAssetsAssetIdSecretPostErrors];
+
+export type IssueDeviceSecretApiV1AsmRemoteAssetsAssetIdSecretPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type RevokeDeviceSecretApiV1AsmRemoteAssetsAssetIdRevokePostData = {
+    body?: never;
+    path: {
+        /**
+         * Asset Id
+         */
+        asset_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/remote/assets/{asset_id}/revoke';
+};
+
+export type RevokeDeviceSecretApiV1AsmRemoteAssetsAssetIdRevokePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RevokeDeviceSecretApiV1AsmRemoteAssetsAssetIdRevokePostError = RevokeDeviceSecretApiV1AsmRemoteAssetsAssetIdRevokePostErrors[keyof RevokeDeviceSecretApiV1AsmRemoteAssetsAssetIdRevokePostErrors];
+
+export type RevokeDeviceSecretApiV1AsmRemoteAssetsAssetIdRevokePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ValidateRemoteCommandApiV1AsmRemoteValidateCommandPostData = {
+    body: RemoteCommandValidateRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/remote/validate-command';
+};
+
+export type ValidateRemoteCommandApiV1AsmRemoteValidateCommandPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ValidateRemoteCommandApiV1AsmRemoteValidateCommandPostError = ValidateRemoteCommandApiV1AsmRemoteValidateCommandPostErrors[keyof ValidateRemoteCommandApiV1AsmRemoteValidateCommandPostErrors];
+
+export type ValidateRemoteCommandApiV1AsmRemoteValidateCommandPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPostData = {
+    body: BodyImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPost;
+    path?: never;
+    query?: {
+        /**
+         * Asset Id
+         */
+        asset_id?: number | null;
+        /**
+         * Ticket Id
+         */
+        ticket_id?: number | null;
+    };
+    url: '/api/v1/asm/remote/offline-packages/import';
+};
+
+export type ImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPostError = ImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPostErrors[keyof ImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPostErrors];
+
+export type ImportOfflinePackageApiV1AsmRemoteOfflinePackagesImportPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateTicketFromEventApiV1AsmRemoteEventsEventIdCreateTicketPostData = {
+    body?: never;
+    path: {
+        /**
+         * Event Id
+         */
+        event_id: number;
+    };
+    query?: never;
+    url: '/api/v1/asm/remote/events/{event_id}/create-ticket';
+};
+
+export type CreateTicketFromEventApiV1AsmRemoteEventsEventIdCreateTicketPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateTicketFromEventApiV1AsmRemoteEventsEventIdCreateTicketPostError = CreateTicketFromEventApiV1AsmRemoteEventsEventIdCreateTicketPostErrors[keyof CreateTicketFromEventApiV1AsmRemoteEventsEventIdCreateTicketPostErrors];
+
+export type CreateTicketFromEventApiV1AsmRemoteEventsEventIdCreateTicketPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type EdgeHeartbeatApiV1AsmEdgeHeartbeatPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Device-Key
+         */
+        'X-Device-Key'?: string | null;
+        /**
+         * X-Device-Timestamp
+         */
+        'X-Device-Timestamp'?: string | null;
+        /**
+         * X-Device-Signature
+         */
+        'X-Device-Signature'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/edge/heartbeat';
+};
+
+export type EdgeHeartbeatApiV1AsmEdgeHeartbeatPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EdgeHeartbeatApiV1AsmEdgeHeartbeatPostError = EdgeHeartbeatApiV1AsmEdgeHeartbeatPostErrors[keyof EdgeHeartbeatApiV1AsmEdgeHeartbeatPostErrors];
+
+export type EdgeHeartbeatApiV1AsmEdgeHeartbeatPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type EdgeEventsApiV1AsmEdgeEventsPostData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Device-Key
+         */
+        'X-Device-Key'?: string | null;
+        /**
+         * X-Device-Timestamp
+         */
+        'X-Device-Timestamp'?: string | null;
+        /**
+         * X-Device-Signature
+         */
+        'X-Device-Signature'?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/asm/edge/events';
+};
+
+export type EdgeEventsApiV1AsmEdgeEventsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type EdgeEventsApiV1AsmEdgeEventsPostError = EdgeEventsApiV1AsmEdgeEventsPostErrors[keyof EdgeEventsApiV1AsmEdgeEventsPostErrors];
+
+export type EdgeEventsApiV1AsmEdgeEventsPostResponses = {
     /**
      * Successful Response
      */

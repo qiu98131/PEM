@@ -593,6 +593,19 @@ const defaultMenuTree = [
       { id: 'scan', name: '工位移动扫码报工', type: 'MENU', path: '/mobile-report', icon: 'Cellphone' },
       { id: 'ptest', name: 'PLC 打压曲线与测试', type: 'MENU', path: '/pressure-test', icon: 'Compass' }
     ]
+  },
+  {
+    id: 'asm',
+    name: '售后与远程运维',
+    type: 'DIR',
+    path: 'asm',
+    icon: 'Service',
+    children: [
+      { id: 'asm-dashboard', name: '售后与运维驾驶舱', type: 'MENU', path: '/asm/dashboard', icon: 'DataAnalysis' },
+      { id: 'asm-install', name: '现场安调与终验收', type: 'MENU', path: '/asm/installations', icon: 'Checked' },
+      { id: 'asm-tickets', name: '售后报修工单', type: 'MENU', path: '/asm/tickets', icon: 'Headset' },
+      { id: 'asm-remote', name: '设备远程监控台', type: 'MENU', path: '/asm/remote', icon: 'Monitor' }
+    ]
   }
 ]
 
@@ -658,6 +671,10 @@ const currentRouteTitle = computed(() => {
     '/erp/stock': '仓库与库存管理',
     '/erp/vehicles': '车辆与派车管理',
     '/partners': '业务伙伴与仓库储位主档',
+    '/asm/dashboard': '售后与运维驾驶舱',
+    '/asm/installations': '现场安调与终验收',
+    '/asm/tickets': '售后报修工单',
+    '/asm/remote': '设备远程监控台',
     '/settings': '基础平台与钉钉设置',
     '/help': '帮助中心与操作手册'
 

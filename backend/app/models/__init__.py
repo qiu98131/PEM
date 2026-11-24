@@ -1,3 +1,9 @@
+from app.asm.model import (
+    AsmDeviceTelemetryEvent,
+    AsmInstallation,
+    AsmTicket,
+    AsmTicketLog,
+)
 from app.models.base import BaseModel
 from app.models.bom import (
     BOMHeader,
@@ -215,6 +221,10 @@ __all__ = [
     "TechnicalAgreement",
     "Vehicle",
     "VehicleApply",
+    "AsmInstallation",
+    "AsmTicket",
+    "AsmTicketLog",
+    "AsmDeviceTelemetryEvent",
 ]
 
 

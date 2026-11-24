@@ -158,6 +158,7 @@ def init_seed_data():
             Role(code="SALES", name="计划与销售", category="业务角色", data_scope="ALL", description="具备ERP项目订单管理、物料需求核算与交付追踪权限", sort_order=5),
             Role(code="PDM_DOC_ADMIN", name="PDM图文档管理员", category="业务角色", data_scope="ALL", description="PDM先行启用：只开图文档管理（除删除）与物料查看，不含BOM/ECN/CAPP等其他PLM菜单", sort_order=6),
             Role(code="PDM_DOC_READER", name="PDM图文档查阅者", category="业务角色", data_scope="ALL", description="PDM先行启用：只开图文档查看与借阅", sort_order=7),
+            Role(code="AFTER_SALES", name="售后服务工程师", category="业务角色", data_scope="ALL", description="具备ASM现场终验收审批、售后工单处理定责与远程诊断运维全部权限", sort_order=8),
         ]
         db.add_all(roles)
         db.commit()
