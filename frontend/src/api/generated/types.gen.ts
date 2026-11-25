@@ -1333,6 +1333,16 @@ export type BodyUploadDocumentFileApiV1DocumentsUploadPost = {
 };
 
 /**
+ * Body_upload_feedback_image_api_v1_feedbacks_upload_image_post
+ */
+export type BodyUploadFeedbackImageApiV1FeedbacksUploadImagePost = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_upload_order_attachment_api_v1_erp_orders_upload_attachment_post
  */
 export type BodyUploadOrderAttachmentApiV1ErpOrdersUploadAttachmentPost = {
@@ -3880,6 +3890,182 @@ export type FastReviewRequest = {
      * Comment
      */
     comment?: string | null;
+};
+
+/**
+ * FeedbackAttachmentItem
+ */
+export type FeedbackAttachmentItem = {
+    /**
+     * Filename
+     */
+    filename: string;
+    /**
+     * Original Name
+     */
+    original_name: string;
+    /**
+     * Size
+     */
+    size: number;
+    /**
+     * Mime Type
+     */
+    mime_type: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Uploaded At
+     */
+    uploaded_at?: string | null;
+};
+
+/**
+ * FeedbackCommentCreate
+ */
+export type FeedbackCommentCreate = {
+    /**
+     * Content
+     *
+     * 评论或补充说明内容
+     */
+    content: string;
+    /**
+     * Attachments
+     *
+     * 评论截图列表
+     */
+    attachments?: Array<FeedbackAttachmentItem>;
+};
+
+/**
+ * FeedbackConfirmRequest
+ */
+export type FeedbackConfirmRequest = {
+    /**
+     * Action
+     *
+     * 确认动作: CLOSE 关闭, REOPEN 重新打开
+     */
+    action: 'CLOSE' | 'REOPEN';
+    /**
+     * Comment
+     *
+     * 确认附言或打回原因
+     */
+    comment?: string | null;
+};
+
+/**
+ * FeedbackCreate
+ */
+export type FeedbackCreate = {
+    /**
+     * Title
+     *
+     * 问题或建议标题
+     */
+    title: string;
+    /**
+     * Description
+     *
+     * 详细现象、复现步骤或建议说明
+     */
+    description: string;
+    /**
+     * Category
+     *
+     * 问题分类
+     */
+    category?: 'BUG' | 'UX' | 'FEATURE' | 'PERMISSION' | 'DATA';
+    /**
+     * Module Code
+     *
+     * 所属模块
+     */
+    module_code?: 'BASE' | 'PLM' | 'ERP' | 'MES' | 'ASM' | 'OTHER';
+    /**
+     * Severity
+     *
+     * 严重程度
+     */
+    severity?: 'BLOCKER' | 'MAJOR' | 'MINOR' | 'SUGGESTION';
+    /**
+     * Page Path
+     *
+     * 提报时所在页面路由
+     */
+    page_path?: string | null;
+    /**
+     * Page Title
+     *
+     * 提报时所在页面标题
+     */
+    page_title?: string | null;
+    /**
+     * Context Json
+     *
+     * 自动采集的运行环境与最近报错日志
+     */
+    context_json?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Attachments
+     *
+     * 截图附件列表
+     */
+    attachments?: Array<FeedbackAttachmentItem>;
+};
+
+/**
+ * FeedbackManageUpdate
+ */
+export type FeedbackManageUpdate = {
+    /**
+     * Status
+     *
+     * 目标状态
+     */
+    status?: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED' | 'REJECTED' | null;
+    /**
+     * Assignee Id
+     *
+     * 指派处理人用户ID
+     */
+    assignee_id?: number | null;
+    /**
+     * Is Pinned
+     *
+     * 是否置顶为常见问题
+     */
+    is_pinned?: boolean | null;
+    /**
+     * Severity
+     *
+     * 调整严重程度
+     */
+    severity?: 'BLOCKER' | 'MAJOR' | 'MINOR' | 'SUGGESTION' | null;
+    /**
+     * Category
+     *
+     * 调整分类
+     */
+    category?: 'BUG' | 'UX' | 'FEATURE' | 'PERMISSION' | 'DATA' | null;
+    /**
+     * Module Code
+     *
+     * 调整所属模块
+     */
+    module_code?: 'BASE' | 'PLM' | 'ERP' | 'MES' | 'ASM' | 'OTHER' | null;
+    /**
+     * Resolution Note
+     *
+     * 排查结论或驳回说明
+     */
+    resolution_note?: string | null;
 };
 
 /**
@@ -13792,6 +13978,350 @@ export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors = {
 export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetError = QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors[keyof QueryTaskResultApiV1DingtalkTaskResultTaskIdGetErrors];
 
 export type QueryTaskResultApiV1DingtalkTaskResultTaskIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetFeedbackSummaryApiV1FeedbacksSummaryGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/feedbacks/summary';
+};
+
+export type GetFeedbackSummaryApiV1FeedbacksSummaryGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListFeedbackAssigneesApiV1FeedbacksAssigneesGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/feedbacks/assignees';
+};
+
+export type ListFeedbackAssigneesApiV1FeedbacksAssigneesGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UploadFeedbackImageApiV1FeedbacksUploadImagePostData = {
+    body: BodyUploadFeedbackImageApiV1FeedbacksUploadImagePost;
+    path?: never;
+    query?: never;
+    url: '/api/v1/feedbacks/upload-image';
+};
+
+export type UploadFeedbackImageApiV1FeedbacksUploadImagePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadFeedbackImageApiV1FeedbacksUploadImagePostError = UploadFeedbackImageApiV1FeedbacksUploadImagePostErrors[keyof UploadFeedbackImageApiV1FeedbacksUploadImagePostErrors];
+
+export type UploadFeedbackImageApiV1FeedbacksUploadImagePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetFeedbackAttachmentApiV1FeedbacksAttachmentsFilenameGetData = {
+    body?: never;
+    path: {
+        /**
+         * Filename
+         */
+        filename: string;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/attachments/{filename}';
+};
+
+export type GetFeedbackAttachmentApiV1FeedbacksAttachmentsFilenameGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFeedbackAttachmentApiV1FeedbacksAttachmentsFilenameGetError = GetFeedbackAttachmentApiV1FeedbacksAttachmentsFilenameGetErrors[keyof GetFeedbackAttachmentApiV1FeedbacksAttachmentsFilenameGetErrors];
+
+export type GetFeedbackAttachmentApiV1FeedbacksAttachmentsFilenameGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ListFeedbacksApiV1FeedbacksGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Scope
+         *
+         * 范围: all 公开池, mine 我提报的, upvoted 我点赞的, pinned 常见问题置顶, todo 待处理
+         */
+        scope?: string;
+        /**
+         * Keyword
+         *
+         * 搜索单号/标题/描述/提报人
+         */
+        keyword?: string | null;
+        /**
+         * Module Code
+         *
+         * 按所属模块筛选
+         */
+        module_code?: string | null;
+        /**
+         * Category
+         *
+         * 按问题分类筛选
+         */
+        category?: string | null;
+        /**
+         * Severity
+         *
+         * 按严重程度筛选
+         */
+        severity?: string | null;
+        /**
+         * Status
+         *
+         * 按处理状态筛选
+         */
+        status?: string | null;
+        /**
+         * Sort By
+         *
+         * 排序: latest 最新, hot 最多点赞, updated 最近动态
+         */
+        sort_by?: string;
+        /**
+         * Page
+         */
+        page?: number;
+        /**
+         * Size
+         */
+        size?: number;
+    };
+    url: '/api/v1/feedbacks';
+};
+
+export type ListFeedbacksApiV1FeedbacksGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListFeedbacksApiV1FeedbacksGetError = ListFeedbacksApiV1FeedbacksGetErrors[keyof ListFeedbacksApiV1FeedbacksGetErrors];
+
+export type ListFeedbacksApiV1FeedbacksGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type CreateFeedbackApiV1FeedbacksPostData = {
+    body: FeedbackCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/feedbacks';
+};
+
+export type CreateFeedbackApiV1FeedbacksPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateFeedbackApiV1FeedbacksPostError = CreateFeedbackApiV1FeedbacksPostErrors[keyof CreateFeedbackApiV1FeedbacksPostErrors];
+
+export type CreateFeedbackApiV1FeedbacksPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type DeleteFeedbackApiV1FeedbacksFeedbackIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Feedback Id
+         */
+        feedback_id: number;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/{feedback_id}';
+};
+
+export type DeleteFeedbackApiV1FeedbacksFeedbackIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteFeedbackApiV1FeedbacksFeedbackIdDeleteError = DeleteFeedbackApiV1FeedbacksFeedbackIdDeleteErrors[keyof DeleteFeedbackApiV1FeedbacksFeedbackIdDeleteErrors];
+
+export type DeleteFeedbackApiV1FeedbacksFeedbackIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type GetFeedbackDetailApiV1FeedbacksFeedbackIdGetData = {
+    body?: never;
+    path: {
+        /**
+         * Feedback Id
+         */
+        feedback_id: number;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/{feedback_id}';
+};
+
+export type GetFeedbackDetailApiV1FeedbacksFeedbackIdGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFeedbackDetailApiV1FeedbacksFeedbackIdGetError = GetFeedbackDetailApiV1FeedbacksFeedbackIdGetErrors[keyof GetFeedbackDetailApiV1FeedbacksFeedbackIdGetErrors];
+
+export type GetFeedbackDetailApiV1FeedbacksFeedbackIdGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ToggleFeedbackUpvoteApiV1FeedbacksFeedbackIdUpvotePostData = {
+    body?: never;
+    path: {
+        /**
+         * Feedback Id
+         */
+        feedback_id: number;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/{feedback_id}/upvote';
+};
+
+export type ToggleFeedbackUpvoteApiV1FeedbacksFeedbackIdUpvotePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ToggleFeedbackUpvoteApiV1FeedbacksFeedbackIdUpvotePostError = ToggleFeedbackUpvoteApiV1FeedbacksFeedbackIdUpvotePostErrors[keyof ToggleFeedbackUpvoteApiV1FeedbacksFeedbackIdUpvotePostErrors];
+
+export type ToggleFeedbackUpvoteApiV1FeedbacksFeedbackIdUpvotePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type AddFeedbackCommentApiV1FeedbacksFeedbackIdCommentsPostData = {
+    body: FeedbackCommentCreate;
+    path: {
+        /**
+         * Feedback Id
+         */
+        feedback_id: number;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/{feedback_id}/comments';
+};
+
+export type AddFeedbackCommentApiV1FeedbacksFeedbackIdCommentsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddFeedbackCommentApiV1FeedbacksFeedbackIdCommentsPostError = AddFeedbackCommentApiV1FeedbacksFeedbackIdCommentsPostErrors[keyof AddFeedbackCommentApiV1FeedbacksFeedbackIdCommentsPostErrors];
+
+export type AddFeedbackCommentApiV1FeedbacksFeedbackIdCommentsPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ConfirmFeedbackApiV1FeedbacksFeedbackIdConfirmPostData = {
+    body: FeedbackConfirmRequest;
+    path: {
+        /**
+         * Feedback Id
+         */
+        feedback_id: number;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/{feedback_id}/confirm';
+};
+
+export type ConfirmFeedbackApiV1FeedbacksFeedbackIdConfirmPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ConfirmFeedbackApiV1FeedbacksFeedbackIdConfirmPostError = ConfirmFeedbackApiV1FeedbacksFeedbackIdConfirmPostErrors[keyof ConfirmFeedbackApiV1FeedbacksFeedbackIdConfirmPostErrors];
+
+export type ConfirmFeedbackApiV1FeedbacksFeedbackIdConfirmPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ManageFeedbackApiV1FeedbacksFeedbackIdManagePutData = {
+    body: FeedbackManageUpdate;
+    path: {
+        /**
+         * Feedback Id
+         */
+        feedback_id: number;
+    };
+    query?: never;
+    url: '/api/v1/feedbacks/{feedback_id}/manage';
+};
+
+export type ManageFeedbackApiV1FeedbacksFeedbackIdManagePutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ManageFeedbackApiV1FeedbacksFeedbackIdManagePutError = ManageFeedbackApiV1FeedbacksFeedbackIdManagePutErrors[keyof ManageFeedbackApiV1FeedbacksFeedbackIdManagePutErrors];
+
+export type ManageFeedbackApiV1FeedbacksFeedbackIdManagePutResponses = {
     /**
      * Successful Response
      */

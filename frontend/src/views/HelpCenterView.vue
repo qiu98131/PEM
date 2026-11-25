@@ -99,7 +99,19 @@
                 v-if="searchHits.length === 0"
                 class="search-empty"
               >
-                未找到包含「{{ searchQuery }}」的内容，请尝试更换关键词（如：重置密码、权限分配、审批工作台、非标作业号、SolidWorks、ECN）。
+                <div>
+                  未找到包含「{{ searchQuery }}」的内容，请尝试更换关键词（如：重置密码、权限分配、审批工作台、非标作业号、SolidWorks、ECN）。
+                </div>
+                <div style="margin-top: 10px;">
+                  <el-button
+                    type="warning"
+                    size="small"
+                    plain
+                    @click="openFeedbackWithQuery"
+                  >
+                    没找到答案？一键提报系统问题
+                  </el-button>
+                </div>
               </div>
               <div
                 v-else
@@ -249,6 +261,15 @@
                 >
                   <el-icon><Printer /></el-icon>
                   <span>打印本页</span>
+                </el-button>
+                <el-button
+                  type="warning"
+                  plain
+                  size="small"
+                  @click="openFeedbackDialog"
+                >
+                  <el-icon><ChatDotSquare /></el-icon>
+                  <span>反馈系统问题</span>
                 </el-button>
               </div>
             </div>
@@ -553,6 +574,19 @@ const applyHotKeyword = (kw: string) => {
 
 const goToTargetRoute = (targetPath: string) => {
   router.push(targetPath)
+}
+
+const openFeedbackWithQuery = () => {
+  searchPanelOpen.value = false
+  window.dispatchEvent(
+    new CustomEvent('open-feedback-dialog', {
+      detail: { defaultTitle: searchQuery.value.trim() }
+    })
+  )
+}
+
+const openFeedbackDialog = () => {
+  window.dispatchEvent(new CustomEvent('open-feedback-dialog'))
 }
 
 const handleMarkdownClick = (event: MouseEvent) => {

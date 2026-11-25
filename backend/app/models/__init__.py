@@ -40,6 +40,7 @@ from app.models.ecn import (
     RedlineAction,
     UrgencyLevel,
 )
+from app.models.feedback import SystemFeedback, SystemFeedbackComment, SystemFeedbackUpvote
 from app.models.form_design import FormDataRecord, FormDesign
 from app.models.log import LoginLog, OperationLog
 from app.models.material import ItemRevision, Material, MaterialCategory
@@ -225,6 +226,9 @@ __all__ = [
     "AsmTicket",
     "AsmTicketLog",
     "AsmDeviceTelemetryEvent",
+    "SystemFeedback",
+    "SystemFeedbackComment",
+    "SystemFeedbackUpvote",
 ]
 
 

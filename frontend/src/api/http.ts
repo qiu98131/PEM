@@ -1,5 +1,49 @@
 import axios, { type AxiosInstance, type AxiosRequestConfig } from 'axios'
 
+export interface RecentApiError {
+  time: string
+  method: string
+  url: string
+  status?: number
+  code?: number
+  msg: string
+}
+
+const MAX_RECENT_API_ERRORS = 5
+const recentApiErrors: RecentApiError[] = []
+
+function formatLocalTimestamp(date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+function recordApiError(entry: Omit<RecentApiError, 'time'>) {
+  if (!entry.url || entry.url.includes('/feedbacks')) {
+    return
+  }
+  recentApiErrors.unshift({
+    ...entry,
+    time: formatLocalTimestamp(),
+    msg: String(entry.msg || '请求异常').slice(0, 240),
+  })
+  if (recentApiErrors.length > MAX_RECENT_API_ERRORS) {
+    recentApiErrors.length = MAX_RECENT_API_ERRORS
+  }
+}
+
+export function getRecentApiErrors(): RecentApiError[] {
+  return recentApiErrors.map((item) => ({ ...item }))
+}
+
+function resolveRequestUrl(config?: { url?: string; baseURL?: string }): string {
+  const url = config?.url || ''
+  const base = config?.baseURL || ''
+  if (!url.startsWith('http') && base && !url.startsWith(base)) {
+    return `${base.replace(/\/$/, '')}/${url.replace(/^\//, '')}`
+  }
+  return url
+}
+
 function clearAuthAndRedirectToLogin() {
   localStorage.removeItem('token')
   localStorage.removeItem('user')
@@ -24,6 +68,13 @@ function attachUnauthorizedHandler(instance: AxiosInstance) {
   instance.interceptors.response.use(
     (res) => res,
     (err) => {
+      recordApiError({
+        method: (err.config?.method || 'GET').toUpperCase(),
+        url: resolveRequestUrl(err.config),
+        status: err.response?.status,
+        code: err.response?.data?.code,
+        msg: err.response?.data?.detail || err.response?.data?.msg || err.message || '网络请求异常',
+      })
       console.error('API Request Error:', err.response?.data || err.message)
       if (err.response && (err.response.status === 401 || err.response.data?.code === 401)) {
         clearAuthAndRedirectToLogin()
@@ -63,6 +114,13 @@ export function createLegacyApiClient(): UnwrappedApiClient {
         if (payload.code === 0) {
           return payload.data !== undefined ? payload.data : payload
         }
+        recordApiError({
+          method: (res.config?.method || 'GET').toUpperCase(),
+          url: resolveRequestUrl(res.config),
+          status: res.status,
+          code: payload.code,
+          msg: payload.msg || '业务请求异常',
+        })
         const err = new Error(payload.msg || '业务请求异常') as Error & {
           response: { data: { detail: string; code: number } }
         }
@@ -72,6 +130,13 @@ export function createLegacyApiClient(): UnwrappedApiClient {
       return payload
     },
     (err) => {
+      recordApiError({
+        method: (err.config?.method || 'GET').toUpperCase(),
+        url: resolveRequestUrl(err.config),
+        status: err.response?.status,
+        code: err.response?.data?.code,
+        msg: err.response?.data?.detail || err.response?.data?.msg || err.message || '网络请求异常',
+      })
       console.error('API Request Error:', err.response?.data || err.message)
       if (err.response && (err.response.status === 401 || err.response.data?.code === 401)) {
         clearAuthAndRedirectToLogin()
@@ -92,6 +157,13 @@ export function createOpenApiAxios(): AxiosInstance {
   instance.interceptors.response.use((res) => {
     const payload = res.data
     if (payload && typeof payload === 'object' && 'code' in payload && payload.code !== 0) {
+      recordApiError({
+        method: (res.config?.method || 'GET').toUpperCase(),
+        url: resolveRequestUrl(res.config),
+        status: res.status,
+        code: payload.code,
+        msg: payload.msg || '业务请求异常',
+      })
       const err = new Error(payload.msg || '业务请求异常') as Error & {
         response: { data: { detail: string; code: number } }
       }

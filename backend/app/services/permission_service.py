@@ -315,6 +315,10 @@ class PermissionService:
             ("asm:remote:view", "查看设备远程态势与报警", "BUTTON", None, None, "asm:remote:menu"),
             ("asm:remote:diagnose", "指令安全校验与离线包导入", "BUTTON", None, None, "asm:remote:menu"),
             ("asm:remote:secret_manage", "签发/吊销设备接入密钥", "BUTTON", None, None, "asm:remote:menu"),
+            ("system:feedback:menu", "问题反馈与建议", "MENU", "/feedbacks", "FeedbackView", "system:dir"),
+            ("system:feedback:view", "查看公开问题反馈池", "BUTTON", None, None, "system:feedback:menu"),
+            ("system:feedback:submit", "提报反馈与点赞评论", "BUTTON", None, None, "system:feedback:menu"),
+            ("system:feedback:handle", "处置/指派/置顶/删除反馈", "BUTTON", None, None, "system:feedback:menu"),
         ]
         admin_roles = db.query(Role).filter((Role.code == "ADMIN") | (Role.code == "SuperADMIN")).all()
         eng_role = db.query(Role).filter(Role.code == "ENGINEER").first()
@@ -346,6 +350,7 @@ class PermissionService:
             "asm:install:menu": ("Checked", 67),
             "asm:ticket:menu": ("Headset", 68),
             "asm:remote:menu": ("Monitor", 69),
+            "system:feedback:menu": ("ChatDotSquare", 32),
         }
 
         for code, name, ptype, path, comp, parent_code in new_perms:
@@ -423,6 +428,26 @@ class PermissionService:
                         db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
                     if qc_role and code in ("asm:install:menu", "asm:install:view", "asm:ticket:menu", "asm:ticket:view"):
                         db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
+                if code in ("system:feedback:menu", "system:feedback:view", "system:feedback:submit"):
+                    for r in (eng_role, qc_role, sales_role, op_role, pdm_admin_role, pdm_reader_role, after_sales_role):
+                        if r:
+                            db.add(RolePermission(role_id=r.id, permission_id=p.id))
+
+        # 确保全体内置角色具备系统问题反馈提报与公开池查阅权限
+        for staff_role in (eng_role, qc_role, sales_role, op_role, pdm_admin_role, pdm_reader_role, after_sales_role):
+            if not staff_role:
+                continue
+            existing_pids = {
+                r[0]
+                for r in db.query(RolePermission.permission_id)
+                .filter(RolePermission.role_id == staff_role.id)
+                .all()
+            }
+            for fb_code in ("system:feedback:menu", "system:feedback:view", "system:feedback:submit"):
+                p_obj = code_perm_map.get(fb_code)
+                if p_obj and p_obj.id not in existing_pids:
+                    db.add(RolePermission(role_id=staff_role.id, permission_id=p_obj.id))
+                    added = True
 
         # 确保 AFTER_SALES 角色已绑定基础看图/看BOM/派车权限
         if after_sales_role:
@@ -604,6 +629,15 @@ class PermissionService:
         db.flush()
         b_setting_manage = Permission(parent_id=m_setting.id, name="保存钉钉参数与测试连通性", code="system:dingtalk:manage", type="BUTTON", sort_order=1)
         db.add(b_setting_manage)
+
+        # 2.12 问题反馈与建议 (公开反馈池与全员提报入口)
+        m_feedback = Permission(parent_id=dir_system.id, name="问题反馈与建议", code="system:feedback:menu", type="MENU", path="/feedbacks", component="FeedbackView", icon="ChatDotSquare", sort_order=32)
+        db.add(m_feedback)
+        db.flush()
+        b_fb_view = Permission(parent_id=m_feedback.id, name="查看公开问题反馈池", code="system:feedback:view", type="BUTTON", sort_order=1)
+        b_fb_submit = Permission(parent_id=m_feedback.id, name="提报反馈与点赞评论", code="system:feedback:submit", type="BUTTON", sort_order=2)
+        b_fb_handle = Permission(parent_id=m_feedback.id, name="处置/指派/置顶/删除反馈", code="system:feedback:handle", type="BUTTON", sort_order=3)
+        db.add_all([b_fb_view, b_fb_submit, b_fb_handle])
 
         # 3. PLM 研发工程 (DIR)
         dir_plm = Permission(name="PLM 研发工程", code="plm:dir", type="DIR", icon="Box", sort_order=40)
@@ -1045,6 +1079,7 @@ class PermissionService:
                         "asm:dashboard:menu", "asm:dashboard:view",
                         "asm:ticket:menu", "asm:ticket:view",
                         "asm:remote:menu", "asm:remote:view", "asm:remote:diagnose",
+                        "system:feedback:menu", "system:feedback:view", "system:feedback:submit",
                     )
                 ):
                     db.add(RolePermission(role_id=eng_role.id, permission_id=p.id))
@@ -1086,7 +1121,10 @@ class PermissionService:
                     "erp:stock:view",
                     "erp:vehicle:menu",
                     "erp:vehicle:view",
-                    "erp:vehicle:apply"
+                    "erp:vehicle:apply",
+                    "system:feedback:menu",
+                    "system:feedback:view",
+                    "system:feedback:submit",
                 ):
                     db.add(RolePermission(role_id=op_role.id, permission_id=p.id))
 
@@ -1117,6 +1155,7 @@ class PermissionService:
                         "erp:subcontract:view", "erp:subcontract:inspect",
                         "asm:install:menu", "asm:install:view",
                         "asm:ticket:menu", "asm:ticket:view",
+                        "system:feedback:menu", "system:feedback:view", "system:feedback:submit",
                     )
                 ):
                     db.add(RolePermission(role_id=qc_role.id, permission_id=p.id))
@@ -1137,6 +1176,7 @@ class PermissionService:
                         "asm:dashboard:menu", "asm:dashboard:view",
                         "asm:install:menu", "asm:install:view",
                         "asm:ticket:menu", "asm:ticket:view", "asm:ticket:create",
+                        "system:feedback:menu", "system:feedback:view", "system:feedback:submit",
                     )
                 ):
                     db.add(RolePermission(role_id=sales_role.id, permission_id=p.id))
@@ -1151,6 +1191,7 @@ class PermissionService:
                     "plm:doc:distribute", "plm:doc:borrow",
                     "plm:doc:approve", "plm:doc:revise", "plm:doc:release",
                     "plm:item:menu", "plm:item:view",
+                    "system:feedback:menu", "system:feedback:view", "system:feedback:submit",
                 ):
                     db.add(RolePermission(role_id=pdm_admin_role.id, permission_id=p.id))
 
@@ -1161,6 +1202,7 @@ class PermissionService:
                 if p.code in (
                     "dashboard:view",
                     "plm:doc:menu", "plm:doc:view", "plm:doc:borrow",
+                    "system:feedback:menu", "system:feedback:view", "system:feedback:submit",
                 ):
                     db.add(RolePermission(role_id=pdm_reader_role.id, permission_id=p.id))
 
@@ -1174,6 +1216,7 @@ class PermissionService:
                         "plm:equip:menu", "plm:bom:view", "plm:item:view", "plm:doc:view",
                         "mes:pressure:view",
                         "erp:vehicle:menu", "erp:vehicle:view", "erp:vehicle:apply",
+                        "system:feedback:menu", "system:feedback:view", "system:feedback:submit",
                     )
                 ):
                     db.add(RolePermission(role_id=after_sales_role.id, permission_id=p.id))

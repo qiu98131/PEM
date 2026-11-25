@@ -184,6 +184,32 @@
               </el-icon>
             </el-button>
 
+            <!-- 问题反馈与公开反馈池快捷入口 -->
+            <el-button
+              v-if="!isMobile"
+              type="warning"
+              plain
+              round
+              size="small"
+              class="help-entry-btn"
+              title="提报系统使用问题或查看公开反馈池"
+              @click="openFeedbackDialog()"
+            >
+              <el-icon><ChatDotSquare /></el-icon>
+              <span>问题反馈</span>
+            </el-button>
+            <el-button
+              v-else
+              circle
+              class="msg-bell-btn"
+              title="问题反馈"
+              @click="openFeedbackDialog()"
+            >
+              <el-icon :size="16">
+                <ChatDotSquare />
+              </el-icon>
+            </el-button>
+
             <!-- 消息通知中心快捷入口与未读红点 -->
             <el-badge
               :value="unreadMsgCount"
@@ -260,6 +286,9 @@
                   </el-dropdown-item>
                   <el-dropdown-item command="help">
                     <el-icon><QuestionFilled /></el-icon>帮助与操作手册
+                  </el-dropdown-item>
+                  <el-dropdown-item command="feedback">
+                    <el-icon><ChatDotSquare /></el-icon>问题反馈与建议
                   </el-dropdown-item>
                   <el-dropdown-item
                     command="logout"
@@ -430,11 +459,17 @@
         <span class="tabbar-label">{{ tab.label }}</span>
       </div>
     </nav>
+
+    <!-- 7. 全局系统问题反馈快捷弹窗 (随处Ctrl+V截图并附带报错上下文) -->
+    <FeedbackDialog
+      v-model="feedbackDialogVisible"
+      :default-title="feedbackDefaultTitle"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import api from '@/api'
 import { useAuthStore } from '@/stores/auth'
@@ -442,6 +477,7 @@ import { useMobile } from '@/composables/useMobile'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { ROUTE_TO_HELP_DOC_MAP } from '@/content/help/registry'
+import FeedbackDialog from '@/components/FeedbackDialog.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -496,6 +532,7 @@ const defaultMenuTree = [
       { id: 'flow-tasks', name: '流程审批工作台', type: 'MENU', path: '/workflow/tasks', icon: 'List' },
       { id: 'log', name: '系统操作日志', type: 'MENU', path: '/logs', icon: 'DocumentCopy' },
       { id: 'msg', name: '消息通知中心', type: 'MENU', path: '/messages', icon: 'Bell' },
+      { id: 'fb', name: '问题反馈与建议', type: 'MENU', path: '/feedbacks', icon: 'ChatDotSquare' },
       { id: 'dc', name: '数据中心', type: 'MENU', path: '/datacenter', icon: 'Coin' },
       { id: 'set', name: '平台与钉钉设置', type: 'MENU', path: '/settings', icon: 'Setting' }
     ]
@@ -617,12 +654,30 @@ const displayMenus = computed(() => {
   return defaultMenuTree
 })
 
+const feedbackDialogVisible = ref(false)
+const feedbackDefaultTitle = ref('')
+
+const openFeedbackDialog = (defaultTitle = '') => {
+  feedbackDefaultTitle.value = defaultTitle
+  feedbackDialogVisible.value = true
+}
+
+const handleOpenFeedbackEvent = (event: Event) => {
+  const detail = (event as CustomEvent<{ defaultTitle?: string }>).detail
+  openFeedbackDialog(detail?.defaultTitle || '')
+}
+
 onMounted(async () => {
+  window.addEventListener('open-feedback-dialog', handleOpenFeedbackEvent)
   const uid = authStore.user?.id || JSON.parse(localStorage.getItem('user') || '{}')?.id
   if (uid) {
     await authStore.fetchUserPermissions(uid)
   }
   fetchUnreadCount()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('open-feedback-dialog', handleOpenFeedbackEvent)
 })
 
 const isCollapse = ref(false)
@@ -655,6 +710,7 @@ const currentRouteTitle = computed(() => {
     '/codegen': '代码生成器',
     '/logs': '系统操作日志',
     '/messages': '消息通知中心',
+    '/feedbacks': '问题反馈与建议',
     '/datacenter': '数据中心 (PostgreSQL)',
     '/materials': '主物料与图号字典',
     '/bom-designer': '多级 BOM 树设计器',
@@ -727,6 +783,8 @@ const handleUserCommand = (command: string) => {
     router.push('/settings')
   } else if (command === 'help') {
     openHelpCenter()
+  } else if (command === 'feedback') {
+    router.push('/feedbacks')
   } else if (command === 'logout') {
     ElMessageBox.confirm('确定要退出当前账号并返回登录页吗？', '安全提示', {
       confirmButtonText: '确定退出',

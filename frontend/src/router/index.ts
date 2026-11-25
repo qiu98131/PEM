@@ -149,6 +149,15 @@ const routes: RouteRecordRaw[] = [
         }
       },
       {
+        path: 'feedbacks',
+        name: 'Feedbacks',
+        component: () => import('@/views/base/FeedbackView.vue'),
+        meta: {
+          title: '问题反馈与建议',
+          permissions: ['system:feedback:menu', 'system:feedback:view']
+        }
+      },
+      {
         path: 'datacenter',
         alias: ['/data-center', 'data-center'],
         name: 'DataCenter',

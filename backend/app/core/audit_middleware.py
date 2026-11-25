@@ -30,6 +30,7 @@ MODULE_MAP = {
     "/pressure-tests": ("MES车间", "PLC打压质检"),
     "/mobile-report": ("MES车间", "移动扫码报工"),
     "/dingtalk": ("基础平台", "钉钉通讯录集成"),
+    "/feedbacks": ("基础平台", "系统问题反馈"),
     "/asm/": ("售后服务", "售后与远程运维"),
 }
 

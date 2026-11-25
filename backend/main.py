@@ -8,6 +8,7 @@ from app.api.v1 import (
     data_center,
     dictionaries,
     dingtalk,
+    feedbacks,
     forms,
     logs,
     messages,
@@ -59,6 +60,7 @@ app.include_router(logs.router, prefix=settings.API_V1_STR)
 app.include_router(messages.router, prefix=settings.API_V1_STR)
 app.include_router(data_center.router, prefix=settings.API_V1_STR)
 app.include_router(dingtalk.router, prefix=settings.API_V1_STR)
+app.include_router(feedbacks.router, prefix=settings.API_V1_STR)
 
 # 注册业务子系统聚合路由 (PLM / ERP / MES / ASM 渐进式分包)
 app.include_router(plm_router, prefix=settings.API_V1_STR)

@@ -13,10 +13,14 @@ from main import app
 @pytest.fixture(autouse=True)
 def cleanup_test_uploaded_files():
     """
-    自动清理测试期间上传到 uploads/documents 与 uploads/asm/offline_packages 的临时模拟文件，
+    自动清理测试期间上传到 uploads/documents、uploads/asm/offline_packages 与 uploads/base/feedback 的临时模拟文件，
     防止 pytest 执行后在物理目录残留微型假文件。
     """
-    watch_dirs = ["uploads/documents", os.path.join("uploads", "asm", "offline_packages")]
+    watch_dirs = [
+        "uploads/documents",
+        os.path.join("uploads", "asm", "offline_packages"),
+        os.path.join("uploads", "base", "feedback"),
+    ]
     before_map = {}
     for d in watch_dirs:
         os.makedirs(d, exist_ok=True)

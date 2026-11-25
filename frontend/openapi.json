@@ -6726,6 +6726,656 @@
         }
       }
     },
+    "/api/v1/feedbacks/summary": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "获取系统问题反馈池汇总统计",
+        "operationId": "get_feedback_summary_api_v1_feedbacks_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/feedbacks/assignees": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "获取可指派的处理人候选列表",
+        "operationId": "list_feedback_assignees_api_v1_feedbacks_assignees_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/feedbacks/upload-image": {
+      "post": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "上传问题反馈截图 (支持 Ctrl+V 粘贴)",
+        "operationId": "upload_feedback_image_api_v1_feedbacks_upload_image_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_feedback_image_api_v1_feedbacks_upload_image_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/feedbacks/attachments/{filename}": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "鉴权预览或下载反馈截图",
+        "operationId": "get_feedback_attachment_api_v1_feedbacks_attachments__filename__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "filename",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Filename"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "分页获取公开问题反馈池列表",
+        "operationId": "list_feedbacks_api_v1_feedbacks_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "范围: all 公开池, mine 我提报的, upvoted 我点赞的, pinned 常见问题置顶, todo 待处理",
+              "default": "all",
+              "title": "Scope"
+            },
+            "description": "范围: all 公开池, mine 我提报的, upvoted 我点赞的, pinned 常见问题置顶, todo 待处理"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "搜索单号/标题/描述/提报人",
+              "title": "Keyword"
+            },
+            "description": "搜索单号/标题/描述/提报人"
+          },
+          {
+            "name": "module_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按所属模块筛选",
+              "title": "Module Code"
+            },
+            "description": "按所属模块筛选"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按问题分类筛选",
+              "title": "Category"
+            },
+            "description": "按问题分类筛选"
+          },
+          {
+            "name": "severity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按严重程度筛选",
+              "title": "Severity"
+            },
+            "description": "按严重程度筛选"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按处理状态筛选",
+              "title": "Status"
+            },
+            "description": "按处理状态筛选"
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "排序: latest 最新, hot 最多点赞, updated 最近动态",
+              "default": "latest",
+              "title": "Sort By"
+            },
+            "description": "排序: latest 最新, hot 最多点赞, updated 最近动态"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "提报新的系统使用问题或建议",
+        "operationId": "create_feedback_api_v1_feedbacks_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks/{feedback_id}": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "获取系统问题反馈详情与讨论流",
+        "operationId": "get_feedback_detail_api_v1_feedbacks__feedback_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "管理员软删除问题反馈",
+        "operationId": "delete_feedback_api_v1_feedbacks__feedback_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks/{feedback_id}/upvote": {
+      "post": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "点赞或取消点赞 (+1 我也遇到)",
+        "operationId": "toggle_feedback_upvote_api_v1_feedbacks__feedback_id__upvote_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks/{feedback_id}/comments": {
+      "post": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "发表问题补充说明或回复评论",
+        "operationId": "add_feedback_comment_api_v1_feedbacks__feedback_id__comments_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCommentCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks/{feedback_id}/confirm": {
+      "post": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "提报人确认关闭或打回重开",
+        "operationId": "confirm_feedback_api_v1_feedbacks__feedback_id__confirm_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackConfirmRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks/{feedback_id}/manage": {
+      "put": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "管理员处置、指派、置顶与变更状态",
+        "operationId": "manage_feedback_api_v1_feedbacks__feedback_id__manage_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "feedback_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Feedback Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackManageUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/materials/part-families": {
       "get": {
         "tags": [
@@ -30757,6 +31407,20 @@
         ],
         "title": "Body_upload_document_file_api_v1_documents_upload_post"
       },
+      "Body_upload_feedback_image_api_v1_feedbacks_upload_image_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_feedback_image_api_v1_feedbacks_upload_image_post"
+      },
       "Body_upload_order_attachment_api_v1_erp_orders_upload_attachment_post": {
         "properties": {
           "file": {
@@ -36231,6 +36895,341 @@
           "action"
         ],
         "title": "FastReviewRequest"
+      },
+      "FeedbackAttachmentItem": {
+        "properties": {
+          "filename": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Filename"
+          },
+          "original_name": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Original Name"
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Size"
+          },
+          "mime_type": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Mime Type"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url"
+          },
+          "uploaded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "filename",
+          "original_name",
+          "size",
+          "mime_type",
+          "url"
+        ],
+        "title": "FeedbackAttachmentItem"
+      },
+      "FeedbackCommentCreate": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Content",
+            "description": "评论或补充说明内容"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAttachmentItem"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Attachments",
+            "description": "评论截图列表"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "FeedbackCommentCreate"
+      },
+      "FeedbackConfirmRequest": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "CLOSE",
+              "REOPEN"
+            ],
+            "title": "Action",
+            "description": "确认动作: CLOSE 关闭, REOPEN 重新打开"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment",
+            "description": "确认附言或打回原因"
+          }
+        },
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "title": "FeedbackConfirmRequest"
+      },
+      "FeedbackCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 2,
+            "title": "Title",
+            "description": "问题或建议标题"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 2,
+            "title": "Description",
+            "description": "详细现象、复现步骤或建议说明"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "BUG",
+              "UX",
+              "FEATURE",
+              "PERMISSION",
+              "DATA"
+            ],
+            "title": "Category",
+            "description": "问题分类",
+            "default": "BUG"
+          },
+          "module_code": {
+            "type": "string",
+            "enum": [
+              "BASE",
+              "PLM",
+              "ERP",
+              "MES",
+              "ASM",
+              "OTHER"
+            ],
+            "title": "Module Code",
+            "description": "所属模块",
+            "default": "BASE"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "BLOCKER",
+              "MAJOR",
+              "MINOR",
+              "SUGGESTION"
+            ],
+            "title": "Severity",
+            "description": "严重程度",
+            "default": "MAJOR"
+          },
+          "page_path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Path",
+            "description": "提报时所在页面路由"
+          },
+          "page_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Title",
+            "description": "提报时所在页面标题"
+          },
+          "context_json": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Json",
+            "description": "自动采集的运行环境与最近报错日志"
+          },
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackAttachmentItem"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Attachments",
+            "description": "截图附件列表"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description"
+        ],
+        "title": "FeedbackCreate"
+      },
+      "FeedbackManageUpdate": {
+        "properties": {
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "OPEN",
+                  "IN_PROGRESS",
+                  "RESOLVED",
+                  "CLOSED",
+                  "REJECTED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status",
+            "description": "目标状态"
+          },
+          "assignee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Id",
+            "description": "指派处理人用户ID"
+          },
+          "is_pinned": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Pinned",
+            "description": "是否置顶为常见问题"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BLOCKER",
+                  "MAJOR",
+                  "MINOR",
+                  "SUGGESTION"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity",
+            "description": "调整严重程度"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BUG",
+                  "UX",
+                  "FEATURE",
+                  "PERMISSION",
+                  "DATA"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category",
+            "description": "调整分类"
+          },
+          "module_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BASE",
+                  "PLM",
+                  "ERP",
+                  "MES",
+                  "ASM",
+                  "OTHER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Code",
+            "description": "调整所属模块"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 3000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note",
+            "description": "排查结论或驳回说明"
+          }
+        },
+        "type": "object",
+        "title": "FeedbackManageUpdate"
       },
       "FormDataSubmitRequest": {
         "properties": {
