@@ -12,6 +12,15 @@
       </div>
       <div class="fb-header-actions">
         <el-button
+          v-if="isDeptStatsVisible"
+          type="warning"
+          plain
+          icon="DataAnalysis"
+          @click="openDeptStatsDrawer"
+        >
+          分部门统计
+        </el-button>
+        <el-button
           icon="Refresh"
           @click="refreshAll"
         >
@@ -229,6 +238,15 @@
         <el-button @click="resetFilters">
           重置
         </el-button>
+        <el-tag
+          v-if="filters.reporter_dept"
+          closable
+          type="primary"
+          effect="light"
+          @close="clearDeptFilter"
+        >
+          部门：{{ filters.reporter_dept }}
+        </el-tag>
       </div>
 
       <!-- 公开反馈池工单卡片列表 -->
@@ -798,14 +816,260 @@
         </template>
       </div>
     </el-drawer>
+
+    <!-- 仅管理员可见：分部门问题反馈统计抽屉（默认不向普通员工展示） -->
+    <el-drawer
+      v-if="isDeptStatsVisible"
+      v-model="deptStatsVisible"
+      title="分部门问题反馈统计（仅管理员可见）"
+      :size="isMobile ? '98%' : '920px'"
+      destroy-on-close
+      @closed="handleDeptDrawerClosed"
+    >
+      <div
+        v-loading="deptStatsLoading"
+        class="dept-stats-body"
+      >
+        <div class="dept-filter-bar">
+          <el-select
+            v-model="deptQuery.year"
+            placeholder="统计年度"
+            clearable
+            style="width: 130px"
+            @change="handleDeptYearChange"
+          >
+            <el-option
+              v-for="yr in deptStats.available_years"
+              :key="yr"
+              :label="`${yr} 年度`"
+              :value="yr"
+            />
+          </el-select>
+          <el-date-picker
+            v-model="deptDateRange"
+            type="daterange"
+            range-separator="至"
+            start-placeholder="开始日期"
+            end-placeholder="结束日期"
+            value-format="YYYY-MM-DD"
+            style="width: 240px"
+            clearable
+            @change="handleDeptDateRangeChange"
+          />
+          <el-select
+            v-model="deptQuery.module_code"
+            placeholder="所属模块"
+            clearable
+            style="width: 145px"
+            @change="fetchDeptStats"
+          >
+            <el-option
+              v-for="m in FEEDBACK_MODULE_OPTIONS"
+              :key="m.value"
+              :label="m.label"
+              :value="m.value"
+            />
+          </el-select>
+          <el-button
+            type="primary"
+            @click="fetchDeptStats"
+          >
+            统计
+          </el-button>
+          <div style="flex: 1" />
+          <el-button
+            type="success"
+            plain
+            :loading="deptExporting"
+            @click="handleExportDeptStatsCsv"
+          >
+            导出统计 CSV
+          </el-button>
+        </div>
+
+        <div class="dept-kpi-grid">
+          <div class="dept-kpi-box">
+            <div class="dept-kpi-val">
+              {{ deptStats.total_departments }}
+            </div>
+            <div class="dept-kpi-lbl">
+              涉及部门数
+            </div>
+          </div>
+          <div class="dept-kpi-box">
+            <div class="dept-kpi-val">
+              {{ deptStats.total_feedbacks }}
+            </div>
+            <div class="dept-kpi-lbl">
+              周期总提报数
+            </div>
+          </div>
+          <div class="dept-kpi-box is-primary">
+            <div class="dept-kpi-val">
+              {{ deptStats.valid_feedbacks }}
+            </div>
+            <div class="dept-kpi-lbl">
+              有效反馈数（剔除不采纳）
+            </div>
+          </div>
+          <div class="dept-kpi-box">
+            <div class="dept-kpi-val">
+              {{ deptStats.active_reporters_total }}
+            </div>
+            <div class="dept-kpi-lbl">
+              参与提报员工数
+            </div>
+          </div>
+          <div class="dept-kpi-box is-success">
+            <div class="dept-kpi-val">
+              {{ deptStats.total_upvotes }}
+            </div>
+            <div class="dept-kpi-lbl">
+              获同事 +1 总赞数
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-if="deptStats.items.length > 0"
+          class="dept-chart-card"
+        >
+          <div class="section-title">
+            各部门问题反馈对比（按有效反馈数排序）
+          </div>
+          <div
+            ref="deptChartRef"
+            class="dept-chart-box"
+          />
+        </div>
+
+        <el-table
+          :data="deptStats.items"
+          border
+          stripe
+          size="small"
+          empty-text="当前统计周期内暂无反馈数据"
+        >
+          <el-table-column
+            prop="rank"
+            label="排名"
+            width="62"
+            align="center"
+          />
+          <el-table-column
+            label="所属部门"
+            min-width="150"
+          >
+            <template #default="{ row }">
+              <div class="dept-name-cell">
+                <b>{{ row.dept_name }}</b>
+                <span
+                  v-if="row.parent_dept_name"
+                  class="dept-parent-sub"
+                >
+                  {{ row.parent_dept_name }}
+                </span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="valid_count"
+            label="有效反馈数"
+            width="95"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-tag
+                size="small"
+                type="primary"
+                effect="dark"
+              >
+                {{ row.valid_count }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="total_count"
+            label="总提报"
+            width="72"
+            align="center"
+          />
+          <el-table-column
+            label="有效占比"
+            width="82"
+            align="center"
+          >
+            <template #default="{ row }">
+              {{ row.share_pct }}%
+            </template>
+          </el-table-column>
+          <el-table-column
+            label="Bug / 阻断"
+            width="95"
+            align="center"
+          >
+            <template #default="{ row }">
+              {{ row.bug_count }} / <span style="color: #f56c6c;">{{ row.blocker_count }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column
+            prop="suggestion_count"
+            label="建议/体验"
+            width="86"
+            align="center"
+          />
+          <el-table-column
+            prop="resolved_or_closed_count"
+            label="已闭环"
+            width="72"
+            align="center"
+          />
+          <el-table-column
+            prop="total_upvotes"
+            label="获 +1 赞"
+            width="78"
+            align="center"
+          />
+          <el-table-column
+            prop="active_reporters_count"
+            label="参与人数"
+            width="80"
+            align="center"
+          />
+          <el-table-column
+            prop="last_submitted_at"
+            label="最近提报"
+            width="150"
+          />
+          <el-table-column
+            label="操作"
+            width="92"
+            fixed="right"
+            align="center"
+          >
+            <template #default="{ row }">
+              <el-button
+                link
+                type="primary"
+                size="small"
+                @click="filterListByDept(row.dept_name)"
+              >
+                查看明细
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, type UploadRequestOptions } from 'element-plus'
 import { CaretTop, Close, Picture } from '@element-plus/icons-vue'
+import * as echarts from 'echarts'
 import type { FeedbackAttachmentItem } from '@/api/openapi-client'
 import { hasPermission } from '@/directives/permission'
 import { useMobile } from '@/composables/useMobile'
@@ -827,6 +1091,7 @@ import {
   type FeedbackAssignee,
   type FeedbackCategory,
   type FeedbackCommentItem,
+  type FeedbackDeptStatsResult,
   type FeedbackDetail,
   type FeedbackItem,
   type FeedbackModuleCode,
@@ -839,6 +1104,7 @@ const route = useRoute()
 const { isMobile } = useMobile()
 
 const canManage = computed(() => hasPermission('system:feedback:handle'))
+const isDeptStatsVisible = computed(() => Boolean(summary.value.can_view_dept_stats))
 
 const loading = ref(false)
 const scope = ref('all')
@@ -854,12 +1120,14 @@ const filters = reactive<{
   category?: string
   severity?: string
   status?: string
+  reporter_dept?: string
 }>({
   keyword: '',
   module_code: undefined,
   category: undefined,
   severity: undefined,
   status: undefined,
+  reporter_dept: undefined,
 })
 
 const summary = ref<FeedbackSummary>({
@@ -872,7 +1140,31 @@ const summary = ref<FeedbackSummary>({
   my_submitted_count: 0,
   pinned_count: 0,
   by_module: {},
+  can_view_dept_stats: false,
 })
+
+const deptStatsVisible = ref(false)
+const deptStatsLoading = ref(false)
+const deptExporting = ref(false)
+const deptDateRange = ref<[string, string] | null>(null)
+const deptQuery = reactive<{
+  year?: number
+  module_code?: string
+}>({
+  year: new Date().getFullYear(),
+  module_code: undefined,
+})
+const deptStats = ref<FeedbackDeptStatsResult>({
+  total_departments: 0,
+  total_feedbacks: 0,
+  valid_feedbacks: 0,
+  active_reporters_total: 0,
+  total_upvotes: 0,
+  available_years: [new Date().getFullYear()],
+  items: [],
+})
+const deptChartRef = ref<HTMLElement | null>(null)
+let deptChart: echarts.ECharts | null = null
 
 const drawerVisible = ref(false)
 const detailLoading = ref(false)
@@ -944,6 +1236,7 @@ const fetchList = async () => {
       category: filters.category || undefined,
       severity: filters.severity || undefined,
       status: filters.status || undefined,
+      reporter_dept: filters.reporter_dept || undefined,
       sort_by: sortBy.value,
       page: page.value,
       size: size.value,
@@ -977,7 +1270,14 @@ const resetFilters = () => {
   filters.category = undefined
   filters.severity = undefined
   filters.status = undefined
+  filters.reporter_dept = undefined
   sortBy.value = 'latest'
+  page.value = 1
+  fetchList()
+}
+
+const clearDeptFilter = () => {
+  filters.reporter_dept = undefined
   page.value = 1
   fetchList()
 }
@@ -1231,6 +1531,121 @@ watch(
   { immediate: true }
 )
 
+const buildDeptStatsParams = () => ({
+  year: deptQuery.year || undefined,
+  start_date: deptDateRange.value?.[0] || undefined,
+  end_date: deptDateRange.value?.[1] || undefined,
+  module_code: deptQuery.module_code || undefined,
+})
+
+const renderDeptChart = async () => {
+  await nextTick()
+  if (!deptChartRef.value) return
+  if (!deptChart) {
+    deptChart = echarts.init(deptChartRef.value)
+  }
+  const rows = deptStats.value.items.slice(0, 12)
+  deptChart.setOption({
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    legend: { data: ['有效反馈数', '总提报数', '获+1赞'], top: 0 },
+    grid: { left: 48, right: 20, top: 34, bottom: 36, containLabel: true },
+    xAxis: {
+      type: 'category',
+      data: rows.map((r) => r.dept_name),
+      axisLabel: { interval: 0, rotate: rows.length > 5 ? 20 : 0 },
+    },
+    yAxis: { type: 'value', minInterval: 1 },
+    series: [
+      {
+        name: '有效反馈数',
+        type: 'bar',
+        data: rows.map((r) => r.valid_count),
+        itemStyle: { color: '#409eff', borderRadius: [4, 4, 0, 0] },
+      },
+      {
+        name: '总提报数',
+        type: 'bar',
+        data: rows.map((r) => r.total_count),
+        itemStyle: { color: '#94a3b8', borderRadius: [4, 4, 0, 0] },
+      },
+      {
+        name: '获+1赞',
+        type: 'line',
+        data: rows.map((r) => r.total_upvotes),
+        itemStyle: { color: '#67c23a' },
+      },
+    ],
+  })
+  deptChart.resize()
+}
+
+const fetchDeptStats = async () => {
+  if (!isDeptStatsVisible.value) return
+  deptStatsLoading.value = true
+  try {
+    const res = await feedbackApi.getDeptStats(buildDeptStatsParams())
+    deptStats.value = res
+    if (res.items.length > 0) {
+      await renderDeptChart()
+    } else if (deptChart) {
+      deptChart.dispose()
+      deptChart = null
+    }
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.detail || err?.message || '获取分部门统计失败')
+  } finally {
+    deptStatsLoading.value = false
+  }
+}
+
+const openDeptStatsDrawer = () => {
+  if (!isDeptStatsVisible.value) return
+  deptStatsVisible.value = true
+  fetchDeptStats()
+}
+
+const handleDeptYearChange = () => {
+  if (deptQuery.year) {
+    deptDateRange.value = null
+  }
+  fetchDeptStats()
+}
+
+const handleDeptDateRangeChange = () => {
+  if (deptDateRange.value && deptDateRange.value.length === 2) {
+    deptQuery.year = undefined
+  }
+  fetchDeptStats()
+}
+
+const handleDeptDrawerClosed = () => {
+  if (deptChart) {
+    deptChart.dispose()
+    deptChart = null
+  }
+}
+
+const handleExportDeptStatsCsv = async () => {
+  deptExporting.value = true
+  try {
+    const suffix = deptQuery.year ? `${deptQuery.year}年度` : '汇总'
+    await feedbackApi.exportDeptStatsCsv(buildDeptStatsParams(), `分部门问题反馈统计_${suffix}.csv`)
+    ElMessage.success('已开始下载统计表格')
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.detail || err?.message || '导出失败')
+  } finally {
+    deptExporting.value = false
+  }
+}
+
+const filterListByDept = (deptName: string) => {
+  deptStatsVisible.value = false
+  scope.value = 'all'
+  filters.reporter_dept = deptName
+  page.value = 1
+  fetchList()
+}
+
 onMounted(() => {
   refreshAll()
   window.addEventListener('feedback-submitted', handleGlobalFeedbackSubmitted)
@@ -1239,6 +1654,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('feedback-submitted', handleGlobalFeedbackSubmitted)
   revokeFeedbackImageUrls()
+  if (deptChart) {
+    deptChart.dispose()
+    deptChart = null
+  }
 })
 </script>
 
@@ -1722,5 +2141,81 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.dept-stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dept-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.dept-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 768px) {
+  .dept-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.dept-kpi-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.dept-kpi-val {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.dept-kpi-box.is-primary .dept-kpi-val {
+  color: #409eff;
+}
+
+.dept-kpi-box.is-success .dept-kpi-val {
+  color: #67c23a;
+}
+
+.dept-kpi-lbl {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.dept-chart-card {
+  padding: 12px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.dept-chart-box {
+  width: 100%;
+  height: 260px;
+  margin-top: 8px;
+}
+
+.dept-name-cell {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.dept-parent-sub {
+  font-size: 11px;
+  color: #909399;
 }
 </style>

@@ -1,9 +1,10 @@
 import io
 import uuid
 
+from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.message import Message, MessageUser
-from app.models.organize import Role, UserRole
+from app.models.organize import Organize, Role, UserRole
 from app.models.user import User
 from app.services.dingtalk_service import dingtalk_service
 
@@ -362,3 +363,151 @@ def test_feedback_admin_manage_confirm_close_reopen_and_delete(client, test_db):
     after_del = client.get(f"/api/v1/feedbacks/{fb_id}", headers=admin_headers)
     assert after_del.status_code == 200
     assert after_del.json()["code"] == 11001
+
+
+def test_feedback_department_recording_and_strict_admin_stats(client, test_db, monkeypatch):
+    # 创建多级部门节点（测试仅通过 organize_id 关联部门的员工也能自动记录部门）
+    parent_rd = Organize(
+        name=f"研发中心_{uuid.uuid4().hex[:4]}",
+        code=f"ORG_RD_{uuid.uuid4().hex[:4]}",
+        category="DEPARTMENT",
+    )
+    mfg_dept = Organize(
+        name=f"生产制造部_{uuid.uuid4().hex[:4]}",
+        code=f"ORG_MFG_{uuid.uuid4().hex[:4]}",
+        category="DEPARTMENT",
+    )
+    test_db.add_all([parent_rd, mfg_dept])
+    test_db.flush()
+
+    mech_group = Organize(
+        parent_id=parent_rd.id,
+        name=f"机械设计组_{uuid.uuid4().hex[:4]}",
+        code=f"ORG_MECH_{uuid.uuid4().hex[:4]}",
+        category="DEPARTMENT",
+    )
+    test_db.add(mech_group)
+    test_db.flush()
+
+    _, admin_headers = _create_user_with_role(test_db, "ADMIN", "管理员")
+    eng_user, eng_headers = _create_user_with_role(test_db, "ENGINEER", "机械设计员")
+    op_user, op_headers = _create_user_with_role(test_db, "OPERATOR", "车间班长")
+
+    # 模拟仅绑定 organize_id、未填写 User.department 文本的场景
+    eng_user.organize_id = mech_group.id
+    eng_user.department = None
+    op_user.organize_id = mfg_dept.id
+    op_user.department = None
+    test_db.flush()
+
+    # 1. 机械设计员提报 2 条（1条BUG，1条SUGGESTION），均自动写入部门ID与名称快照
+    fb_bug = client.post(
+        "/api/v1/feedbacks",
+        json={
+            "title": "BOM展开偶发漏子件",
+            "description": "多级BOM导出缺少三级外购件",
+            "category": "BUG",
+            "module_code": "PLM",
+            "severity": "BLOCKER",
+        },
+        headers=eng_headers,
+    ).json()["data"]
+    assert fb_bug["reporter_dept_id"] == mech_group.id
+    assert fb_bug["reporter_dept"] == mech_group.name
+
+    fb_sug = client.post(
+        "/api/v1/feedbacks",
+        json={
+            "title": "希望BOM支持快捷键复制行",
+            "description": "方便批量搭接相似非标部件",
+            "category": "FEATURE",
+            "module_code": "PLM",
+            "severity": "SUGGESTION",
+        },
+        headers=eng_headers,
+    ).json()["data"]
+
+    # 车间同事给研发提的 Bug 点 +1
+    client.post(f"/api/v1/feedbacks/{fb_bug['id']}/upvote", headers=op_headers)
+
+    # 车间班长提 1 条但被管理员标记为 REJECTED（不采纳），用于验证总提报数 vs 有效反馈数
+    fb_rej = client.post(
+        "/api/v1/feedbacks",
+        json={
+            "title": "重复反馈：界面颜色调整",
+            "description": "重复建议",
+            "category": "UX",
+            "module_code": "MES",
+            "severity": "MINOR",
+        },
+        headers=op_headers,
+    ).json()["data"]
+    assert fb_rej["reporter_dept"] == mfg_dept.name
+
+    client.put(
+        f"/api/v1/feedbacks/{fb_rej['id']}/manage",
+        json={"status": "REJECTED", "resolution_note": "已有同类优化建议跟进中"},
+        headers=admin_headers,
+    )
+
+    # 2. 保密性校验：普通员工即使在 DEV_OPEN_ALL_PERMISSIONS=True 时也看不到分部门统计权限与数据
+    monkeypatch.setattr(settings, "DEV_OPEN_ALL_PERMISSIONS", True)
+    eng_summary = client.get("/api/v1/feedbacks/summary", headers=eng_headers).json()["data"]
+    assert eng_summary["can_view_dept_stats"] is False
+
+    admin_summary = client.get("/api/v1/feedbacks/summary", headers=admin_headers).json()["data"]
+    assert admin_summary["can_view_dept_stats"] is True
+
+    for forbidden_url in (
+        "/api/v1/feedbacks/stats/departments",
+        "/api/v1/feedbacks/stats/departments/export/csv",
+    ):
+        deny_eng = client.get(forbidden_url, headers=eng_headers)
+        assert deny_eng.status_code == 403
+        deny_op = client.get(forbidden_url, headers=op_headers)
+        assert deny_op.status_code == 403
+
+    # 3. 管理员查看分部门统计（含模块与年份过滤）
+    stats_res = client.get("/api/v1/feedbacks/stats/departments", headers=admin_headers)
+    assert stats_res.status_code == 200
+    stats_data = stats_res.json()["data"]
+    row_by_dept = {row["dept_name"]: row for row in stats_data["items"]}
+
+    assert mech_group.name in row_by_dept
+    mech_row = row_by_dept[mech_group.name]
+    assert mech_row["parent_dept_name"] == parent_rd.name
+    assert mech_row["total_count"] == 2
+    assert mech_row["valid_count"] == 2
+    assert mech_row["bug_count"] == 1
+    assert mech_row["blocker_count"] == 1
+    assert mech_row["suggestion_count"] == 1
+    assert mech_row["total_upvotes"] == 1
+    assert mech_row["active_reporters_count"] == 1
+
+    assert mfg_dept.name in row_by_dept
+    mfg_row = row_by_dept[mfg_dept.name]
+    assert mfg_row["total_count"] == 1
+    assert mfg_row["valid_count"] == 0
+    assert mfg_row["rejected_count"] == 1
+    assert mech_row["rank"] < mfg_row["rank"]
+
+    # 按 PLM 模块过滤统计：应仅剩机械设计组 2 条
+    plm_stats = client.get("/api/v1/feedbacks/stats/departments?module_code=PLM", headers=admin_headers).json()["data"]
+    plm_row_map = {row["dept_name"]: row for row in plm_stats["items"]}
+    assert plm_row_map[mech_group.name]["total_count"] == 2
+    assert mfg_dept.name not in plm_row_map
+
+    # 列表按部门过滤
+    by_dept_list = client.get(
+        f"/api/v1/feedbacks?reporter_dept={mech_group.name}", headers=admin_headers
+    ).json()["data"]["items"]
+    assert {row["id"] for row in by_dept_list} == {fb_bug["id"], fb_sug["id"]}
+
+    # 4. 管理员导出分部门统计 CSV（UTF-8 BOM）
+    csv_res = client.get("/api/v1/feedbacks/stats/departments/export/csv", headers=admin_headers)
+    assert csv_res.status_code == 200
+    assert csv_res.content.startswith(b"\xef\xbb\xbf")
+    csv_text = csv_res.content.decode("utf-8-sig")
+    assert "所属部门" in csv_text
+    assert mech_group.name in csv_text
+    assert mfg_dept.name in csv_text

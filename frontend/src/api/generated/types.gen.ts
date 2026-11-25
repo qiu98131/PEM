@@ -14012,6 +14012,102 @@ export type ListFeedbackAssigneesApiV1FeedbacksAssigneesGetResponses = {
     200: unknown;
 };
 
+export type GetFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Year
+         *
+         * 按公历年份筛选
+         */
+        year?: number | null;
+        /**
+         * Start Date
+         *
+         * 开始日期 YYYY-MM-DD
+         */
+        start_date?: string | null;
+        /**
+         * End Date
+         *
+         * 结束日期 YYYY-MM-DD
+         */
+        end_date?: string | null;
+        /**
+         * Module Code
+         *
+         * 按所属模块筛选
+         */
+        module_code?: string | null;
+    };
+    url: '/api/v1/feedbacks/stats/departments';
+};
+
+export type GetFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGetError = GetFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGetErrors[keyof GetFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGetErrors];
+
+export type GetFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type ExportFeedbackDepartmentStatsCsvApiV1FeedbacksStatsDepartmentsExportCsvGetData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Year
+         *
+         * 按公历年份筛选
+         */
+        year?: number | null;
+        /**
+         * Start Date
+         *
+         * 开始日期 YYYY-MM-DD
+         */
+        start_date?: string | null;
+        /**
+         * End Date
+         *
+         * 结束日期 YYYY-MM-DD
+         */
+        end_date?: string | null;
+        /**
+         * Module Code
+         *
+         * 按所属模块筛选
+         */
+        module_code?: string | null;
+    };
+    url: '/api/v1/feedbacks/stats/departments/export/csv';
+};
+
+export type ExportFeedbackDepartmentStatsCsvApiV1FeedbacksStatsDepartmentsExportCsvGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ExportFeedbackDepartmentStatsCsvApiV1FeedbacksStatsDepartmentsExportCsvGetError = ExportFeedbackDepartmentStatsCsvApiV1FeedbacksStatsDepartmentsExportCsvGetErrors[keyof ExportFeedbackDepartmentStatsCsvApiV1FeedbacksStatsDepartmentsExportCsvGetErrors];
+
+export type ExportFeedbackDepartmentStatsCsvApiV1FeedbacksStatsDepartmentsExportCsvGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
 export type UploadFeedbackImageApiV1FeedbacksUploadImagePostData = {
     body: BodyUploadFeedbackImageApiV1FeedbacksUploadImagePost;
     path?: never;
@@ -14103,6 +14199,12 @@ export type ListFeedbacksApiV1FeedbacksGetData = {
          * 按处理状态筛选
          */
         status?: string | null;
+        /**
+         * Reporter Dept
+         *
+         * 按提报人所属部门筛选
+         */
+        reporter_dept?: string | null;
         /**
          * Sort By
          *

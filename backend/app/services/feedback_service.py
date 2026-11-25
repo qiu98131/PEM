@@ -1,10 +1,13 @@
+import csv
+import io
 import logging
 import os
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import func, or_
+from fastapi import HTTPException, status
+from sqlalchemy import extract, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import BasePlatformException
@@ -13,7 +16,7 @@ from app.models.feedback import (
     SystemFeedbackComment,
     SystemFeedbackUpvote,
 )
-from app.models.organize import Role, UserRole
+from app.models.organize import Organize, Role, UserRole
 from app.models.user import User
 from app.schemas.feedback import (
     FeedbackCommentCreate,
@@ -84,6 +87,38 @@ class FeedbackService:
             .first()
         )
         return bool(has_admin_role)
+
+    @classmethod
+    def assert_strict_admin(cls, db: Session, user: User) -> None:
+        """分部门统计严格校验真实管理员身份（不受 DEV_OPEN_ALL_PERMISSIONS 宽松开关影响）"""
+        if not cls._is_admin(db, user):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="无操作权限：分部门反馈统计仅限系统管理员查看",
+            )
+
+    @staticmethod
+    def _resolve_user_department(db: Session, user: Optional[User]) -> Tuple[Optional[int], str]:
+        """解析员工所属部门（优先组织架构节点，其次用户部门文本，兜底未分配部门）"""
+        if not user:
+            return None, "未分配部门"
+        if user.organize_id:
+            org = (
+                db.query(Organize)
+                .filter(Organize.id == user.organize_id, Organize.is_deleted == False)
+                .first()
+            )
+            if org:
+                return org.id, org.name
+        raw_dept = (user.department or "").strip()
+        if raw_dept and raw_dept != "-":
+            matched_org = (
+                db.query(Organize)
+                .filter(Organize.name == raw_dept, Organize.is_deleted == False)
+                .first()
+            )
+            return (matched_org.id if matched_org else None), raw_dept
+        return None, "未分配部门"
 
     @staticmethod
     def _get_admin_user_ids(db: Session) -> List[int]:
@@ -222,12 +257,23 @@ class FeedbackService:
         return file_path, ALLOWED_IMAGE_EXTENSIONS[ext]
 
     @staticmethod
+    def _fill_reporter_dept_fallback(data: Dict[str, Any], fb: SystemFeedback) -> None:
+        if (not data.get("reporter_dept") or str(data.get("reporter_dept")).strip() in ("", "-")) and fb.reporter:
+            if fb.reporter.organize and not fb.reporter.organize.is_deleted:
+                data["reporter_dept"] = fb.reporter.organize.name
+                data["reporter_dept_id"] = data.get("reporter_dept_id") or fb.reporter.organize_id
+            elif fb.reporter.department and fb.reporter.department.strip() not in ("", "-"):
+                data["reporter_dept"] = fb.reporter.department.strip()
+
+    @classmethod
     def _serialize_item(
+        cls,
         fb: SystemFeedback,
         current_user: User,
         upvoted_ids: set[int],
     ) -> Dict[str, Any]:
         data = FeedbackOut.model_validate(fb).model_dump()
+        cls._fill_reporter_dept_fallback(data, fb)
         data["has_upvoted"] = fb.id in upvoted_ids
         data["is_mine"] = fb.reporter_id == current_user.id
         return data
@@ -251,6 +297,7 @@ class FeedbackService:
         current_user: User,
     ) -> Dict[str, Any]:
         reporter_name = current_user.name or current_user.username
+        reporter_dept_id, reporter_dept_name = cls._resolve_user_department(db, current_user)
         attachments_data = [item.model_dump() for item in payload.attachments[:MAX_ATTACHMENTS_PER_ITEM]]
 
         fb = SystemFeedback(
@@ -266,7 +313,8 @@ class FeedbackService:
             comment_count=0,
             reporter_id=current_user.id,
             reporter_name=reporter_name,
-            reporter_dept=current_user.department or None,
+            reporter_dept_id=reporter_dept_id,
+            reporter_dept=reporter_dept_name,
             page_path=payload.page_path,
             page_title=payload.page_title,
             context_json=payload.context_json,
@@ -327,6 +375,7 @@ class FeedbackService:
         category: Optional[str] = None,
         severity: Optional[str] = None,
         status: Optional[str] = None,
+        reporter_dept: Optional[str] = None,
         sort_by: str = "latest",
         page: int = 1,
         size: int = 20,
@@ -354,6 +403,39 @@ class FeedbackService:
             query = query.filter(SystemFeedback.severity == severity)
         if status:
             query = query.filter(SystemFeedback.status == status)
+        if reporter_dept and reporter_dept.strip():
+            target_dept = reporter_dept.strip()
+            empty_dept_cond = or_(
+                SystemFeedback.reporter_dept.is_(None),
+                SystemFeedback.reporter_dept == "",
+                SystemFeedback.reporter_dept == "-",
+            )
+            if target_dept == "未分配部门":
+                unassigned_user_ids = db.query(User.id).filter(
+                    User.organize_id.is_(None),
+                    or_(User.department.is_(None), User.department == "", User.department == "-"),
+                )
+                query = query.filter(
+                    or_(
+                        SystemFeedback.reporter_dept == "未分配部门",
+                        empty_dept_cond & SystemFeedback.reporter_id.in_(unassigned_user_ids),
+                        empty_dept_cond & SystemFeedback.reporter_id.is_(None),
+                    )
+                )
+            else:
+                dept_org_ids = db.query(Organize.id).filter(
+                    Organize.name == target_dept, Organize.is_deleted == False
+                )
+                dept_user_ids = db.query(User.id).filter(
+                    or_(User.organize_id.in_(dept_org_ids), User.department == target_dept)
+                )
+                query = query.filter(
+                    or_(
+                        SystemFeedback.reporter_dept == target_dept,
+                        SystemFeedback.reporter_dept_id.in_(dept_org_ids),
+                        empty_dept_cond & SystemFeedback.reporter_id.in_(dept_user_ids),
+                    )
+                )
         if keyword and keyword.strip():
             kw = f"%{keyword.strip()}%"
             query = query.filter(
@@ -442,6 +524,7 @@ class FeedbackService:
             "my_submitted_count": my_submitted_count,
             "pinned_count": pinned_count,
             "by_module": by_module,
+            "can_view_dept_stats": FeedbackService._is_admin(db, current_user),
         }
 
     @classmethod
@@ -458,6 +541,7 @@ class FeedbackService:
         )
         active_comments = [c for c in fb.comments if not c.is_deleted]
         data = FeedbackDetailOut.model_validate(fb).model_dump()
+        cls._fill_reporter_dept_fallback(data, fb)
         data["has_upvoted"] = bool(upvoted)
         data["is_mine"] = fb.reporter_id == current_user.id
         data["comments"] = [FeedbackCommentOut.model_validate(c).model_dump() for c in active_comments]
@@ -798,8 +882,226 @@ class FeedbackService:
                 "id": u.id,
                 "name": u.name or u.username,
                 "username": u.username,
-                "department": u.department or "",
+                "department": u.organize.name if u.organize else (u.department or ""),
                 "role": u.role,
             }
             for u in users
         ]
+
+    @staticmethod
+    def get_department_stats(
+        db: Session,
+        year: Optional[int] = None,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        module_code: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """仅限管理员：按提报员工所属部门汇总反馈数量与质量指标（用于内部复盘与年度评优）"""
+        year_rows = (
+            db.query(extract("year", SystemFeedback.created_at))
+            .filter(SystemFeedback.is_deleted == False)
+            .distinct()
+            .all()
+        )
+        available_years = sorted({int(y) for (y,) in year_rows if y is not None} | {datetime.now().year}, reverse=True)
+
+        query = db.query(SystemFeedback).filter(SystemFeedback.is_deleted == False)
+        if year is not None:
+            query = query.filter(
+                SystemFeedback.created_at >= datetime(year, 1, 1),
+                SystemFeedback.created_at < datetime(year + 1, 1, 1),
+            )
+        if start_date is not None:
+            query = query.filter(SystemFeedback.created_at >= datetime.combine(start_date, datetime.min.time()))
+        if end_date is not None:
+            query = query.filter(SystemFeedback.created_at <= datetime.combine(end_date, datetime.max.time()))
+        if module_code:
+            query = query.filter(SystemFeedback.module_code == module_code)
+
+        feedbacks = query.order_by(SystemFeedback.created_at.desc()).all()
+
+        all_orgs = db.query(Organize).filter(Organize.is_deleted == False).all()
+        org_map = {org.id: org for org in all_orgs}
+        org_by_name = {org.name: org.id for org in all_orgs}
+
+        reporter_ids = {fb.reporter_id for fb in feedbacks if fb.reporter_id is not None}
+        user_map = (
+            {u.id: u for u in db.query(User).filter(User.id.in_(reporter_ids)).all()}
+            if reporter_ids
+            else {}
+        )
+
+        buckets: Dict[str, Dict[str, Any]] = {}
+        active_reporters_all: set[Any] = set()
+
+        for fb in feedbacks:
+            user = user_map.get(fb.reporter_id) if fb.reporter_id else None
+            snap_dept = (fb.reporter_dept or "").strip()
+            dept_id = fb.reporter_dept_id
+
+            if snap_dept and snap_dept != "-":
+                dept_name = snap_dept
+                if dept_id is None:
+                    dept_id = org_by_name.get(dept_name)
+            elif dept_id and dept_id in org_map:
+                dept_name = org_map[dept_id].name
+            elif user and user.organize_id and user.organize_id in org_map:
+                dept_id = user.organize_id
+                dept_name = org_map[user.organize_id].name
+            elif user and user.department and user.department.strip() not in ("", "-"):
+                dept_name = user.department.strip()
+                dept_id = org_by_name.get(dept_name)
+            else:
+                dept_name = "未分配部门"
+                dept_id = None
+
+            parent_dept_name = None
+            if dept_id and dept_id in org_map and org_map[dept_id].parent_id in org_map:
+                parent_dept_name = org_map[org_map[dept_id].parent_id].name
+
+            bucket = buckets.get(dept_name)
+            if not bucket:
+                bucket = {
+                    "dept_id": dept_id,
+                    "dept_name": dept_name,
+                    "parent_dept_name": parent_dept_name,
+                    "total_count": 0,
+                    "valid_count": 0,
+                    "bug_count": 0,
+                    "blocker_count": 0,
+                    "suggestion_count": 0,
+                    "resolved_or_closed_count": 0,
+                    "rejected_count": 0,
+                    "total_upvotes": 0,
+                    "reporter_keys": set(),
+                    "last_submitted_dt": None,
+                }
+                buckets[dept_name] = bucket
+
+            bucket["total_count"] += 1
+            if fb.status != "REJECTED":
+                bucket["valid_count"] += 1
+            else:
+                bucket["rejected_count"] += 1
+
+            if fb.category == "BUG":
+                bucket["bug_count"] += 1
+            if fb.severity == "BLOCKER":
+                bucket["blocker_count"] += 1
+            if fb.category in ("FEATURE", "UX"):
+                bucket["suggestion_count"] += 1
+            if fb.status in ("RESOLVED", "CLOSED"):
+                bucket["resolved_or_closed_count"] += 1
+
+            bucket["total_upvotes"] += int(fb.upvote_count or 0)
+            rep_key = fb.reporter_id or fb.reporter_name
+            bucket["reporter_keys"].add(rep_key)
+            active_reporters_all.add(rep_key)
+
+            if bucket["last_submitted_dt"] is None or (fb.created_at and fb.created_at > bucket["last_submitted_dt"]):
+                bucket["last_submitted_dt"] = fb.created_at
+
+        valid_feedbacks_total = sum(b["valid_count"] for b in buckets.values())
+        sorted_buckets = sorted(
+            buckets.values(),
+            key=lambda b: (
+                -b["valid_count"],
+                -b["total_count"],
+                -b["total_upvotes"],
+                -(b["bug_count"] + b["blocker_count"]),
+                b["dept_name"],
+            ),
+        )
+
+        items: List[Dict[str, Any]] = []
+        for idx, b in enumerate(sorted_buckets, start=1):
+            last_dt = b["last_submitted_dt"]
+            items.append(
+                {
+                    "rank": idx,
+                    "dept_id": b["dept_id"],
+                    "dept_name": b["dept_name"],
+                    "parent_dept_name": b["parent_dept_name"],
+                    "total_count": b["total_count"],
+                    "valid_count": b["valid_count"],
+                    "bug_count": b["bug_count"],
+                    "blocker_count": b["blocker_count"],
+                    "suggestion_count": b["suggestion_count"],
+                    "resolved_or_closed_count": b["resolved_or_closed_count"],
+                    "rejected_count": b["rejected_count"],
+                    "total_upvotes": b["total_upvotes"],
+                    "active_reporters_count": len(b["reporter_keys"]),
+                    "share_pct": round((b["valid_count"] / valid_feedbacks_total) * 100, 1)
+                    if valid_feedbacks_total > 0
+                    else 0.0,
+                    "last_submitted_at": last_dt.strftime("%Y-%m-%d %H:%M:%S") if last_dt else None,
+                }
+            )
+
+        return {
+            "total_departments": len(items),
+            "total_feedbacks": len(feedbacks),
+            "valid_feedbacks": valid_feedbacks_total,
+            "active_reporters_total": len(active_reporters_all),
+            "total_upvotes": sum(b["total_upvotes"] for b in buckets.values()),
+            "available_years": available_years,
+            "items": items,
+        }
+
+    @classmethod
+    def export_department_stats_csv(
+        cls,
+        db: Session,
+        year: Optional[int] = None,
+        start_date: Optional[date] = None,
+        end_date: Optional[date] = None,
+        module_code: Optional[str] = None,
+    ) -> str:
+        stats = cls.get_department_stats(
+            db=db,
+            year=year,
+            start_date=start_date,
+            end_date=end_date,
+            module_code=module_code,
+        )
+        buf = io.StringIO()
+        buf.write("\ufeff")
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "排名",
+                "所属部门",
+                "上级组织",
+                "总提报数",
+                "有效问题数(剔除不采纳)",
+                "有效占比(%)",
+                "Bug数",
+                "阻断问题数",
+                "优化建议/体验数",
+                "已解决/闭环数",
+                "不采纳/重复数",
+                "同事+1赞总数",
+                "参与提报人数",
+                "最近提报时间",
+            ]
+        )
+        for row in stats["items"]:
+            writer.writerow(
+                [
+                    row["rank"],
+                    row["dept_name"],
+                    row["parent_dept_name"] or "-",
+                    row["total_count"],
+                    row["valid_count"],
+                    row["share_pct"],
+                    row["bug_count"],
+                    row["blocker_count"],
+                    row["suggestion_count"],
+                    row["resolved_or_closed_count"],
+                    row["rejected_count"],
+                    row["total_upvotes"],
+                    row["active_reporters_count"],
+                    row["last_submitted_at"] or "-",
+                ]
+            )
+        return buf.getvalue()

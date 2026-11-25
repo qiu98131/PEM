@@ -1,7 +1,8 @@
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -35,6 +36,50 @@ def list_feedback_assignees(
     return success_response(data=FeedbackService.list_assignable_users(db))
 
 
+@router.get("/stats/departments", summary="管理员查看分部门问题反馈统计")
+def get_feedback_department_stats(
+    year: Optional[int] = Query(None, ge=2020, le=2100, description="按公历年份筛选"),
+    start_date: Optional[date] = Query(None, description="开始日期 YYYY-MM-DD"),
+    end_date: Optional[date] = Query(None, description="结束日期 YYYY-MM-DD"),
+    module_code: Optional[str] = Query(None, description="按所属模块筛选"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("system:feedback:handle")),
+):
+    FeedbackService.assert_strict_admin(db, current_user)
+    data = FeedbackService.get_department_stats(
+        db=db,
+        year=year,
+        start_date=start_date,
+        end_date=end_date,
+        module_code=module_code,
+    )
+    return success_response(data=data)
+
+
+@router.get("/stats/departments/export/csv", summary="管理员导出分部门问题反馈统计CSV")
+def export_feedback_department_stats_csv(
+    year: Optional[int] = Query(None, ge=2020, le=2100, description="按公历年份筛选"),
+    start_date: Optional[date] = Query(None, description="开始日期 YYYY-MM-DD"),
+    end_date: Optional[date] = Query(None, description="结束日期 YYYY-MM-DD"),
+    module_code: Optional[str] = Query(None, description="按所属模块筛选"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("system:feedback:handle")),
+):
+    FeedbackService.assert_strict_admin(db, current_user)
+    csv_text = FeedbackService.export_department_stats_csv(
+        db=db,
+        year=year,
+        start_date=start_date,
+        end_date=end_date,
+        module_code=module_code,
+    )
+    return Response(
+        content=csv_text.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": "attachment; filename=feedback_department_stats.csv"},
+    )
+
+
 @router.post("/upload-image", summary="上传问题反馈截图 (支持 Ctrl+V 粘贴)")
 async def upload_feedback_image(
     file: UploadFile = File(...),
@@ -62,6 +107,7 @@ def list_feedbacks(
     category: Optional[str] = Query(None, description="按问题分类筛选"),
     severity: Optional[str] = Query(None, description="按严重程度筛选"),
     status: Optional[str] = Query(None, description="按处理状态筛选"),
+    reporter_dept: Optional[str] = Query(None, description="按提报人所属部门筛选"),
     sort_by: str = Query("latest", description="排序: latest 最新, hot 最多点赞, updated 最近动态"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=100),
@@ -77,6 +123,7 @@ def list_feedbacks(
         category=category,
         severity=severity,
         status=status,
+        reporter_dept=reporter_dept,
         sort_by=sort_by,
         page=page,
         size=size,

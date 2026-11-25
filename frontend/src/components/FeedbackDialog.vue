@@ -231,6 +231,7 @@
             v-if="includeContext"
             class="context-meta"
           >
+            <span>提报人：{{ authStore.user?.name || '当前员工' }}（{{ currentUserDeptName }}）</span>
             <span>页面：{{ capturedPageTitle }} (<code>{{ capturedPagePath }}</code>)</span>
             <span>终端：{{ authStore.isDingTalk ? '钉钉客户端' : '浏览器' }} / {{ viewportText }}</span>
           </div>
@@ -358,6 +359,14 @@ let similarTimer: ReturnType<typeof setTimeout> | null = null
 const previewUrlList = computed(() =>
   attachments.value.map((att) => thumbUrls[att.url]).filter((u): u is string => Boolean(u))
 )
+
+const currentUserDeptName = computed(() => {
+  const orgName = (authStore.user?.organize_name || '').trim()
+  if (orgName && orgName !== '-') return orgName
+  const deptText = (authStore.user?.department || '').trim()
+  if (deptText && deptText !== '-') return deptText
+  return '未分配部门'
+})
 
 const initDialogContext = () => {
   capturedPagePath.value = route.fullPath || '/'

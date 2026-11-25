@@ -4,6 +4,7 @@ import {
   confirmFeedbackApiV1FeedbacksFeedbackIdConfirmPost,
   createFeedbackApiV1FeedbacksPost,
   deleteFeedbackApiV1FeedbacksFeedbackIdDelete,
+  getFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGet,
   getFeedbackDetailApiV1FeedbacksFeedbackIdGet,
   getFeedbackSummaryApiV1FeedbacksSummaryGet,
   listFeedbackAssigneesApiV1FeedbacksAssigneesGet,
@@ -50,6 +51,7 @@ export interface FeedbackItem {
   comment_count: number
   reporter_id?: number | null
   reporter_name: string
+  reporter_dept_id?: number | null
   reporter_dept?: string | null
   assignee_id?: number | null
   assignee_name?: string | null
@@ -80,6 +82,7 @@ export interface FeedbackSummary {
   my_submitted_count: number
   pinned_count: number
   by_module: Record<string, number>
+  can_view_dept_stats?: boolean
 }
 
 export interface FeedbackAssignee {
@@ -90,6 +93,41 @@ export interface FeedbackAssignee {
   role: string
 }
 
+export interface FeedbackDeptStatRow {
+  rank: number
+  dept_id?: number | null
+  dept_name: string
+  parent_dept_name?: string | null
+  total_count: number
+  valid_count: number
+  bug_count: number
+  blocker_count: number
+  suggestion_count: number
+  resolved_or_closed_count: number
+  rejected_count: number
+  total_upvotes: number
+  active_reporters_count: number
+  share_pct: number
+  last_submitted_at?: string | null
+}
+
+export interface FeedbackDeptStatsResult {
+  total_departments: number
+  total_feedbacks: number
+  valid_feedbacks: number
+  active_reporters_total: number
+  total_upvotes: number
+  available_years: number[]
+  items: FeedbackDeptStatRow[]
+}
+
+export interface FeedbackDeptStatsQuery {
+  year?: number
+  start_date?: string
+  end_date?: string
+  module_code?: string
+}
+
 export interface FeedbackListQuery {
   scope?: string
   keyword?: string
@@ -97,6 +135,7 @@ export interface FeedbackListQuery {
   category?: string
   severity?: string
   status?: string
+  reporter_dept?: string
   sort_by?: string
   page?: number
   size?: number
@@ -377,4 +416,27 @@ export const feedbackApi = {
         throwOnError: true,
       })
     ),
+
+  getDeptStats: (query: FeedbackDeptStatsQuery = {}) =>
+    unwrap<FeedbackDeptStatsResult>(
+      getFeedbackDepartmentStatsApiV1FeedbacksStatsDepartmentsGet({
+        client,
+        query: query as any,
+        throwOnError: true,
+      })
+    ),
+
+  exportDeptStatsCsv: async (query: FeedbackDeptStatsQuery = {}, filename = '分部门问题反馈统计.csv') => {
+    const res = await authBlobAxios.get('/api/v1/feedbacks/stats/departments/export/csv', {
+      params: query,
+      responseType: 'blob',
+    })
+    const blob = new Blob([res.data as Blob], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    URL.revokeObjectURL(url)
+  },
 }

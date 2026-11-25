@@ -6774,6 +6774,230 @@
         ]
       }
     },
+    "/api/v1/feedbacks/stats/departments": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "管理员查看分部门问题反馈统计",
+        "operationId": "get_feedback_department_stats_api_v1_feedbacks_stats_departments_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2020
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按公历年份筛选",
+              "title": "Year"
+            },
+            "description": "按公历年份筛选"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "开始日期 YYYY-MM-DD",
+              "title": "Start Date"
+            },
+            "description": "开始日期 YYYY-MM-DD"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "结束日期 YYYY-MM-DD",
+              "title": "End Date"
+            },
+            "description": "结束日期 YYYY-MM-DD"
+          },
+          {
+            "name": "module_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按所属模块筛选",
+              "title": "Module Code"
+            },
+            "description": "按所属模块筛选"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feedbacks/stats/departments/export/csv": {
+      "get": {
+        "tags": [
+          "系统底座-问题反馈与公开反馈池"
+        ],
+        "summary": "管理员导出分部门问题反馈统计CSV",
+        "operationId": "export_feedback_department_stats_csv_api_v1_feedbacks_stats_departments_export_csv_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2100,
+                  "minimum": 2020
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按公历年份筛选",
+              "title": "Year"
+            },
+            "description": "按公历年份筛选"
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "开始日期 YYYY-MM-DD",
+              "title": "Start Date"
+            },
+            "description": "开始日期 YYYY-MM-DD"
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "结束日期 YYYY-MM-DD",
+              "title": "End Date"
+            },
+            "description": "结束日期 YYYY-MM-DD"
+          },
+          {
+            "name": "module_code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按所属模块筛选",
+              "title": "Module Code"
+            },
+            "description": "按所属模块筛选"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/feedbacks/upload-image": {
       "post": {
         "tags": [
@@ -6977,6 +7201,24 @@
               "title": "Status"
             },
             "description": "按处理状态筛选"
+          },
+          {
+            "name": "reporter_dept",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "按提报人所属部门筛选",
+              "title": "Reporter Dept"
+            },
+            "description": "按提报人所属部门筛选"
           },
           {
             "name": "sort_by",

@@ -63,7 +63,8 @@ class SystemFeedback(BaseModel):
 
     reporter_id = Column(BigInteger, ForeignKey("mm_base_user.id", ondelete="SET NULL"), index=True, nullable=True, comment="提报人ID")
     reporter_name = Column(String(50), nullable=False, comment="提报人姓名快照")
-    reporter_dept = Column(String(100), nullable=True, comment="提报人部门快照")
+    reporter_dept_id = Column(BigInteger, ForeignKey("mm_base_organize.id", ondelete="SET NULL"), index=True, nullable=True, comment="提报人所属部门ID")
+    reporter_dept = Column(String(100), nullable=True, comment="提报人部门名称快照")
 
     assignee_id = Column(BigInteger, ForeignKey("mm_base_user.id", ondelete="SET NULL"), index=True, nullable=True, comment="指派处理人ID")
     assignee_name = Column(String(50), nullable=True, comment="指派处理人姓名快照")
@@ -78,6 +79,7 @@ class SystemFeedback(BaseModel):
     closed_at = Column(DateTime, nullable=True, comment="提报人确认关闭时间")
 
     reporter = relationship("User", foreign_keys=[reporter_id])
+    reporter_organize = relationship("Organize", foreign_keys=[reporter_dept_id])
     assignee = relationship("User", foreign_keys=[assignee_id])
     comments = relationship(
         "SystemFeedbackComment",

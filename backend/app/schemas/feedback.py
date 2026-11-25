@@ -78,6 +78,7 @@ class FeedbackOut(BaseModel):
     comment_count: int
     reporter_id: Optional[int] = None
     reporter_name: str
+    reporter_dept_id: Optional[int] = None
     reporter_dept: Optional[str] = None
     assignee_id: Optional[int] = None
     assignee_name: Optional[str] = None
